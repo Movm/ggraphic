@@ -34,6 +34,8 @@ export interface BoardToolContext {
   addElement<K extends HostElementKindName>(kind: K, data: Omit<HostElementData<K>, 'id'>): string;
   updateElement(id: string, patch: Record<string, unknown>): void;
   select(ids: string[]): void;
+  /** Opens the text editor of an element once it is on the board (no-op for a reader). */
+  editText(id: string): void;
   setActiveTool(id: string): void;
   /** Moves the camera with the pointer, as dragging the board does (px). */
   panBy(dxScreen: number, dyScreen: number): void;

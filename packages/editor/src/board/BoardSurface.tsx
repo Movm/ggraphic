@@ -3,7 +3,10 @@
  * BoardSurface - an unbounded, collaborative whiteboard over a ggraphic document.
  *
  * A board is an ordinary document (`pagesById`) with exactly one page whose `configId` is
- * `WHITEBOARD_CONFIG_ID`; the host registers that template. This surface owns what the page frame
+ * `WHITEBOARD_CONFIG_ID`; its template is `registerWhiteboardConfig()` (`./whiteboardConfig.ts`),
+ * which the host calls once. A document that has pages but none with that `configId` renders
+ * nothing and is never seeded: deliberately, such a document is not a whiteboard. Only an empty
+ * document is seeded. This surface owns what the page frame
  * (`GenericCanvas`) owns for a page, except the format: the page state, its history, the Yjs
  * mirror, and the scene model, which it hands to `CanvasScene` under a camera. The camera is local
  * to each person and never reaches the document. Tools come from the registry in `./tools.ts`;
@@ -61,6 +64,7 @@ import { withInsertsOnTop } from '../utils/canvasLayerManager.js';
 import { canvasFontFamilies } from '../utils/canvasFontFamilies.js';
 import { CANVAS_ITEM_NAME } from '../utils/deepSelect.js';
 import { ELEMENT_KINDS, hostElementKind, kindList } from '../utils/elementKinds.js';
+import { openTextEditor } from '../utils/textEditorOpeners.js';
 
 import type { BaseCanvasState } from '../configs/factory/baseTypes.js';
 import type { AnyCanvasConfig } from '../configs/types.js';
@@ -105,6 +109,7 @@ const FALLBACK_SIZE = { width: 800, height: 600 };
 const FIT_PADDING = 48;
 const GRID_STEP = 24;
 const GRID_MIN_PX = 8;
+const GROUND = '#fafaf9';
 const GRID_DOT = 'rgba(0, 0, 0, 0.18)';
 const EMPTY_CALLBACKS: Record<string, ((val: unknown) => void) | undefined> = {};
 
@@ -362,6 +367,17 @@ function BoardPage({
   const [preview, setPreview] = useState<ReactNode | null>(null);
   const positions = useCanvasStoreSelector((s) => s.elementPositions);
 
+  // A text a tool just added has no editor until it has been drawn: the request waits for its box.
+  const pendingEditRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = pendingEditRef.current;
+    if (!id || !positions[id]) return;
+    pendingEditRef.current = null;
+    if (!openTextEditor(store, id)) {
+      stageRef.current?.getStage()?.findOne(`#${id}`)?.fire('dblclick', {}, false);
+    }
+  }, [positions, store]);
+
   const toolContext = (): BoardToolContext => ({
     camera: cameraRef.current,
     readOnly,
@@ -399,6 +415,9 @@ function BoardPage({
       const { setSelectedElement, selectLayer } = store.getState();
       setSelectedElement(null);
       ids.forEach((id, i) => selectLayer(id, i > 0));
+    },
+    editText: (id) => {
+      if (!readOnly) pendingEditRef.current = id;
     },
     setActiveTool,
     panBy: (dx, dy) => setCamera(panBy(cameraRef.current, dx, dy)),
@@ -526,6 +545,7 @@ function BoardPage({
           inset: 0,
           overflow: 'hidden',
           touchAction: 'none',
+          background: GROUND,
           cursor: activeTool?.cursor ?? 'default',
         }}
         onPointerDown={dispatch('onPointerDown')}

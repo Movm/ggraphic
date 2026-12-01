@@ -10,14 +10,12 @@ import * as Y from 'yjs';
 
 import { BoardSurface, WHITEBOARD_CONFIG_ID, type BoardChromeApi } from './BoardSurface.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool, type BoardTool } from './tools.js';
-import { readPages } from '../collab/pagesDoc.js';
+import { registerBuiltinBoardTools } from './builtinTools.js';
+import { appendPage, readPages } from '../collab/pagesDoc.js';
 import { useCanvasStore } from '../stores/CanvasStoreProvider.js';
-import { loadCanvasConfig } from '../configs/configLoader.js';
-import { defineTemplate, registerTemplates } from '../templates/registry.js';
+import { registerWhiteboardConfig } from './whiteboardConfig.js';
 import { createShape } from '../utils/shapes.js';
 import { installNapiStageBridge } from '../testing/napiStageBridge.js';
-
-import '../testing/fixtureTemplates.js';
 
 vi.mock('use-image', async () => {
   const { Image, createCanvas } = await import('@napi-rs/canvas');
@@ -34,10 +32,7 @@ Object.defineProperty(document, 'fonts', {
 let restoreBridge: () => void;
 beforeAll(async () => {
   restoreBridge = installNapiStageBridge();
-  const note = await loadCanvasConfig('fixture-note');
-  registerTemplates(
-    defineTemplate({ id: WHITEBOARD_CONFIG_ID, load: async () => ({ ...note, id: 'whiteboard' }) })
-  );
+  registerWhiteboardConfig();
 }, 120_000);
 afterAll(() => restoreBridge());
 
@@ -375,5 +370,91 @@ describe('BoardSurface camera', () => {
     const after = api.current!.camera;
     expect(after.x).toBeCloseTo(start.x - 40 / start.zoom);
     expect(after.y).toBeCloseTo(start.y - 30 / start.zoom);
+  });
+});
+
+describe('BoardSurface with the built-in tools', () => {
+  it('draws a shape by dragging, selects it and returns to the select tool', async () => {
+    registerBuiltinBoardTools();
+    const ydoc = new Y.Doc();
+    const { api, surface } = mount(ydoc);
+    await settle();
+    act(() => api.current!.setActiveTool('shape'));
+
+    pointer(surface(), 'pointerdown', { clientX: 0, clientY: 0 });
+    pointer(surface(), 'pointermove', { clientX: 200, clientY: 100 });
+    pointer(surface(), 'pointerup', { clientX: 200, clientY: 100 });
+    await settle();
+
+    await waitFor(() => {
+      const state = readPages(ydoc)[0]!.state as { shapeInstances?: Record<string, unknown>[] };
+      expect(state.shapeInstances).toHaveLength(1);
+      expect(state.shapeInstances![0]).toMatchObject({
+        type: 'rect',
+        x: 100,
+        y: 50,
+        width: 200,
+        height: 100,
+      });
+    });
+    expect(api.current!.activeToolId).toBe(BOARD_SELECT_TOOL_ID);
+    const [shape] = (readPages(ydoc)[0]!.state as { shapeInstances: { id: string }[] })
+      .shapeInstances;
+    expect(probedStore!.getState().selectedLayerIds).toEqual([shape!.id]);
+  });
+
+  it('adds a text with the text tool, selects it and returns to the select tool', async () => {
+    registerBuiltinBoardTools();
+    const ydoc = new Y.Doc();
+    const { api, surface } = mount(ydoc);
+    await settle();
+    act(() => api.current!.setActiveTool('text'));
+
+    pointer(surface(), 'pointerdown', { clientX: 40, clientY: 60 });
+    pointer(surface(), 'pointerup', { clientX: 40, clientY: 60 });
+    await settle();
+
+    await waitFor(() => {
+      const state = readPages(ydoc)[0]!.state as { additionalTexts?: Record<string, unknown>[] };
+      expect(state.additionalTexts).toHaveLength(1);
+      expect(state.additionalTexts![0]).toMatchObject({ x: 40, y: 60 });
+    });
+    expect(api.current!.activeToolId).toBe(BOARD_SELECT_TOOL_ID);
+    expect(probedStore!.getState().selectedLayerIds).toHaveLength(1);
+  });
+
+  it('pans with the hand tool and writes nothing', async () => {
+    registerBuiltinBoardTools();
+    const ydoc = new Y.Doc();
+    const { api, surface } = mount(ydoc);
+    await settle();
+    const start = api.current!.camera;
+    act(() => api.current!.setActiveTool('hand'));
+    const spy = vi.fn();
+    ydoc.on('update', spy);
+
+    pointer(surface(), 'pointerdown', { clientX: 50, clientY: 50 });
+    pointer(surface(), 'pointermove', { clientX: 90, clientY: 80 });
+    pointer(surface(), 'pointerup', { clientX: 90, clientY: 80 });
+    await settle();
+
+    expect(api.current!.camera.x).toBeCloseTo(start.x - 40 / start.zoom);
+    expect(api.current!.camera.y).toBeCloseTo(start.y - 30 / start.zoom);
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('BoardSurface with a document that is not a whiteboard', () => {
+  it('renders nothing for pages without the whiteboard config and never seeds', async () => {
+    const ydoc = new Y.Doc();
+    appendPage(ydoc, { id: 'p-other', configId: 'something-else', state: {} });
+    const before = readPages(ydoc);
+    const { surface } = mount(ydoc);
+    await settle();
+
+    expect(() => surface()).toThrow();
+    const after = readPages(ydoc);
+    expect(after).toHaveLength(1);
+    expect(after[0]!.id).toBe(before[0]!.id);
   });
 });
