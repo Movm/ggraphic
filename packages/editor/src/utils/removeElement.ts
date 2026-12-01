@@ -44,6 +44,28 @@ export function findElementRemover(
 }
 
 /**
+ * The removals of everything that cannot outlive `ids` (`ElementKindRegistration.dependents`),
+ * for the delete door to run in the same history step as the removal itself. Locked or
+ * template-bound dependents stay (`findElementRemover`).
+ */
+export function findDependentRemovers(
+  state: Partial<BaseCanvasState>,
+  actions: OptionalCanvasActions,
+  ids: readonly string[]
+): { id: string; remove: () => void }[] {
+  const removed = new Set(ids);
+  const out = new Map<string, () => void>();
+  for (const kind of hostElementKinds()) {
+    for (const id of kind.dependents?.(state, removed) ?? []) {
+      if (removed.has(id) || out.has(id)) continue;
+      const remove = findElementRemover(state, actions, id);
+      if (remove) out.set(id, remove);
+    }
+  }
+  return [...out].map(([id, remove]) => ({ id, remove }));
+}
+
+/**
  * Bleibt `id` stehen, weil es zur Vorlage gehört — ein Element der Config oder
  * eins, das die Vorlage selbst aus ihren Textfeldern ableitet (`isTemplateBound`)? Gesperrte zählen nicht: sie bleiben wegen des Schlosses stehen.
  */

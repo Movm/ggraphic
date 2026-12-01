@@ -31,6 +31,8 @@ function makeCtx() {
     panBy: vi.fn(),
     setPreview: vi.fn(),
     editText: vi.fn(),
+    elementKind: () => null,
+    elementBounds: () => null,
   };
   return ctx satisfies BoardToolContext;
 }

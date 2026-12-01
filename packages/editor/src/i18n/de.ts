@@ -302,9 +302,11 @@ export const de = {
       shape: 'Form',
       sticky: 'Haftnotiz',
       pen: 'Stift',
+      connector: 'Verbinder',
     },
     stickyNote: 'Haftnotiz',
     penStroke: 'Strich',
+    connector: 'Verbinder',
   },
 
   defaults: {

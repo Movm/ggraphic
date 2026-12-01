@@ -111,6 +111,13 @@ export interface ElementKindRegistration<K extends HostElementKindName = HostEle
     action: HostActionName;
     args(payload: HostElementPayload<K>): readonly unknown[];
   };
+  /**
+   * The ids of this kind's own instances that cannot outlive the elements in `removed` (a
+   * connector bound to one of them). Asked once before the editor's delete door removes a
+   * selection, which removes them in the same history step. Only direct dependents; ids already
+   * in `removed` are ignored.
+   */
+  dependents?(state: object, removed: ReadonlySet<string>): readonly string[];
   /** The kind's name in the layer list and the selection label. */
   name(): string;
   /** The content its layer-list name shows after the kind name (`Text: …`). */

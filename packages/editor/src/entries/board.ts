@@ -25,3 +25,11 @@ export {
 } from '../board/kinds/stickyNote.js';
 export { PEN_MAX_POINTS, simplifyPoints } from '../board/simplifyPoints.js';
 export { registerPenStrokeKind, type PenStroke } from '../board/kinds/penStroke.js';
+export {
+  registerConnectorKind,
+  type Connector,
+  type ConnectorEnd,
+  type ConnectorHead,
+  type ConnectorSide,
+} from '../board/kinds/connector.js';
+export { routeConnector } from '../board/routeConnector.js';

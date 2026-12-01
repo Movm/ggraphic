@@ -66,7 +66,7 @@ import {
 import { withInsertsOnTop } from '../utils/canvasLayerManager.js';
 import { canvasFontFamilies } from '../utils/canvasFontFamilies.js';
 import { CANVAS_ITEM_NAME } from '../utils/deepSelect.js';
-import { ELEMENT_KINDS, hostElementKind, kindList } from '../utils/elementKinds.js';
+import { ELEMENT_KINDS, findKindItem, hostElementKind, kindList } from '../utils/elementKinds.js';
 import { openTextEditor } from '../utils/textEditorOpeners.js';
 
 import type { BaseCanvasState } from '../configs/factory/baseTypes.js';
@@ -377,6 +377,12 @@ function BoardPage({
     publishSelection: !readOnly,
   });
 
+  // The key handler below reads the page's commands at call time.
+  const commandsRef = useRef(model.commands);
+  commandsRef.current = model.commands;
+  const interactiveRef = useRef(interactive);
+  interactiveRef.current = interactive;
+
   const [preview, setPreview] = useState<ReactNode | null>(null);
   const positions = useCanvasStoreSelector((s) => s.elementPositions);
 
@@ -434,6 +440,13 @@ function BoardPage({
       setSelectedElement(null);
       ids.forEach((id, i) => selectLayer(id, i > 0));
     },
+    elementKind: (id) => findKindItem(committedStateRef.current, id)?.type ?? null,
+    elementBounds: (id) => {
+      // The store keeps the last box of an element after it is gone: the document decides.
+      if (!findKindItem(committedStateRef.current, id)) return null;
+      const box = store.getState().elementPositions[id];
+      return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
+    },
     editText: (id) => {
       if (!readOnly) pendingEditRef.current = id;
     },
@@ -487,6 +500,13 @@ function BoardPage({
       if (isTyping(e.target)) return;
       if (e.code === 'Space') spaceRef.current = true;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Delete and Backspace take the selection away through the editor's one delete door, so a
+      // connector bound to it goes in the same history step.
+      if ((e.key === 'Delete' || e.key === 'Backspace') && interactiveRef.current) {
+        e.preventDefault();
+        commandsRef.current.remove();
+        return;
+      }
       const key = e.key.toLowerCase();
       const next = tools.find((t) => t.shortcut !== null && t.shortcut.toLowerCase() === key);
       if (next) setRequestedToolId(next.id);

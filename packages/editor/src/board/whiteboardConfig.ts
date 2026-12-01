@@ -14,6 +14,7 @@ import { carryInstanceState } from '../configs/factory/carryInstanceState.js';
 import { getTemplate, defineTemplate, registerTemplates } from '../templates/registry.js';
 import { WHITEBOARD_CONFIG_ID } from './BoardSurface.js';
 import { BOARD_COLORS } from './boardColors.js';
+import { createConnectorActions, type Connector } from './kinds/connector.js';
 import { createPenStrokeActions, type PenStroke } from './kinds/penStroke.js';
 import { createStickyNoteActions, type StickyNote } from './kinds/stickyNote.js';
 
@@ -22,10 +23,15 @@ import type { FullCanvasConfig } from '../configs/types.js';
 /** Where the element actions place a new element by default; a board has no centre of its own. */
 const REFERENCE_SIZE = { width: 1920, height: 1080 } as const;
 
-type WhiteboardState = BaseCanvasState & { stickyNotes: StickyNote[]; penStrokes: PenStroke[] };
+type WhiteboardState = BaseCanvasState & {
+  stickyNotes: StickyNote[];
+  penStrokes: PenStroke[];
+  connectors: Connector[];
+};
 type WhiteboardActions = ReturnType<typeof createElementActions<WhiteboardState>> &
   ReturnType<typeof createStickyNoteActions<WhiteboardState>> &
-  ReturnType<typeof createPenStrokeActions<WhiteboardState>>;
+  ReturnType<typeof createPenStrokeActions<WhiteboardState>> &
+  ReturnType<typeof createConnectorActions<WhiteboardState>>;
 
 const whiteboardConfig: FullCanvasConfig<WhiteboardState, WhiteboardActions> = {
   id: WHITEBOARD_CONFIG_ID,
@@ -41,6 +47,7 @@ const whiteboardConfig: FullCanvasConfig<WhiteboardState, WhiteboardActions> = {
     ...carryInstanceState(props),
     stickyNotes: Array.isArray(props.stickyNotes) ? (props.stickyNotes as StickyNote[]) : [],
     penStrokes: Array.isArray(props.penStrokes) ? (props.penStrokes as PenStroke[]) : [],
+    connectors: Array.isArray(props.connectors) ? (props.connectors as Connector[]) : [],
   }),
   createActions: (
     getState,
@@ -76,6 +83,12 @@ const whiteboardConfig: FullCanvasConfig<WhiteboardState, WhiteboardActions> = {
       saveToHistory,
       debouncedSaveToHistory
     ),
+    ...createConnectorActions<WhiteboardState>(
+      getState,
+      setState,
+      saveToHistory,
+      debouncedSaveToHistory
+    ),
   }),
 };
 
@@ -86,7 +99,7 @@ const whiteboardTemplate = defineTemplate({
 
 /**
  * Registers the `whiteboard` template; calling it again changes nothing. Register the board's
- * element kinds (`registerStickyNoteKind`, `registerPenStrokeKind`) before it and before the
+ * element kinds (`registerStickyNoteKind`, `registerPenStrokeKind`, `registerConnectorKind`) before it and before the
  * first document load, or their lists are not persisted. A host that brings its
  * own under the same id registers it first (a registered id is never replaced), and this then
  * leaves it alone.

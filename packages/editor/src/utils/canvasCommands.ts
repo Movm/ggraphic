@@ -59,7 +59,7 @@ import {
   type OrientationDoorInput,
   type OrientationPatch,
 } from './orientElement.js';
-import { findElementRemover, isTemplateBound } from './removeElement.js';
+import { findDependentRemovers, findElementRemover, isTemplateBound } from './removeElement.js';
 import {
   lockableIds,
   selectionCapabilities,
@@ -266,11 +266,15 @@ export function createCanvasCommands<TState extends Partial<BaseCanvasState>>(
     // danach fehlt der Eintrag in der Render-Liste.
     const removedIds = removable.map((entry) => entry.id);
     const label = describe(removedIds);
+    // What cannot outlive them (a connector bound to a removed element) goes in the same step.
+    const dependents = findDependentRemovers(state, actions, removedIds);
     // Always one history step: the removal and the groups it leaves behind.
     const live = new Set(ctx.getRenderList().map((item) => item.id));
     removedIds.forEach((id) => live.delete(id));
+    dependents.forEach((entry) => live.delete(entry.id));
     ctx.runHistoryBatch(() => {
       removable.forEach((entry) => entry.remove());
+      dependents.forEach((entry) => entry.remove());
       if (readGroups(state as Record<string, unknown>).length === 0) return;
       ctx.setState((prev) => {
         const groups = readGroups(prev as Record<string, unknown>);

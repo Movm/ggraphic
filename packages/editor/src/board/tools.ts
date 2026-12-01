@@ -18,7 +18,7 @@ import type { IllustrationInstance } from '../utils/illustrations/types.js';
 import type { PillBadgeInstance } from '../utils/pillBadgeUtils.js';
 import type { ShapeInstance } from '../utils/shapes.js';
 import type { UserImageInstance } from '../utils/userImageUtils.js';
-import type { Camera, Point } from './camera.js';
+import type { Camera, Point, Rect } from './camera.js';
 
 /** The id of the tool the board starts with, and the one that lets elements be picked and dragged. */
 export const BOARD_SELECT_TOOL_ID = 'select';
@@ -70,6 +70,10 @@ export interface BoardToolContext {
   ): string;
   updateElement(id: string, patch: Record<string, unknown>): void;
   select(ids: string[]): void;
+  /** The element kind of `id` as the document holds it now, or null if there is no such element. */
+  elementKind(id: string): string | null;
+  /** Where `id` was last drawn, in world units; null if it is gone or has not been drawn yet. */
+  elementBounds(id: string): Rect | null;
   /** Opens the text editor of an element once it is on the board (no-op for a reader). */
   editText(id: string): void;
   setActiveTool(id: string): void;

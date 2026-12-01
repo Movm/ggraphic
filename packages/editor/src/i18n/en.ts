@@ -289,9 +289,11 @@ export const en: Messages = {
       shape: 'Shape',
       sticky: 'Sticky note',
       pen: 'Pen',
+      connector: 'Connector',
     },
     stickyNote: 'Sticky note',
     penStroke: 'Stroke',
+    connector: 'Connector',
   },
 
   defaults: {
