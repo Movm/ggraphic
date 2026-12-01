@@ -71,6 +71,7 @@
     "./text": "./src/entries/text.ts",
     "./sidebar": "./src/entries/sidebar.ts",
     "./collab": "./src/entries/collab.ts",
+    "./board": "./src/entries/board.ts",
     "./ai": "./src/entries/ai.ts",
     "./export": "./src/entries/export.ts",
     "./i18n": "./src/entries/i18n.ts",
@@ -307,6 +308,11 @@
         "types": "./dist/entries/collab.d.ts",
         "import": "./dist/entries/collab.js",
         "default": "./dist/entries/collab.js"
+      },
+      "./board": {
+        "types": "./dist/entries/board.d.ts",
+        "import": "./dist/entries/board.js",
+        "default": "./dist/entries/board.js"
       },
       "./ai": {
         "types": "./dist/entries/ai.d.ts",

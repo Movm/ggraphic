@@ -1,0 +1,599 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * BoardSurface - an unbounded, collaborative whiteboard over a ggraphic document.
+ *
+ * A board is an ordinary document (`pagesById`) with exactly one page whose `configId` is
+ * `WHITEBOARD_CONFIG_ID`; the host registers that template. This surface owns what the page frame
+ * (`GenericCanvas`) owns for a page, except the format: the page state, its history, the Yjs
+ * mirror, and the scene model, which it hands to `CanvasScene` under a camera. The camera is local
+ * to each person and never reaches the document. Tools come from the registry in `./tools.ts`;
+ * the host draws the toolbar and zoom controls through `renderChrome`.
+ */
+
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Group, Shape } from 'react-konva';
+import { v4 as uuid } from 'uuid';
+
+import {
+  type Camera,
+  type Point,
+  type Rect,
+  fitBounds,
+  panBy,
+  screenToWorld,
+  visibleWorldRect,
+  worldToScreen,
+  zoomAt,
+} from './camera.js';
+import {
+  BOARD_SELECT_TOOL_ID,
+  type BoardPointerEvent,
+  type BoardTool,
+  type BoardToolContext,
+  getBoardTools,
+} from './tools.js';
+import { useBoardCamera } from './useBoardCamera.js';
+import { hostEmittedStateKeys, pagePersistedStateKeys } from '../collab/pageElementStateKeys.js';
+import { useEmitHostStateChanges } from '../collab/useEmitHostStateChanges.js';
+import { useYjsCanvasBinding } from '../collab/useYjsCanvasBinding.js';
+import { useYjsPageStateSync } from '../collab/useYjsPageStateSync.js';
+import { type YjsPageView, type YjsPagesApi, useYjsPages } from '../collab/useYjsPages.js';
+import { createPageSyncedCallbacks } from '../collab/wrapCallbacksWithPageSync.js';
+import { CanvasScene } from '../components/CanvasScene.js';
+import { useCanvasSceneModel } from '../components/useCanvasSceneModel.js';
+import { loadCanvasConfig } from '../configs/configLoader.js';
+import { useCanvasHistorySetup, useFontLoader } from '../hooks/index.js';
+import { CanvasStage, type CanvasStageRef } from '../primitives/CanvasStage.js';
+import {
+  CanvasStoreProvider,
+  useCanvasStore,
+  useCanvasStoreSelector,
+} from '../stores/CanvasStoreProvider.js';
+import { withInsertsOnTop } from '../utils/canvasLayerManager.js';
+import { canvasFontFamilies } from '../utils/canvasFontFamilies.js';
+import { CANVAS_ITEM_NAME } from '../utils/deepSelect.js';
+import { ELEMENT_KINDS, hostElementKind, kindList } from '../utils/elementKinds.js';
+
+import type { BaseCanvasState } from '../configs/factory/baseTypes.js';
+import type { AnyCanvasConfig } from '../configs/types.js';
+import type { OptionalCanvasActions } from '../hooks/useCanvasElementHandlers.js';
+import type { HostElementData, HostElementKindName } from '../utils/canvasItem.js';
+import type { HocuspocusProvider } from '@hocuspocus/provider';
+import type * as Y from 'yjs';
+
+/** The `configId` of the one page of a board. */
+export const WHITEBOARD_CONFIG_ID = 'whiteboard';
+
+export interface BoardChromeApi {
+  /** The tools this person may use: only those that do not write, when the board is read-only. */
+  tools: readonly BoardTool[];
+  activeToolId: string;
+  setActiveTool(id: string): void;
+  camera: Camera;
+  zoomTo(z: number): void;
+  fitContent(): void;
+  undo(): void;
+  redo(): void;
+  canUndo: boolean;
+  canRedo: boolean;
+  /** Where an element is drawn now, in px relative to the board's top-left; null if unknown. */
+  elementScreenRect(id: string): Rect | null;
+}
+
+export interface BoardSurfaceProps {
+  ydoc: Y.Doc;
+  provider: HocuspocusProvider | null;
+  /** Whether the document has synced; the page is only seeded after it (a local doc: true). */
+  isSynced: boolean;
+  readOnly: boolean;
+  /** The host draws the toolbar and the zoom controls. */
+  renderChrome(api: BoardChromeApi): ReactNode;
+}
+
+const FALLBACK_SIZE = { width: 800, height: 600 };
+const FIT_PADDING = 48;
+const GRID_STEP = 24;
+const GRID_MIN_PX = 8;
+const GRID_DOT = 'rgba(0, 0, 0, 0.18)';
+const EMPTY_CALLBACKS: Record<string, ((val: unknown) => void) | undefined> = {};
+
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+/** The list key a kind keeps its instances under: host kinds first, then the core's. */
+function stateKeyOf(kind: string): string | null {
+  return (
+    hostElementKind(kind)?.stateKey ?? ELEMENT_KINDS.find((k) => k.kind === kind)?.stateKey ?? null
+  );
+}
+
+/** The dot grid, drawn in screen space under the camera and never hit. */
+function DotGrid({ camera, size }: { camera: Camera; size: { width: number; height: number } }) {
+  return (
+    <Shape
+      listening={false}
+      perfectDrawEnabled={false}
+      sceneFunc={(ctx) => {
+        let step = GRID_STEP * camera.zoom;
+        while (step < GRID_MIN_PX) step *= 2;
+        const world = GRID_STEP * (step / (GRID_STEP * camera.zoom));
+        const first = {
+          x: Math.floor(camera.x / world) * world,
+          y: Math.floor(camera.y / world) * world,
+        };
+        const native = ctx._context;
+        native.fillStyle = GRID_DOT;
+        for (let wx = first.x; (wx - camera.x) * camera.zoom <= size.width; wx += world) {
+          for (let wy = first.y; (wy - camera.y) * camera.zoom <= size.height; wy += world) {
+            native.fillRect(
+              (wx - camera.x) * camera.zoom - 1,
+              (wy - camera.y) * camera.zoom - 1,
+              2,
+              2
+            );
+          }
+        }
+      }}
+    />
+  );
+}
+
+interface BoardPageProps {
+  config: AnyCanvasConfig;
+  page: YjsPageView;
+  pagesApi: YjsPagesApi;
+  provider: HocuspocusProvider | null;
+  isSynced: boolean;
+  readOnly: boolean;
+  renderChrome: BoardSurfaceProps['renderChrome'];
+}
+
+/** What `GenericCanvas` is for a page, for the board: one page's state, history and Yjs mirror. */
+function BoardPage({
+  config,
+  page,
+  pagesApi,
+  provider,
+  isSynced,
+  readOnly,
+  renderChrome,
+}: BoardPageProps) {
+  type State = Record<string, unknown> & Partial<BaseCanvasState>;
+  const store = useCanvasStore();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<CanvasStageRef>(null);
+  const [size, setSize] = useState(FALLBACK_SIZE);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (width > 0 && height > 0)
+        setSize({ width: Math.round(width), height: Math.round(height) });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Space and the middle button belong to the camera; a second finger makes the gesture a pinch.
+  const spaceRef = useRef(false);
+  const touches = useRef(new Set<number>());
+  const { camera, setCamera } = useBoardCamera(containerRef, { spacePan: true });
+  const cameraRef = useRef(camera);
+  cameraRef.current = camera;
+
+  // ── page state, as `GenericCanvas` keeps it ─────────────────────────────────────────────────
+  const [state, setStateRaw] = useState<State>(
+    () => config.createInitialState(page.state) as State
+  );
+  const [textPreview, setTextPreview] = useState<Record<string, unknown> | null>(null);
+  const committedStateRef = useRef(state);
+  useLayoutEffect(() => {
+    committedStateRef.current = state;
+  }, [state]);
+  const getCommittedState = useCallback(() => committedStateRef.current, []);
+
+  const setState = useCallback((partial: Partial<State> | ((prev: State) => State)) => {
+    setStateRaw((prev) =>
+      typeof partial === 'function' ? partial(prev) : { ...prev, ...partial }
+    );
+  }, []);
+  // Whatever an action inserts is drawn on top.
+  const setActionState = useCallback(
+    (partial: Partial<State> | ((prev: State) => State)) => {
+      setStateRaw((prev) => {
+        const next = typeof partial === 'function' ? partial(prev) : { ...prev, ...partial };
+        return withInsertsOnTop(config as never, prev as never, next as never) as State;
+      });
+    },
+    [config]
+  );
+
+  const pagesApiRef = useRef(pagesApi);
+  pagesApiRef.current = pagesApi;
+  const callbacks = useMemo(
+    () =>
+      createPageSyncedCallbacks(
+        () => ({}),
+        (partial) => pagesApiRef.current.updatePageState(page.id, partial),
+        pagePersistedStateKeys()
+      ),
+    [page.id]
+  );
+  useEmitHostStateChanges(state, callbacks, hostEmittedStateKeys());
+
+  const handleRemotePageState = useCallback(
+    (partial: Record<string, unknown>, base: Record<string, unknown>, own: boolean) => {
+      const committed = committedStateRef.current;
+      store
+        .getState()
+        .rebaseHistory(
+          config.createInitialState({ ...committed, ...base }) as State,
+          config.createInitialState({ ...committed, ...partial }) as State,
+          own
+        );
+      setStateRaw((prev) => config.createInitialState({ ...prev, ...partial }) as State);
+    },
+    [store, config]
+  );
+  useYjsPageStateSync({ pageYMap: page.yMap, isSynced, onRemoteState: handleRemotePageState });
+  useYjsCanvasBinding({ parent: page.yMap, isSynced, readOnly });
+
+  const handleRestore = useCallback((restored: State) => {
+    const emitted = new Set(hostEmittedStateKeys());
+    setStateRaw((p) => {
+      const next: State = { ...p, ...restored };
+      for (const key of Object.keys(p)) {
+        if (!(key in restored) && emitted.has(key)) delete next[key];
+      }
+      return next;
+    });
+  }, []);
+  const collectState = useCallback(() => state, [state]);
+  const {
+    saveToHistory,
+    debouncedSaveToHistory,
+    runHistoryBatch,
+    replaceInHistory,
+    rewriteHistory,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  } = useCanvasHistorySetup(collectState, handleRestore, 500, !readOnly);
+
+  const actions = useMemo(
+    () =>
+      ({
+        ...config.createActions(
+          getCommittedState as never,
+          setActionState as never,
+          saveToHistory as never,
+          debouncedSaveToHistory as never,
+          EMPTY_CALLBACKS,
+          { replaceInHistory, rewriteHistory } as never
+        ),
+        runHistoryBatch,
+      }) as OptionalCanvasActions,
+    [
+      config,
+      getCommittedState,
+      setActionState,
+      saveToHistory,
+      debouncedSaveToHistory,
+      replaceInHistory,
+      rewriteHistory,
+      runHistoryBatch,
+    ]
+  );
+
+  const families = useMemo(() => canvasFontFamilies(config), [config]);
+  const { isFontAvailable } = useFontLoader(
+    config.fonts?.requireFontLoad !== false && families.length > 0
+      ? {
+          fontFamily: families,
+          fontSize: config.fonts?.fontSize ?? 60,
+          maxAttempts: 30,
+          pollInterval: 50,
+        }
+      : null
+  );
+
+  // ── tools ──────────────────────────────────────────────────────────────────────────────────
+  const allTools = getBoardTools();
+  const tools = useMemo(
+    () => (readOnly ? allTools.filter((t) => !t.writes) : allTools),
+    [allTools, readOnly]
+  );
+  const [requestedToolId, setRequestedToolId] = useState(BOARD_SELECT_TOOL_ID);
+  const activeTool =
+    tools.find((t) => t.id === requestedToolId) ??
+    tools.find((t) => t.id === BOARD_SELECT_TOOL_ID) ??
+    tools[0] ??
+    null;
+  const activeToolId = activeTool?.id ?? BOARD_SELECT_TOOL_ID;
+  const setActiveTool = useCallback(
+    (id: string) => {
+      if (tools.some((t) => t.id === id)) setRequestedToolId(id);
+    },
+    [tools]
+  );
+
+  const interactive = !readOnly && activeToolId === BOARD_SELECT_TOOL_ID;
+  const model = useCanvasSceneModel({
+    config: config as never,
+    state,
+    textPreview,
+    setTextPreview,
+    actions,
+    callbacks: EMPTY_CALLBACKS,
+    setState: setState as never,
+    getCommittedState,
+    saveToHistory: saveToHistory as never,
+    debouncedSaveToHistory: debouncedSaveToHistory as never,
+    runHistoryBatch,
+    stageRef,
+    interactive,
+    isFontAvailable,
+    stageWidth: config.canvas.width,
+    referenceWidth: config.canvas.width,
+    referenceHeight: config.canvas.height,
+    provider,
+    pageId: page.id,
+    publishSelection: !readOnly,
+  });
+
+  const [preview, setPreview] = useState<ReactNode | null>(null);
+  const positions = useCanvasStoreSelector((s) => s.elementPositions);
+
+  const toolContext = (): BoardToolContext => ({
+    camera: cameraRef.current,
+    readOnly,
+    addElement: <K extends HostElementKindName>(kind: K, data: Omit<HostElementData<K>, 'id'>) => {
+      const stateKey = readOnly ? null : stateKeyOf(kind);
+      if (!stateKey) return '';
+      const id = uuid();
+      setActionState((prev) => ({
+        ...prev,
+        [stateKey]: [...kindList(prev, stateKey), { ...data, id }],
+      }));
+      saveToHistory(getCommittedState());
+      return id;
+    },
+    updateElement: (id, patch) => {
+      if (readOnly) return;
+      const keys = [...ELEMENT_KINDS.map((k) => k.stateKey), ...hostKeys()];
+      setState((prev) => {
+        let next = prev;
+        for (const key of keys) {
+          const list = kindList(prev, key);
+          if (!list.some((e) => (e as { id?: unknown } | null)?.id === id)) continue;
+          next = {
+            ...next,
+            [key]: list.map((e) =>
+              (e as { id?: unknown }).id === id ? { ...(e as object), ...patch } : e
+            ),
+          };
+        }
+        return next;
+      });
+      debouncedSaveToHistory(getCommittedState());
+    },
+    select: (ids) => {
+      const { setSelectedElement, selectLayer } = store.getState();
+      setSelectedElement(null);
+      ids.forEach((id, i) => selectLayer(id, i > 0));
+    },
+    setActiveTool,
+    panBy: (dx, dy) => setCamera(panBy(cameraRef.current, dx, dy)),
+    setPreview,
+  });
+
+  const pointerEvent = (e: React.PointerEvent): BoardPointerEvent => {
+    const box = containerRef.current?.getBoundingClientRect();
+    const screen: Point = { x: e.clientX - (box?.left ?? 0), y: e.clientY - (box?.top ?? 0) };
+    let targetId: string | null = null;
+    try {
+      const hit = stageRef.current?.getStage()?.getIntersection(screen);
+      const item = hit?.findAncestor(`.${CANVAS_ITEM_NAME}`, true);
+      targetId = (item?.getAttr('canvasItemId') as string | undefined) ?? null;
+    } catch {
+      targetId = null;
+    }
+    return {
+      world: screenToWorld(cameraRef.current, screen),
+      screen,
+      shift: e.shiftKey,
+      alt: e.altKey,
+      mod: e.ctrlKey || e.metaKey,
+      pressure: e.pressure,
+      targetId,
+    };
+  };
+
+  const dispatch =
+    (phase: 'onPointerDown' | 'onPointerMove' | 'onPointerUp') => (e: React.PointerEvent) => {
+      if (phase === 'onPointerDown') touches.current.add(e.pointerId);
+      const multi = touches.current.size > 1;
+      if (phase === 'onPointerUp') touches.current.delete(e.pointerId);
+      if (!activeTool || multi || spaceRef.current || e.button === 1) return;
+      // A reader's tools do not write; this also holds if one slipped in.
+      if (readOnly && activeTool.writes) return;
+      activeTool[phase]?.(pointerEvent(e), toolContext());
+    };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space') spaceRef.current = true;
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+      const key = e.key.toLowerCase();
+      const next = tools.find((t) => t.shortcut !== null && t.shortcut.toLowerCase() === key);
+      if (next) setRequestedToolId(next.id);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') spaceRef.current = false;
+    };
+    const onBlur = () => {
+      spaceRef.current = false;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [tools]);
+
+  // ── chrome ─────────────────────────────────────────────────────────────────────────────────
+  const chrome: BoardChromeApi = {
+    tools,
+    activeToolId,
+    setActiveTool,
+    camera,
+    zoomTo: (z) => {
+      const centre = { x: size.width / 2, y: size.height / 2 };
+      setCamera(zoomAt(cameraRef.current, centre, z / cameraRef.current.zoom));
+    },
+    fitContent: () => {
+      const boxes = Object.values(store.getState().elementPositions);
+      if (boxes.length === 0) {
+        setCamera({ x: 0, y: 0, zoom: 1 });
+        return;
+      }
+      const left = Math.min(...boxes.map((b) => b.x));
+      const top = Math.min(...boxes.map((b) => b.y));
+      const right = Math.max(...boxes.map((b) => b.x + b.width));
+      const bottom = Math.max(...boxes.map((b) => b.y + b.height));
+      setCamera(
+        fitBounds({ x: left, y: top, width: right - left, height: bottom - top }, size, FIT_PADDING)
+      );
+    },
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    elementScreenRect: (id) => {
+      const box = positions[id];
+      if (!box) return null;
+      const origin = worldToScreen(camera, { x: box.x, y: box.y });
+      return {
+        x: origin.x,
+        y: origin.y,
+        width: box.width * camera.zoom,
+        height: box.height * camera.zoom,
+      };
+    },
+  };
+
+  return (
+    <>
+      <div
+        ref={containerRef}
+        data-testid="board-surface"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          overflow: 'hidden',
+          touchAction: 'none',
+          cursor: activeTool?.cursor ?? 'default',
+        }}
+        onPointerDown={dispatch('onPointerDown')}
+        onPointerMove={dispatch('onPointerMove')}
+        onPointerUp={dispatch('onPointerUp')}
+        onPointerCancel={dispatch('onPointerUp')}
+      >
+        <CanvasStage
+          ref={stageRef}
+          width={size.width}
+          height={size.height}
+          responsive={false}
+          onStageClick={interactive ? model.interactions.handleStageClick : undefined}
+          listening
+        >
+          <DotGrid camera={camera} size={size} />
+          <Group
+            x={-camera.x * camera.zoom}
+            y={-camera.y * camera.zoom}
+            scaleX={camera.zoom}
+            scaleY={camera.zoom}
+          >
+            <CanvasScene model={model} visibleRect={visibleWorldRect(camera, size)} />
+            {preview}
+          </Group>
+        </CanvasStage>
+      </div>
+      {renderChrome(chrome)}
+    </>
+  );
+}
+
+/** The state keys of the host kinds' lists. */
+function hostKeys(): string[] {
+  return hostEmittedStateKeys().filter((k) => !ELEMENT_KINDS.some((c) => c.stateKey === k));
+}
+
+export function BoardSurface({
+  ydoc,
+  provider,
+  isSynced,
+  readOnly,
+  renderChrome,
+}: BoardSurfaceProps) {
+  const pagesApi = useYjsPages(ydoc, isSynced, null, !readOnly);
+  const [config, setConfig] = useState<AnyCanvasConfig | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadCanvasConfig(WHITEBOARD_CONFIG_ID)
+      .then((loaded) => {
+        if (!cancelled) setConfig(loaded);
+      })
+      .catch((error: unknown) => {
+        console.error('[BoardSurface] the whiteboard template is not registered', error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Seeded through the pages' own seeding path, and only once the doc has synced: a client that
+  // seeds before the sync would race another. The seed id is deterministic, so a race converges.
+  useEffect(() => {
+    if (!pagesApi || pagesApi.readOnly || pagesApi.pages.length > 0) return;
+    pagesApi.seedIfEmpty([{ configId: WHITEBOARD_CONFIG_ID, state: {} }]);
+  }, [pagesApi]);
+
+  const page = pagesApi?.pages.find((p) => p.configId === WHITEBOARD_CONFIG_ID) ?? null;
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      {pagesApi && config && page ? (
+        <CanvasStoreProvider>
+          <BoardPage
+            key={page.id}
+            config={config}
+            page={page}
+            pagesApi={pagesApi}
+            provider={provider}
+            isSynced={isSynced}
+            readOnly={readOnly || pagesApi.readOnly}
+            renderChrome={renderChrome}
+          />
+        </CanvasStoreProvider>
+      ) : null}
+    </div>
+  );
+}

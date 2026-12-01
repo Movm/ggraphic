@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/** The board surface: an unbounded collaborative whiteboard, its tool registry and its camera. */
+export {
+  BoardSurface,
+  WHITEBOARD_CONFIG_ID,
+  type BoardChromeApi,
+  type BoardSurfaceProps,
+} from '../board/BoardSurface.js';
+export {
+  BOARD_SELECT_TOOL_ID,
+  getBoardTools,
+  registerBoardTool,
+  type BoardPointerEvent,
+  type BoardTool,
+  type BoardToolContext,
+} from '../board/tools.js';
+export type { Camera, Point } from '../board/camera.js';

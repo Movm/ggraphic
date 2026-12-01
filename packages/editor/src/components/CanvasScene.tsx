@@ -8,7 +8,7 @@
  * camera and everything that is not an element.
  */
 
-import { useCanvasStore } from '../stores/CanvasStoreProvider.js';
+import { useCanvasStore, useCanvasStoreSelector } from '../stores/CanvasStoreProvider.js';
 
 import { cullItems } from '../board/cull.js';
 
@@ -36,11 +36,15 @@ export function CanvasScene<
 >({ model, visibleRect, pageNumber }: CanvasSceneProps<TState, TActions>) {
   const store = useCanvasStore();
   const { setSnapLines, updateElementPosition } = store.getState();
-  const positions = store.getState().elementPositions;
+  // Culling reads where items were last drawn, so a culling scene follows the positions; a page
+  // (no `visibleRect`) draws everything and must not re-render on every drag step.
+  const positions = useCanvasStoreSelector((s) =>
+    visibleRect === null ? null : s.elementPositions
+  );
   const renderList =
     visibleRect === null
       ? model.sortedRenderList
-      : cullItems(model.sortedRenderList, (item) => positions[item.id] ?? null, visibleRect, 0);
+      : cullItems(model.sortedRenderList, (item) => positions?.[item.id] ?? null, visibleRect, 0);
   const { handleSnapChange, getSnapTargets } = model.interactions;
 
   return (

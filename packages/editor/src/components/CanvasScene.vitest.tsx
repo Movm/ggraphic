@@ -165,4 +165,29 @@ describe('CanvasScene', () => {
     expect(all.length).toBeGreaterThan(1);
     expect(ids).toEqual(all.slice(1));
   });
+  it('culls again when an element position changes, with no new props', async () => {
+    let stage: Konva.Stage | null = null;
+    let store: ReturnType<typeof useCanvasStore> | null = null;
+    const onStage = (s: Konva.Stage | null, st: ReturnType<typeof useCanvasStore>) => {
+      stage = s ?? stage;
+      store = st;
+    };
+    const everywhere: Rect = { x: -1e6, y: -1e6, width: 2e6, height: 2e6 };
+    const view = render(
+      <CanvasStoreProvider>
+        <SceneHarness visibleRect={everywhere} onStage={onStage} />
+      </CanvasStoreProvider>
+    );
+    await act(async () => {});
+    const all = itemIds(stage!);
+    expect(all.length).toBeGreaterThan(1);
+
+    act(() => {
+      store!.getState().updateElementPosition(all[0]!, 2e6, 2e6, 10, 10);
+    });
+    await act(async () => {});
+
+    expect(itemIds(stage!)).toEqual(all.slice(1));
+    view.unmount();
+  });
 });
