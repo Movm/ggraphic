@@ -8,6 +8,7 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import Konva from 'konva';
 import * as Y from 'yjs';
 
 import { BoardSurface, type BoardChromeApi } from './BoardSurface.js';
@@ -187,4 +188,16 @@ describe('undo on a board is per client', () => {
     }
     unmount();
   }, 60_000);
+});
+
+describe('sticky notes on a mounted board', () => {
+  it('draws each note as a node found by its id', async () => {
+    const { unmount } = await twoClients();
+    await waitFor(() => {
+      const found = (id: string) => Konva.stages.some((stage) => stage.findOne(`#${id}`));
+      expect(found('n1')).toBe(true);
+      expect(found('n2')).toBe(true);
+    });
+    unmount();
+  });
 });

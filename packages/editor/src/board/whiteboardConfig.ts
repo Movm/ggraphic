@@ -76,7 +76,9 @@ const whiteboardTemplate = defineTemplate({
 });
 
 /**
- * Registers the `whiteboard` template; calling it again changes nothing. A host that brings its
+ * Registers the `whiteboard` template; calling it again changes nothing. Register the board's
+ * element kinds (`registerStickyNoteKind`) before it and before the first document load, or their
+ * lists are not persisted. A host that brings its
  * own under the same id registers it first (a registered id is never replaced), and this then
  * leaves it alone.
  */

@@ -22,7 +22,7 @@ import { withoutLayer } from '../../configs/factory/actionFactories.js';
 import { LOCKED_TRANSFORMER, useIsItemLocked } from '../../components/canvasItemLock.js';
 import {
   createSelectableWrapper,
-  mergeKindRenderers,
+  registerKindRenderers,
   type RenderCtx,
 } from '../../components/kindRenderers.js';
 import { messages } from '../../i18n/messages.js';
@@ -185,7 +185,7 @@ function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: Node
       color: BOARD_COLORS.stickyText,
       background: fill,
       border: 'none',
-      outline: '2px solid #0088cc',
+      outline: '2px solid var(--editor-accent, #2563eb)',
       resize: 'none',
       boxSizing: 'border-box',
       lineHeight: '1.2',
@@ -357,7 +357,8 @@ export const stickyNoteTool: BoardTool = {
 
 /**
  * Registers the kind, its renderer and the `sticky` tool; calling it again changes nothing.
- * Run it before the first document load (the kind's list is a collection of the page state).
+ * Run it before the first document load: a kind registered later has its list neither lifted
+ * nor persisted by pages opened before.
  */
 export function registerStickyNoteKind(): void {
   if (hostElementKind('stickyNote')) return;
@@ -380,6 +381,6 @@ export function registerStickyNoteKind(): void {
     editableText: true,
     describe: (note) => `sticky note "${note.text}"`,
   });
-  mergeKindRenderers({ stickyNote: renderStickyNote });
+  registerKindRenderers({ stickyNote: renderStickyNote });
   registerBoardTool(stickyNoteTool);
 }

@@ -13,6 +13,7 @@ import {
 } from './stickyNote.js';
 import { pagePersistedStateKeys } from '../../collab/pageElementStateKeys.js';
 import { loadCanvasConfig } from '../../configs/configLoader.js';
+import { registerKindRenderers, renderKindItem } from '../../components/kindRenderers.js';
 import { hostElementKind } from '../../utils/elementKinds.js';
 import { messages } from '../../i18n/messages.js';
 import { layerLabel } from '../../utils/layerLabels.js';
@@ -50,6 +51,16 @@ describe('sticky note kind', () => {
     registerStickyNoteKind();
     expect(hostElementKind('stickyNote')).toBe(first);
     expect(getBoardTools().filter((t) => t.id === 'sticky')).toHaveLength(1);
+  });
+
+  it('keeps its renderer when a host registers renderers of other kinds afterwards', () => {
+    registerStickyNoteKind();
+    registerKindRenderers({});
+    registerKindRenderers({ other: () => null } as never);
+    const ctx = { handlers: { actions: {} } } as never;
+    expect(renderKindItem({ id: 'n1', type: 'stickyNote', data: note() } as never, ctx)).not.toBe(
+      null
+    );
   });
 
   it('duplicates shifted by the offset, with the new id', () => {
