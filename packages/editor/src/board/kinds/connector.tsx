@@ -19,6 +19,7 @@ import { Circle, Group, Line, Rect as KonvaRect, Text } from 'react-konva';
 import { PiArrowUpRight } from 'react-icons/pi';
 
 import { BOARD_COLORS } from '../boardColors.js';
+import { stateItemBounds } from '../contentBounds.js';
 import { polylineBounds, routeConnector, type ConnectorSide } from '../routeConnector.js';
 import { registerBoardTool, type BoardTool } from '../tools.js';
 import { withoutLayer } from '../../configs/factory/actionFactories.js';
@@ -242,6 +243,8 @@ function ConnectorNode({ connector, live, selected, onSelect, onGeometry }: Node
   // Known gap: these boxes are where the elements were last DRAWN. An element a peer moves while
   // this connector is culled leaves the connector's own box stale until it is drawn again, so a
   // connector whose ends both moved into view from off-screen can stay culled. Accepted.
+  // Not switched to document bounds (`bounds` below): the drawn box follows a drag live, the
+  // document only changes on drop. The content bounds, fit and export read the document.
   // The boxes the elements were last drawn at: a moved element re-draws the connector, and
   // nothing about the connector is written.
   const fromBox = useCanvasStoreSelector((s) =>
@@ -504,6 +507,8 @@ export function registerConnectorKind(): void {
     kind: 'connector',
     stateKey: CONNECTOR_STATE_KEY,
     actions: { update: 'updateConnector', remove: 'removeConnector' },
+    // The route from the bound elements' document bounds, so a culled end still counts.
+    bounds: (c, state) => connectorBounds(c, (id) => stateItemBounds(state, id)),
     name: () => messages().board.connector,
     layerContent: (c) => c.label.trim(),
     dependents: (state, removed) =>

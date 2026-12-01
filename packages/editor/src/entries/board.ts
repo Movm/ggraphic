@@ -38,3 +38,17 @@ export {
   registerBoardSectionKind,
   type BoardSection,
 } from '../board/kinds/boardSection.js';
+export { contentBounds, stateItemBounds, type DrawnBoxes } from '../board/contentBounds.js';
+export {
+  exportBoardPdf,
+  exportBoardPng,
+  type BoardExportOptions,
+  type BoardPngOptions,
+} from '../board/exportBoard.js';
+export {
+  BOARD_CURSOR_FIELD,
+  CURSOR_THROTTLE_MS,
+  useBoardPresence,
+  type RemoteCursor,
+} from '../board/presence.js';
+export { RemoteCursorsLayer } from '../board/RemoteCursorsLayer.js';

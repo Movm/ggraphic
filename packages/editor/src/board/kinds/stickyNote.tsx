@@ -367,6 +367,12 @@ export function registerStickyNoteKind(): void {
     stateKey: STICKY_STATE_KEY,
     actions: { update: 'updateStickyNote', remove: 'removeStickyNote' },
     add: { action: 'addStickyNote', args: (payload) => [payload.color] },
+    bounds: (note) => ({
+      x: note.x - note.width / 2,
+      y: note.y - note.height / 2,
+      width: note.width,
+      height: note.height,
+    }),
     name: () => messages().board.stickyNote,
     layerContent: (note) => note.text.trim(),
     duplicate: (note, id, offset) => ({

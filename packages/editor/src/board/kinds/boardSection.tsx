@@ -473,6 +473,7 @@ export function registerBoardSectionKind(): void {
     stateKey: SECTION_STATE_KEY,
     layer: 'back',
     actions: { update: 'updateBoardSection', remove: 'removeBoardSection' },
+    bounds: rectOf,
     name: () => messages().board.boardSection,
     layerContent: (section) => section.title.trim(),
     duplicate: (section, id, offset) => ({

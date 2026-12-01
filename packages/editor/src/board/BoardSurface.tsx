@@ -22,7 +22,9 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { Group, Shape } from 'react-konva';
 import { v4 as uuid } from 'uuid';
 
@@ -38,6 +40,15 @@ import {
   zoomAt,
 } from './camera.js';
 import { BOARD_COLORS } from './boardColors.js';
+import { contentBounds } from './contentBounds.js';
+import {
+  BOARD_CAMERA_NAME,
+  exportBoardPdf,
+  exportBoardPng,
+  type BoardExportOptions,
+} from './exportBoard.js';
+import { useBoardPresence } from './presence.js';
+import { RemoteCursorsLayer } from './RemoteCursorsLayer.js';
 import {
   BOARD_SELECT_TOOL_ID,
   type BoardElementData,
@@ -63,6 +74,7 @@ import {
   useCanvasStore,
   useCanvasStoreSelector,
 } from '../stores/CanvasStoreProvider.js';
+import { EXPORT_HIDDEN_NAME } from '../utils/captureStage.js';
 import { withInsertsOnTop } from '../utils/canvasLayerManager.js';
 import { canvasFontFamilies } from '../utils/canvasFontFamilies.js';
 import { CANVAS_ITEM_NAME } from '../utils/deepSelect.js';
@@ -73,6 +85,7 @@ import type { BaseCanvasState } from '../configs/factory/baseTypes.js';
 import type { AnyCanvasConfig } from '../configs/types.js';
 import type { OptionalCanvasActions } from '../hooks/useCanvasElementHandlers.js';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
+import type Konva from 'konva';
 import type * as Y from 'yjs';
 
 /** The `configId` of the one page of a board. */
@@ -93,6 +106,15 @@ export interface BoardChromeApi {
   canRedo: boolean;
   /** Where an element is drawn now, in px relative to the board's top-left; null if unknown. */
   elementScreenRect(id: string): Rect | null;
+  /** Whether there is anything to export: false for an empty board (disable the export controls). */
+  canExport: boolean;
+  /**
+   * The whole content as a PNG, whatever the camera shows (default: pixel ratio 2, padding 48).
+   * Resolves `null` for an empty board. The camera and the selection are left as they were.
+   */
+  exportPng(opts?: { pixelRatio?: number; padding?: number }): Promise<Blob | null>;
+  /** The whole content as a one-page PDF (default padding 48); `null` for an empty board. */
+  exportPdf(opts?: { padding?: number }): Promise<Blob | null>;
 }
 
 export interface BoardSurfaceProps {
@@ -109,10 +131,49 @@ export interface BoardSurfaceProps {
 
 const FALLBACK_SIZE = { width: 800, height: 600 };
 const FIT_PADDING = 48;
+const EXPORT_PADDING = 48;
+const EXPORT_PIXEL_RATIO = 2;
 const GRID_STEP = 24;
 const GRID_MIN_PX = 8;
 const GROUND = `var(--editor-board-ground, ${BOARD_COLORS.ground})`;
 const EMPTY_CALLBACKS: Record<string, ((val: unknown) => void) | undefined> = {};
+
+/** Where the pointer is over the board, in world units: held outside React so a move re-renders only the cursors. */
+function createCursorSource() {
+  let value: Point | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set(next: Point | null) {
+      value = next;
+      listeners.forEach((fn) => fn());
+    },
+    subscribe(fn: () => void) {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+  };
+}
+type CursorSource = ReturnType<typeof createCursorSource>;
+
+/** Publishes the own cursor and draws the others'. Read-only viewers publish too. */
+function BoardPresence({
+  provider,
+  source,
+  camera,
+  size,
+}: {
+  provider: HocuspocusProvider | null;
+  source: CursorSource;
+  camera: Camera;
+  size: { width: number; height: number };
+}) {
+  const own = useSyncExternalStore(source.subscribe, source.get, source.get);
+  const cursors = useBoardPresence(provider, own);
+  return <RemoteCursorsLayer cursors={cursors} camera={camera} size={size} />;
+}
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -136,6 +197,7 @@ function DotGrid({
 }) {
   return (
     <Shape
+      name={EXPORT_HIDDEN_NAME}
       listening={false}
       perfectDrawEnabled={false}
       sceneFunc={(ctx) => {
@@ -385,6 +447,10 @@ function BoardPage({
 
   const [preview, setPreview] = useState<ReactNode | null>(null);
   const positions = useCanvasStoreSelector((s) => s.elementPositions);
+  // While an export runs everything is drawn, not only what meets the viewport.
+  const [exporting, setExporting] = useState(false);
+  const [cursorSource] = useState(createCursorSource);
+  const canExport = useMemo(() => contentBounds(state, positions) !== null, [state, positions]);
 
   // A text a tool just added has no editor until it has been drawn: the request waits for its box.
   const pendingEditRef = useRef<string | null>(null);
@@ -526,6 +592,23 @@ function BoardPage({
     };
   }, [tools]);
 
+  // ── export ─────────────────────────────────────────────────────────────────────────────────
+  // Draws everything (no viewport culling) for the length of the capture, then goes back.
+  const runExport = async (
+    capture: (stage: Konva.Stage, opts: Pick<BoardExportOptions, 'drawn'>) => Promise<Blob | null>
+  ): Promise<Blob | null> => {
+    const stage = stageRef.current?.getStage();
+    if (!stage) return null;
+    flushSync(() => setExporting(true));
+    try {
+      // One task: the elements that were culled mount and report their boxes.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      return await capture(stage, { drawn: store.getState().elementPositions });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   // ── chrome ─────────────────────────────────────────────────────────────────────────────────
   const chrome: BoardChromeApi = {
     tools,
@@ -537,18 +620,9 @@ function BoardPage({
       setCamera(zoomAt(cameraRef.current, centre, z / cameraRef.current.zoom));
     },
     fitContent: () => {
-      const boxes = Object.values(store.getState().elementPositions);
-      if (boxes.length === 0) {
-        setCamera({ x: 0, y: 0, zoom: 1 });
-        return;
-      }
-      const left = Math.min(...boxes.map((b) => b.x));
-      const top = Math.min(...boxes.map((b) => b.y));
-      const right = Math.max(...boxes.map((b) => b.x + b.width));
-      const bottom = Math.max(...boxes.map((b) => b.y + b.height));
-      setCamera(
-        fitBounds({ x: left, y: top, width: right - left, height: bottom - top }, size, FIT_PADDING)
-      );
+      // From the document, so what is culled counts too.
+      const bounds = contentBounds(committedStateRef.current, store.getState().elementPositions);
+      setCamera(bounds ? fitBounds(bounds, size, FIT_PADDING) : { x: 0, y: 0, zoom: 1 });
     },
     undo,
     redo,
@@ -565,6 +639,22 @@ function BoardPage({
         height: box.height * camera.zoom,
       };
     },
+    canExport,
+    exportPng: (opts) =>
+      runExport((stage, exportOptions) =>
+        exportBoardPng(stage, committedStateRef.current, {
+          ...exportOptions,
+          pixelRatio: opts?.pixelRatio ?? EXPORT_PIXEL_RATIO,
+          padding: opts?.padding ?? EXPORT_PADDING,
+        })
+      ),
+    exportPdf: (opts) =>
+      runExport((stage, exportOptions) =>
+        exportBoardPdf(stage, committedStateRef.current, {
+          ...exportOptions,
+          padding: opts?.padding ?? EXPORT_PADDING,
+        })
+      ),
   };
 
   return (
@@ -587,7 +677,14 @@ function BoardPage({
           cursor: activeTool?.cursor ?? 'default',
         }}
         onPointerDown={dispatch('onPointerDown')}
-        onPointerMove={dispatch('onPointerMove')}
+        onPointerMove={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          cursorSource.set(
+            screenToWorld(cameraRef.current, { x: e.clientX - box.left, y: e.clientY - box.top })
+          );
+          dispatch('onPointerMove')(e);
+        }}
+        onPointerLeave={() => cursorSource.set(null)}
         onPointerUp={dispatch('onPointerUp')}
         onPointerCancel={dispatch('onPointerCancel')}
       >
@@ -601,15 +698,20 @@ function BoardPage({
         >
           <DotGrid camera={camera} size={size} host={containerRef} />
           <Group
+            name={BOARD_CAMERA_NAME}
             x={-camera.x * camera.zoom}
             y={-camera.y * camera.zoom}
             scaleX={camera.zoom}
             scaleY={camera.zoom}
           >
-            <CanvasScene model={model} visibleRect={visibleWorldRect(camera, size)} />
+            <CanvasScene
+              model={model}
+              visibleRect={exporting ? null : visibleWorldRect(camera, size)}
+            />
             {preview}
           </Group>
         </CanvasStage>
+        <BoardPresence provider={provider} source={cursorSource} camera={camera} size={size} />
       </div>
       {renderChrome(chrome)}
     </>

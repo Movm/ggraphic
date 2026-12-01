@@ -17,6 +17,7 @@ import type {
   OptionalCanvasActions,
 } from '../hooks/useCanvasElementHandlers.js';
 import type { FloatingModuleState } from '../hooks/useFloatingModuleState.js';
+import type { Rect } from './coverFit.js';
 
 /** The element kinds a canvas holds beside the config's own elements, the host's included. */
 export type ElementKindName = Exclude<CanvasItem['type'], 'element'>;
@@ -124,6 +125,13 @@ export interface ElementKindRegistration<K extends HostElementKindName = HostEle
    * above the instances of back kinds already at the back and below everything else.
    */
   layer?: 'back';
+  /**
+   * Where one instance draws, in canvas units, worked out from the document alone (no drawn node
+   * is asked): what a board's content bounds, fit and export read, so an instance that is culled
+   * or not drawn yet still counts. `state` is the page state, for a kind whose box depends on other
+   * elements (a connector between two). `null`: unknown; the drawn box is used then.
+   */
+  bounds?(data: HostElementData<K>, state: object): Rect | null;
   /** The kind's name in the layer list and the selection label. */
   name(): string;
   /** The content its layer-list name shows after the kind name (`Text: …`). */

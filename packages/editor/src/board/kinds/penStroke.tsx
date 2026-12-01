@@ -296,6 +296,7 @@ export function registerPenStrokeKind(): void {
     kind: 'penStroke',
     stateKey: PEN_STATE_KEY,
     actions: { update: 'updatePenStroke', remove: 'removePenStroke' },
+    bounds: penStrokeBounds,
     name: () => messages().board.penStroke,
     duplicate: (stroke, id, offset) => ({
       ...stroke,
