@@ -1,5 +1,36 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.20
+
+### Minor Changes
+
+- 676178b: Built-in board tools and whiteboard page config. `@ggraphic/editor/board` now exports `registerBuiltinBoardTools` (select, hand, text and shape tools, `setShapeToolKind` for the shape kind) and `registerWhiteboardConfig`, which registers the brand-neutral `whiteboard` page config the board surface opens its page with. `BoardToolContext` gains `editText(id)`.
+- 6f882cf: Board camera, gestures and culling. New `board/` modules: pure camera math (`screenToWorld`, `zoomAt`, `panBy`, `fitBounds`, `visibleWorldRect`), `useBoardCamera` (wheel pan, ctrl/cmd + wheel and pinch zoom, space + drag pan) and `itemsInRect`, which `CanvasScene` now uses for culling.
+- 42cc465: Connectors bound to board elements: the `connector` kind (state key `connectors`) and its tool, with `registerConnectorKind` and `routeConnector` exported from `@ggraphic/editor/board`. The route is derived at every render from the bound elements' boxes, so moving an element writes only that element; a bound end whose element is gone is drawn at its `lastPoint`. A host element kind can declare `dependents`, the instances that cannot outlive removed elements: the editor's delete door removes them in the same history step. `BoardToolContext` gains `elementKind` and `elementBounds`, and the board answers Delete and Backspace through the delete door.
+- 49faad0: Live cursors and board export. `BoardSurface` publishes the pointer in the awareness field `boardCursor` (world coordinates, `null` when it leaves; throttled to `CURSOR_THROTTLE_MS`, also for read-only viewers) and draws the other people's cursors with their awareness name and colour, off-screen ones as an arrow on the viewport edge (`useBoardPresence`, `RemoteCursorsLayer`). `BoardChromeApi` gains `canExport`, `exportPng` and `exportPdf`: the whole content, whatever the camera shows or culls, with the selection chrome hidden and the camera left as it was (`exportBoardPng` / `exportBoardPdf` for a stage in hand; both resolve `null` for an empty board). The content bounds come from the document (`contentBounds`, `stateItemBounds`), and `fitContent` uses them, so culled elements count. A host element kind can declare `bounds(data, state)` to say where an instance draws; the four board kinds do. A host element kind can also declare `createActions`; without it a board gives the kind plain `update` and `remove` actions over its `stateKey` list, so a custom kind needs no `whiteboard` template of its own. Board exports wait for the images of elements that were off screen and for the fonts (10 s at most), and queue.
+- 519b618: Pen strokes on boards: `registerPenStrokeKind()` from `@ggraphic/editor/board` registers the built-in `penStroke` element kind (state key `penStrokes`; `x` / `y` are the top-left of the points' bounds, `points` are flat and relative to it), its renderer and the `pen` tool (shortcut `p`). Points are simplified (`simplifyPoints`, Ramer–Douglas–Peucker) and capped at `PEN_MAX_POINTS`; one document write per stroke. The `whiteboard` page config carries the list.
+- 3c815f4: Board sections: the `boardSection` kind (state key `boardSections`) and its `section` tool (shortcut `f`), with `registerBoardSectionKind` and the pure `elementsInside` exported from `@ggraphic/editor/board`. A section is a titled, tinted area drawn behind the other elements; dragging it carries the elements fully inside it, worked out when the drag starts and never stored, in one history step (locked elements stay). A host element kind can declare `layer: 'back'`: every insert (action, duplicate, paste) draws it above the back kinds already there and below everything else.
+- fb21291: Shared utilities changed for the board; every host sees these.
+
+  - **`registerKindRenderers` is now additive.** It merges into the registered renderers instead of replacing them. A host that passed `{}` to clear the registry must adapt (it no longer clears anything).
+  - `commands.remove()` returns a boolean (whether anything was removed).
+  - `isGroupDrag` honours `GROUP_DRAG_ATTR`, so nodes carried along by a drag do not snap on their own.
+  - Inserts re-sort through `buildSortedRenderList`: a kind with `layer: 'back'` stays behind the other kinds on every insert (tool, Duplizieren, Einfuegen).
+  - Cut, Entf and AI removal go through `findRemovals` and also remove what cannot outlive the element (`dependents`, e.g. a connector bound to it) in the same history step.
+  - `ElementKindRegistration` gained `layer`, `dependents`, `bounds` and `createActions`.
+  - `CanvasScene` culls from the document's bounds for an item that has not been drawn yet, and drops the drawn position of a removed element.
+  - `@ggraphic/editor/board` exports `BOARD_SOFT_LIMIT` and `BoardChromeApi.elementCount`.
+
+- b14e7bc: Sticky notes on boards: `registerStickyNoteKind()` from `@ggraphic/editor/board` registers the built-in `stickyNote` element kind (state key `stickyNotes`, colour ids `yellow`, `peach`, `pink`, `green`, `blue`, `purple`, `white`), its renderer and the `sticky` tool. The `whiteboard` page config carries the list and brings the actions to add, update and remove a note. Theme a colour with `--editor-board-sticky-<id>`.
+
+  `registerKindRenderers` is now additive: it merges into the installed renderers (the same kind registered again wins) instead of replacing them all. A host that relied on replace-all, for example passing `{}` to clear, must adapt.
+
+- 1268fe7: Board surface with tool registry. `@ggraphic/editor/board` exports `BoardSurface`, an unbounded collaborative whiteboard over a ggraphic document whose one page uses the `whiteboard` template, with a per-person camera (wheel pan, ctrl+wheel zoom, space+drag pan), a tool registry (`registerBoardTool`, `getBoardTools`) and host-drawn chrome through `renderChrome`. `CanvasScene` now follows element positions when it culls.
+
+### Patch Changes
+
+- 6835ff5: Extract CanvasScene from GenericCanvas. The element scene of a page (layout, render list, element handlers, selection, commands) is now `useCanvasSceneModel`, drawn by the presentational `CanvasScene`; `GenericCanvas` calls the hook once and renders the page frame around the scene. No behaviour change.
+
 ## 0.1.0-alpha.19
 
 ### Minor Changes
