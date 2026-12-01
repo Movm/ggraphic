@@ -132,6 +132,22 @@ export interface ElementKindRegistration<K extends HostElementKindName = HostEle
    * elements (a connector between two). `null`: unknown; the drawn box is used then.
    */
   bounds?(data: HostElementData<K>, state: object): Rect | null;
+  /**
+   * The page actions of the kind, merged into a board's actions (`actions.update`, `actions.remove`
+   * and the one `add` names). Same arguments as a page config's `createActions`, over the page
+   * state. Without it a board gives the kind a plain `update` (merge a patch by id) and `remove`
+   * (drop by id and from the layer order) over its `stateKey` list, which is all a kind that
+   * is added by a tool needs.
+   */
+  createActions?(
+    getState: () => Record<string, unknown>,
+    setState: (
+      partial:
+        Record<string, unknown> | ((prev: Record<string, unknown>) => Record<string, unknown>)
+    ) => void,
+    saveToHistory: (state: Record<string, unknown>) => void,
+    debouncedSaveToHistory: (state: Record<string, unknown>) => void
+  ): Record<string, (...args: never[]) => unknown>;
   /** The kind's name in the layer list and the selection label. */
   name(): string;
   /** The content its layer-list name shows after the kind name (`Text: …`). */

@@ -1433,6 +1433,7 @@ interface ElementKindRegistration<K extends HostElementKindName = HostElementKin
   dependents?(state: object, removed: ReadonlySet<string>): readonly string[]
   layer?: "back" | undefined
   bounds?(data: HostElementData<K>, state: object): Rect | null
+  createActions?(getState: () => Record<string, unknown>, setState: (partial: Record<string, unknown> | ((prev: Record<string, unknown>) => Record<string, unknown>)) => void, saveToHistory: (state: Record<string, unknown>) => void, debouncedSaveToHistory: (state: Record<string, unknown>) => void): Record<string, (...args: never[]) => unknown>
   name(): string
   layerContent?(data: HostElementData<K>): string
   duplicate?(data: HostElementData<K>, id: string, offset: InsertOffset): HostElementData<K>
@@ -1457,18 +1458,18 @@ interface HostCanvasActions {  // from packages/editor/src/hooks/useCanvasElemen
   addStickyNote?(color?: StickyColorId, placement?: { center?: { x: number; y: number; }; }): void
   updateStickyNote?(id: string, patch: Partial<StickyNote>): void
   removeStickyNote?(id: string): void
-  updateBoardSection?(id: string, patch: Partial<BoardSection>): void
-  removeBoardSection?(id: string): void
-  updateConnector?(id: string, patch: Partial<Connector>): void
-  removeConnector?(id: string): void
   updatePenStroke?(id: string, patch: Partial<PenStroke>): void
   removePenStroke?(id: string): void
+  updateConnector?(id: string, patch: Partial<Connector>): void
+  removeConnector?(id: string): void
+  updateBoardSection?(id: string, patch: Partial<BoardSection>): void
+  removeBoardSection?(id: string): void
 }
 interface HostElementKinds {  // from packages/editor/src/utils/canvasItem.ts (type-only export)
   stickyNote: { stateKey: "stickyNotes"; data: StickyNote; payload: { color: StickyColorId; }; }
-  boardSection: { stateKey: "boardSections"; data: BoardSection; payload: Record<string, never>; }
-  connector: { stateKey: "connectors"; data: Connector; payload: { routing: "straight" | "elbow"; }; }
   penStroke: { stateKey: "penStrokes"; data: PenStroke; payload: { color: string; width: number; }; }
+  connector: { stateKey: "connectors"; data: Connector; payload: { routing: "straight" | "elbow"; }; }
+  boardSection: { stateKey: "boardSections"; data: BoardSection; payload: Record<string, never>; }
 }
 interface HostMessages {  // from packages/editor/src/i18n/messages.ts (type-only export)
 }
@@ -1612,7 +1613,7 @@ const TRANSHUMANS: SvgDef[]  // from packages/editor/src/utils/illustrations/tra
 
 ## `@ggraphic/editor/internal/*`
 
-Unstable channel, not expanded; 531 compiled files.
+Unstable channel, not expanded; 532 compiled files.
 
 ## `@ggraphic/editor/kinds`
 
@@ -1665,6 +1666,7 @@ interface ElementKindRegistration<K extends HostElementKindName = HostElementKin
   dependents?(state: object, removed: ReadonlySet<string>): readonly string[]
   layer?: "back" | undefined
   bounds?(data: HostElementData<K>, state: object): Rect | null
+  createActions?(getState: () => Record<string, unknown>, setState: (partial: Record<string, unknown> | ((prev: Record<string, unknown>) => Record<string, unknown>)) => void, saveToHistory: (state: Record<string, unknown>) => void, debouncedSaveToHistory: (state: Record<string, unknown>) => void): Record<string, (...args: never[]) => unknown>
   name(): string
   layerContent?(data: HostElementData<K>): string
   duplicate?(data: HostElementData<K>, id: string, offset: InsertOffset): HostElementData<K>
@@ -1688,24 +1690,24 @@ interface HostCanvasActions {  // from packages/editor/src/hooks/useCanvasElemen
   addStickyNote?(color?: StickyColorId, placement?: { center?: { x: number; y: number; }; }): void
   updateStickyNote?(id: string, patch: Partial<StickyNote>): void
   removeStickyNote?(id: string): void
-  updateBoardSection?(id: string, patch: Partial<BoardSection>): void
-  removeBoardSection?(id: string): void
-  updateConnector?(id: string, patch: Partial<Connector>): void
-  removeConnector?(id: string): void
   updatePenStroke?(id: string, patch: Partial<PenStroke>): void
   removePenStroke?(id: string): void
+  updateConnector?(id: string, patch: Partial<Connector>): void
+  removeConnector?(id: string): void
+  updateBoardSection?(id: string, patch: Partial<BoardSection>): void
+  removeBoardSection?(id: string): void
 }
 type HostElementData<K extends HostElementKindName> = HostElementKinds[K] extends { data: infer TData; } ? TData : never  // from packages/editor/src/utils/canvasItem.ts (type-only export)
-type HostElementKindName = "stickyNote" | "boardSection" | "connector" | "penStroke"  // from packages/editor/src/utils/canvasItem.ts (type-only export)
+type HostElementKindName = "stickyNote" | "penStroke" | "connector" | "boardSection"  // from packages/editor/src/utils/canvasItem.ts (type-only export)
 interface HostElementKinds {  // from packages/editor/src/utils/canvasItem.ts (type-only export)
   stickyNote: { stateKey: "stickyNotes"; data: StickyNote; payload: { color: StickyColorId; }; }
-  boardSection: { stateKey: "boardSections"; data: BoardSection; payload: Record<string, never>; }
-  connector: { stateKey: "connectors"; data: Connector; payload: { routing: "straight" | "elbow"; }; }
   penStroke: { stateKey: "penStrokes"; data: PenStroke; payload: { color: string; width: number; }; }
+  connector: { stateKey: "connectors"; data: Connector; payload: { routing: "straight" | "elbow"; }; }
+  boardSection: { stateKey: "boardSections"; data: BoardSection; payload: Record<string, never>; }
 }
 type HostElementPayload<K extends HostElementKindName> = HostElementKinds[K] extends { payload: infer TPayload extends object; } ? TPayload : never  // from packages/editor/src/utils/canvasItem.ts (type-only export)
 type HostElementStateKey<K extends HostElementKindName> = HostElementKinds[K] extends { stateKey: infer TKey extends string; } ? TKey : never  // from packages/editor/src/utils/canvasItem.ts (type-only export)
-type HostKindRenderers = { stickyNote?: KindRenderer<"stickyNote"> | undefined; boardSection?: KindRenderer<"boardSection"> | undefined; connector?: KindRenderer<"connector"> | undefined; penStroke?: KindRenderer<"penStroke"> | undefined; }  // from packages/editor/src/components/kindRenderers.tsx (type-only export)
+type HostKindRenderers = { stickyNote?: KindRenderer<"stickyNote"> | undefined; penStroke?: KindRenderer<"penStroke"> | undefined; connector?: KindRenderer<"connector"> | undefined; boardSection?: KindRenderer<"boardSection"> | undefined; }  // from packages/editor/src/components/kindRenderers.tsx (type-only export)
 function isGroupDrag(node: Konva.Node) => boolean  // from packages/editor/src/utils/multiSelect.ts
 type KindRenderer<K extends KindName> = (item: Extract<CanvasItem, { type: K; }>, ctx: RenderCtx) => React.ReactNode  // from packages/editor/src/components/kindRenderers.tsx (type-only export)
 const LOCKED_TRANSFORMER: { readonly resizeEnabled: false; readonly rotateEnabled: false; }  // from packages/editor/src/components/canvasItemLock.ts

@@ -507,6 +507,13 @@ export function registerConnectorKind(): void {
     kind: 'connector',
     stateKey: CONNECTOR_STATE_KEY,
     actions: { update: 'updateConnector', remove: 'removeConnector' },
+    createActions: (getState, setState, save, debounced) =>
+      createConnectorActions(
+        getState as never,
+        setState as never,
+        save as never,
+        debounced as never
+      ),
     // The route from the bound elements' document bounds, so a culled end still counts.
     bounds: (c, state) => connectorBounds(c, (id) => stateItemBounds(state, id)),
     name: () => messages().board.connector,

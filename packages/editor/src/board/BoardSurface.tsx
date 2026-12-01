@@ -75,6 +75,8 @@ import {
   useCanvasStoreSelector,
 } from '../stores/CanvasStoreProvider.js';
 import { EXPORT_HIDDEN_NAME } from '../utils/captureStage.js';
+import { ensureFontsReady } from '../utils/ensureFontsReady.js';
+import { PendingImagesContext, type ImageLoads } from '../utils/pendingImages.js';
 import { withInsertsOnTop } from '../utils/canvasLayerManager.js';
 import { canvasFontFamilies } from '../utils/canvasFontFamilies.js';
 import { CANVAS_ITEM_NAME } from '../utils/deepSelect.js';
@@ -111,6 +113,8 @@ export interface BoardChromeApi {
   /**
    * The whole content as a PNG, whatever the camera shows (default: pixel ratio 2, padding 48).
    * Resolves `null` for an empty board. The camera and the selection are left as they were.
+   * Waits for the images of elements that were off screen and for the fonts, up to 10 s each
+   * (then it exports what is drawn and logs a warning). Exports queue: they never overlap.
    */
   exportPng(opts?: { pixelRatio?: number; padding?: number }): Promise<Blob | null>;
   /** The whole content as a one-page PDF (default padding 48); `null` for an empty board. */
@@ -133,6 +137,9 @@ const FALLBACK_SIZE = { width: 800, height: 600 };
 const FIT_PADDING = 48;
 const EXPORT_PADDING = 48;
 const EXPORT_PIXEL_RATIO = 2;
+/** How long an export waits for images and fonts; after it the capture is taken as it is. */
+const EXPORT_SETTLE_TIMEOUT_MS = 10_000;
+const SETTLE_POLL_MS = 25;
 const GRID_STEP = 24;
 const GRID_MIN_PX = 8;
 const GROUND = `var(--editor-board-ground, ${BOARD_COLORS.ground})`;
@@ -449,6 +456,18 @@ function BoardPage({
   const positions = useCanvasStoreSelector((s) => s.elementPositions);
   // While an export runs everything is drawn, not only what meets the viewport.
   const [exporting, setExporting] = useState(false);
+  // Images still loading (`useTrackPendingImage`), as `GenericCanvas.imagesSettled()` reads them.
+  const [imageLoads] = useState<ImageLoads>(() => ({ pending: new Set(), failed: new Set() }));
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  // Exports run one after the other; culling stays off until the last one has finished.
+  const exportQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const exportsOpen = useRef(0);
   const [cursorSource] = useState(createCursorSource);
   const canExport = useMemo(() => contentBounds(state, positions) !== null, [state, positions]);
 
@@ -594,19 +613,36 @@ function BoardPage({
 
   // ── export ─────────────────────────────────────────────────────────────────────────────────
   // Draws everything (no viewport culling) for the length of the capture, then goes back.
-  const runExport = async (
+  const runExport = (
     capture: (stage: Konva.Stage, opts: Pick<BoardExportOptions, 'drawn'>) => Promise<Blob | null>
   ): Promise<Blob | null> => {
-    const stage = stageRef.current?.getStage();
-    if (!stage) return null;
-    flushSync(() => setExporting(true));
-    try {
-      // One task: the elements that were culled mount and report their boxes.
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
-      return await capture(stage, { drawn: store.getState().elementPositions });
-    } finally {
-      setExporting(false);
-    }
+    exportsOpen.current += 1;
+    const job = async (): Promise<Blob | null> => {
+      try {
+        const stage = stageRef.current?.getStage();
+        if (!stage || !mountedRef.current) return null;
+        flushSync(() => setExporting(true));
+        // One task, so the elements that were culled mount and start their image loads ...
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        // ... then the capture waits for them and for the fonts. Past the limit it is taken as it
+        // is (an image that never loads is missing from it), and the console says so.
+        const settled = await waitUntil(
+          () => imageLoads.pending.size === 0,
+          EXPORT_SETTLE_TIMEOUT_MS
+        );
+        if (!settled)
+          console.warn('[BoardSurface] export: images were still loading; exporting anyway');
+        await ensureFontsReady({ timeoutMs: EXPORT_SETTLE_TIMEOUT_MS });
+        if (!mountedRef.current) return null;
+        return await capture(stage, { drawn: store.getState().elementPositions });
+      } finally {
+        exportsOpen.current -= 1;
+        if (exportsOpen.current === 0 && mountedRef.current) setExporting(false);
+      }
+    };
+    const run = exportQueue.current.then(job, job);
+    exportQueue.current = run.catch(() => null);
+    return run;
   };
 
   // ── chrome ─────────────────────────────────────────────────────────────────────────────────
@@ -658,7 +694,7 @@ function BoardPage({
   };
 
   return (
-    <>
+    <PendingImagesContext.Provider value={imageLoads}>
       <div
         ref={containerRef}
         data-testid="board-surface"
@@ -714,8 +750,18 @@ function BoardPage({
         <BoardPresence provider={provider} source={cursorSource} camera={camera} size={size} />
       </div>
       {renderChrome(chrome)}
-    </>
+    </PendingImagesContext.Provider>
   );
+}
+
+/** Resolves true when `ready()` holds, false once `limit` ms have passed without it. */
+async function waitUntil(ready: () => boolean, limit: number): Promise<boolean> {
+  const end = Date.now() + limit;
+  while (!ready()) {
+    if (Date.now() >= end) return false;
+    await new Promise<void>((resolve) => setTimeout(resolve, SETTLE_POLL_MS));
+  }
+  return true;
 }
 
 /** The state keys of the host kinds' lists. */

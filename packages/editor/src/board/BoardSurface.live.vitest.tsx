@@ -60,8 +60,57 @@ const stamp: BoardTool = {
     ctx.addElement('shape' as never, shape as never);
   },
 };
+/** Adds a photo; its `window.Image` load is the test's to release (`images`). */
+const stampImage: BoardTool = {
+  ...stamp,
+  id: 'stamp-image',
+  shortcut: 'i',
+  onPointerDown(e, ctx) {
+    ctx.addElement('user-image', {
+      src: 'data:image/png;base64,AAAA',
+      fileName: 'p.png',
+      x: e.world.x,
+      y: e.world.y,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      scale: 1,
+      opacity: 1,
+    });
+  },
+};
 registerBoardTool(select);
 registerBoardTool(stamp);
+registerBoardTool(stampImage);
+
+/** `window.Image` whose loads either complete at once or wait to be released by the test. */
+const images = { manual: false, held: [] as { onload: (() => void) | null }[] };
+/** A canvas posing as the image: it is something Konva can draw, which the napi bridge accepts. */
+function StubImage() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 10;
+  canvas.height = 10;
+  canvas.getContext('2d'); // gives the napi bridge a bitmap to draw from
+  const image = Object.assign(canvas, {
+    crossOrigin: '',
+    onload: null as (() => void) | null,
+    onerror: null as (() => void) | null,
+  });
+  Object.defineProperty(image, 'src', {
+    set() {
+      if (images.manual) images.held.push(image);
+      else queueMicrotask(() => image.onload?.());
+    },
+  });
+  return image;
+}
+const RealImage = window.Image;
+beforeAll(() => {
+  window.Image = StubImage as unknown as typeof window.Image;
+});
+afterAll(() => {
+  window.Image = RealImage;
+});
 
 function fakeProvider() {
   const states = new Map<number, Record<string, unknown>>([[1, {}]]);
@@ -206,6 +255,70 @@ describe('BoardSurface export', { timeout: 30_000 }, () => {
     const group = Konva.stages[0]!.findOne('.board-camera')!;
     expect(group.x()).toBe(-before.x * before.zoom);
     expect(group.scaleX()).toBe(before.zoom);
+  });
+
+  it('waits for the image of an element that was culled before it captures', async () => {
+    images.manual = false;
+    const { api, view } = mount(null);
+    await settle();
+    act(() => api.current!.setActiveTool('stamp'));
+    pointer(surface(view), 'pointerdown', { clientX: 30, clientY: 40 });
+    act(() => api.current!.setActiveTool('stamp-image'));
+    pointer(surface(view), 'pointerdown', { clientX: 4000, clientY: 3000 });
+    await settle();
+    await waitFor(() => expect(api.current!.canExport).toBe(true), { timeout: 10_000 });
+
+    images.manual = true;
+    images.held.length = 0;
+    const events: string[] = [];
+    const real = Konva.Stage.prototype.toCanvas;
+    const spy = vi.spyOn(Konva.Stage.prototype, 'toCanvas').mockImplementation(function (
+      this: Konva.Stage,
+      ...args: Parameters<typeof real>
+    ) {
+      events.push('captured');
+      return real.apply(this, args);
+    });
+    try {
+      const done = api.current!.exportPng({ pixelRatio: 1, padding: 0 });
+      // The culled photo mounts for the export and starts loading: that is the condition.
+      await waitFor(() => expect(images.held.length).toBeGreaterThan(0), { timeout: 10_000 });
+      expect(events).toEqual([]);
+      events.push('released');
+      await act(async () => {
+        images.held.forEach((img) => img.onload?.());
+      });
+      expect((await done)?.type).toBe('image/png');
+      expect(events).toEqual(['released', 'captured']);
+    } finally {
+      spy.mockRestore();
+      images.manual = false;
+    }
+  });
+
+  it('queues overlapping exports and survives an unmount mid-export', async () => {
+    const { api, view } = mount(null);
+    await settle();
+    act(() => api.current!.setActiveTool('stamp'));
+    pointer(surface(view), 'pointerdown', { clientX: 30, clientY: 40 });
+    await settle();
+    await waitFor(() => expect(api.current!.canExport).toBe(true), { timeout: 10_000 });
+
+    const [png, pdf] = await act(async () =>
+      Promise.all([api.current!.exportPng({ pixelRatio: 1 }), api.current!.exportPdf()])
+    );
+    expect(png?.type).toBe('image/png');
+    expect(pdf?.type).toBe('application/pdf');
+
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const pending = api.current!.exportPng({ pixelRatio: 1 });
+      view.unmount();
+      expect(await pending).toBeNull();
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it('fits the camera around everything, including what is off screen', async () => {

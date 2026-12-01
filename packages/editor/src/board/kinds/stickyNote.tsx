@@ -367,6 +367,15 @@ export function registerStickyNoteKind(): void {
     stateKey: STICKY_STATE_KEY,
     actions: { update: 'updateStickyNote', remove: 'removeStickyNote' },
     add: { action: 'addStickyNote', args: (payload) => [payload.color] },
+    // The centre a tile or the layer panel places a note at: the middle of the board's reference page.
+    createActions: (getState, setState, save, debounced) =>
+      createStickyNoteActions(
+        getState as never,
+        setState as never,
+        save as never,
+        debounced as never,
+        { x: 960, y: 540 }
+      ),
     bounds: (note) => ({
       x: note.x - note.width / 2,
       y: note.y - note.height / 2,
