@@ -39,6 +39,7 @@ import {
   worldToScreen,
   zoomAt,
 } from './camera.js';
+import { BOARD_DETAIL_ZOOM, BoardDetailContext, type BoardDetail } from './detail.js';
 import { BOARD_COLORS } from './boardColors.js';
 import { contentBounds } from './contentBounds.js';
 import {
@@ -465,6 +466,8 @@ function BoardPage({
   const positions = useCanvasStoreSelector((s) => s.elementPositions);
   // While an export runs everything is drawn, not only what meets the viewport.
   const [exporting, setExporting] = useState(false);
+  // A boolean-keyed value: the context changes when the threshold is crossed, not per zoom step.
+  const detail: BoardDetail = !exporting && camera.zoom < BOARD_DETAIL_ZOOM ? 'reduced' : 'full';
   // Images still loading (`useTrackPendingImage`), as `GenericCanvas.imagesSettled()` reads them.
   const [imageLoads] = useState<ImageLoads>(() => ({ pending: new Set(), failed: new Set() }));
   const mountedRef = useRef(true);
@@ -758,10 +761,12 @@ function BoardPage({
             scaleX={camera.zoom}
             scaleY={camera.zoom}
           >
-            <CanvasScene
-              model={model}
-              visibleRect={exporting ? null : visibleWorldRect(camera, size)}
-            />
+            <BoardDetailContext.Provider value={detail}>
+              <CanvasScene
+                model={model}
+                visibleRect={exporting ? null : visibleWorldRect(camera, size)}
+              />
+            </BoardDetailContext.Provider>
             {preview}
           </Group>
         </CanvasStage>
