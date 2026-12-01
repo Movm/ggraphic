@@ -20,7 +20,7 @@ import { PiPencilSimple } from 'react-icons/pi';
 import { v4 as uuid } from 'uuid';
 
 import { BOARD_COLORS } from '../boardColors.js';
-import { PEN_MAX_POINTS, capPoints, simplifyPoints } from '../simplifyPoints.js';
+import { PEN_MAX_POINTS, capPoints, collectPoint, simplifyPoints } from '../simplifyPoints.js';
 import { registerBoardTool, type BoardTool } from '../tools.js';
 import { withoutLayer } from '../../configs/factory/actionFactories.js';
 import { LOCKED_TRANSFORMER, useIsItemLocked } from '../../components/canvasItemLock.js';
@@ -93,7 +93,7 @@ export function normalizeStroke(
   return { x: origin.x + minX, y: origin.y + minY, points: out };
 }
 
-/** The bounds a stroke occupies: its points' box grown by half the line width (culling). */
+/** The bounds a stroke occupies: its points' box grown by half the line width (culling). Overshoot of the tension-0.5 spline past the points is not included, as Konva's own bounds use the control polygon. */
 export function penStrokeBounds(stroke: PenStroke): {
   x: number;
   y: number;
@@ -254,15 +254,19 @@ export const penStrokeTool: BoardTool = {
   },
   onPointerMove(e: BoardPointerEvent, ctx: BoardToolContext) {
     if (!drawing) return;
-    drawing.push(e.world.x, e.world.y);
-    preview(ctx, drawing);
+    if (!collectPoint(drawing, e.world.x, e.world.y, TOLERANCE_PX / ctx.camera.zoom)) return;
+    // A fresh array each time: react-konva compares props by reference.
+    preview(ctx, drawing.slice());
   },
   onPointerUp(e: BoardPointerEvent, ctx: BoardToolContext) {
     const raw = drawing;
     drawing = null;
     ctx.setPreview(null);
     if (!raw) return;
-    raw.push(e.world.x, e.world.y);
+    // The release point always counts (one past the collection cap at most).
+    const n = raw.length;
+    if (n < 2 || raw[n - 2] !== e.world.x || raw[n - 1] !== e.world.y)
+      raw.push(e.world.x, e.world.y);
     let points = capPoints(simplifyPoints(raw, TOLERANCE_PX / ctx.camera.zoom), PEN_MAX_POINTS);
     // A click: two equal points, which the round caps draw as a dot.
     if (points.length < 4) points = [points[0]!, points[1]!, points[0]!, points[1]!];

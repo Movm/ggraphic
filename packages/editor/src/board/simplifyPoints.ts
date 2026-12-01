@@ -7,6 +7,27 @@
 /** The most points (pairs, not numbers) a stored stroke has. */
 export const PEN_MAX_POINTS = 4000;
 
+/** The most raw points a gesture collects; later ones are ignored until the pointer is released. */
+export const PEN_MAX_RAW_POINTS = 20_000;
+
+/**
+ * O(1) collection of one raw point: appended unless it is closer than `minDistance` to the last
+ * kept point, or `maxPoints` is reached. Returns whether it was kept.
+ */
+export function collectPoint(
+  points: number[],
+  x: number,
+  y: number,
+  minDistance: number,
+  maxPoints: number = PEN_MAX_RAW_POINTS
+): boolean {
+  const n = points.length;
+  if (n / 2 >= maxPoints) return false;
+  if (n >= 2 && Math.hypot(x - points[n - 2]!, y - points[n - 1]!) < minDistance) return false;
+  points.push(x, y);
+  return true;
+}
+
 /** Distance of (px, py) from the segment (ax, ay)–(bx, by). */
 function segmentDistance(
   px: number,

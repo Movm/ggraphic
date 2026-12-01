@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
 
-import { PEN_MAX_POINTS, capPoints, simplifyPoints } from './simplifyPoints.js';
+import { PEN_MAX_POINTS, collectPoint, capPoints, simplifyPoints } from './simplifyPoints.js';
 
 describe('simplifyPoints', () => {
   it('reduces 100 collinear points to the 2 end points', () => {
@@ -52,5 +52,21 @@ describe('capPoints', () => {
 
   it('leaves a short list alone', () => {
     expect(capPoints([1, 2, 3, 4], 10)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('collectPoint', () => {
+  it('skips a point closer than the minimum distance to the last kept one', () => {
+    const pts: number[] = [];
+    expect(collectPoint(pts, 0, 0, 1)).toBe(true);
+    expect(collectPoint(pts, 0.5, 0.5, 1)).toBe(false);
+    expect(collectPoint(pts, 2, 0, 1)).toBe(true);
+    expect(pts).toEqual([0, 0, 2, 0]);
+  });
+
+  it('ignores points beyond the cap', () => {
+    const pts: number[] = [];
+    for (let i = 0; i < 10; i++) collectPoint(pts, i * 10, 0, 1, 5);
+    expect(pts.length / 2).toBe(5);
   });
 });

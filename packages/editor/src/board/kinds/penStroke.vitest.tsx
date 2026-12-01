@@ -191,6 +191,29 @@ describe('pen tool', () => {
     expect(data.x).toBe(50);
   });
 
+  it('hands the preview a fresh, longer array on each move', () => {
+    const c = ctx();
+    const seen: number[][] = [];
+    c.setPreview.mockImplementation(((node: { props?: { points: number[] } } | null) => {
+      if (node?.props) seen.push(node.props.points);
+    }) as never);
+    penStrokeTool.onPointerDown!(at(0, 0), c);
+    penStrokeTool.onPointerMove!(at(10, 0), c);
+    penStrokeTool.onPointerMove!(at(20, 5), c);
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).not.toBe(seen[0]);
+    expect(seen[1]!.length).toBeGreaterThan(seen[0]!.length);
+    penStrokeTool.onPointerCancel!(at(20, 5), c);
+  });
+
+  it('drops points closer than the tolerance', () => {
+    const c = ctx();
+    penStrokeTool.onPointerDown!(at(0, 0), c);
+    penStrokeTool.onPointerMove!(at(0.1, 0.1), c);
+    expect(c.setPreview).not.toHaveBeenCalled();
+    penStrokeTool.onPointerCancel!(at(0, 0), c);
+  });
+
   it('caps a very long scribble at PEN_MAX_POINTS', () => {
     const c = ctx();
     penStrokeTool.onPointerDown!(at(0, 0), c);
