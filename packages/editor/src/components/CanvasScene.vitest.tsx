@@ -8,7 +8,7 @@ import Konva from 'konva';
 import { useCallback, useRef, useState } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { CanvasScene, type SceneRect } from './CanvasScene.js';
+import { CanvasScene } from './CanvasScene.js';
 import { GenericCanvas } from './GenericCanvas.js';
 import { useCanvasSceneModel } from './useCanvasSceneModel.js';
 import { loadCanvasConfig } from '../configs/configLoader.js';
@@ -17,6 +17,8 @@ import { AutoSaveStoreProvider } from '../stores/AutoSaveStoreProvider.js';
 import { CanvasStoreProvider, useCanvasStore } from '../stores/CanvasStoreProvider.js';
 import { installNapiStageBridge } from '../testing/napiStageBridge.js';
 import { CANVAS_ITEM_NAME } from '../utils/deepSelect.js';
+
+import type { Rect } from '../utils/coverFit.js';
 
 import '../testing/fixtureTemplates.js';
 
@@ -56,7 +58,7 @@ function SceneHarness({
   visibleRect,
   onStage,
 }: {
-  visibleRect: SceneRect | null;
+  visibleRect: Rect | null;
   onStage: (stage: Konva.Stage | null, positions: ReturnType<typeof useCanvasStore>) => void;
 }) {
   const cfg = config as never as Parameters<typeof useCanvasSceneModel>[0]['config'];
@@ -103,7 +105,7 @@ function SceneHarness({
   );
 }
 
-async function sceneIds(visibleRect: SceneRect | null, cull = false) {
+async function sceneIds(visibleRect: Rect | null, cull = false) {
   let stage: Konva.Stage | null = null;
   let store: ReturnType<typeof useCanvasStore> | null = null;
   const onStage = (s: Konva.Stage | null, st: ReturnType<typeof useCanvasStore>) => {
@@ -157,7 +159,7 @@ describe('CanvasScene', () => {
   });
 
   it('leaves out items whose drawn geometry lies outside visibleRect', async () => {
-    const rect: SceneRect = { x: 0, y: 0, width: 100, height: 100 };
+    const rect: Rect = { x: 0, y: 0, width: 100, height: 100 };
     const { all, ids } = await sceneIds(rect, true);
 
     expect(all.length).toBeGreaterThan(1);
