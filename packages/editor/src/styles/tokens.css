@@ -136,8 +136,9 @@
     --editor-active-bg: #1e3a8a;
     --editor-active-soft: #172554;
     --editor-switch-off: #656565;
-    --editor-board-ground: #2b2b2a;
-    --editor-board-grid: rgba(255, 255, 255, 0.16);
+    /* Element colours are document data: the board ground stays light for every viewer. */
+    --editor-board-ground: #fafaf9;
+    --editor-board-grid: rgba(0, 0, 0, 0.18);
     --editor-switch-thumb-on: #ffffff;
     --editor-switch-thumb-off: #f0f0ee;
     --editor-stack-back: #1e40af;
@@ -175,8 +176,9 @@
   --editor-active-bg: #1e3a8a;
   --editor-active-soft: #172554;
   --editor-switch-off: #656565;
-  --editor-board-ground: #2b2b2a;
-  --editor-board-grid: rgba(255, 255, 255, 0.16);
+  /* Element colours are document data: the board ground stays light for every viewer. */
+  --editor-board-ground: #fafaf9;
+  --editor-board-grid: rgba(0, 0, 0, 0.18);
   --editor-switch-thumb-on: #ffffff;
   --editor-switch-thumb-off: #f0f0ee;
   --editor-stack-back: #1e40af;
