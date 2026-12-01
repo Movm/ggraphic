@@ -172,7 +172,7 @@ interface BoardTool {  // from packages/editor/src/board/tools.ts (type-only exp
 interface BoardToolContext {  // from packages/editor/src/board/tools.ts (type-only export)
   camera: Camera
   readOnly: boolean
-  addElement<K extends keyof BoardElementData>(kind: K, data: Omit<BoardElementData[K], "id">, options?: { layer?: "back"; }): string
+  addElement<K extends keyof BoardElementData>(kind: K, data: Omit<BoardElementData[K], "id">): string
   updateElement(id: string, patch: Record<string, unknown>): void
   select(ids: string[]): void
   elementKind(id: string): string | null
@@ -1405,6 +1405,7 @@ interface ElementKindRegistration<K extends HostElementKindName = HostElementKin
   actions: { update: HostActionName; remove: HostActionName; }
   add?: { action: HostActionName; args(payload: HostElementPayload<K>): readonly unknown[]; } | undefined
   dependents?(state: object, removed: ReadonlySet<string>): readonly string[]
+  layer?: "back" | undefined
   name(): string
   layerContent?(data: HostElementData<K>): string
   duplicate?(data: HostElementData<K>, id: string, offset: InsertOffset): HostElementData<K>
@@ -1635,6 +1636,7 @@ interface ElementKindRegistration<K extends HostElementKindName = HostElementKin
   actions: { update: HostActionName; remove: HostActionName; }
   add?: { action: HostActionName; args(payload: HostElementPayload<K>): readonly unknown[]; } | undefined
   dependents?(state: object, removed: ReadonlySet<string>): readonly string[]
+  layer?: "back" | undefined
   name(): string
   layerContent?(data: HostElementData<K>): string
   duplicate?(data: HostElementData<K>, id: string, offset: InsertOffset): HostElementData<K>

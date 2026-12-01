@@ -63,15 +63,10 @@ export interface BoardPointerEvent {
 export interface BoardToolContext {
   camera: Camera;
   readOnly: boolean;
-  /**
-   * Adds an element of a registered kind; returns its new id. A no-op returning '' when read-only.
-   * It is drawn on top, or with `layer: 'back'` behind everything but the elements of its own kind
-   * already at the back (a backdrop such as a section).
-   */
+  /** Adds an element of a registered kind; returns its new id. A no-op returning '' when read-only. */
   addElement<K extends keyof BoardElementData>(
     kind: K,
-    data: Omit<BoardElementData[K], 'id'>,
-    options?: { layer?: 'back' }
+    data: Omit<BoardElementData[K], 'id'>
   ): string;
   updateElement(id: string, patch: Record<string, unknown>): void;
   select(ids: string[]): void;

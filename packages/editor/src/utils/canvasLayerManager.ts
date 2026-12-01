@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ELEMENT_KINDS, hostElementKinds, kindItem, kindList } from './elementKinds.js';
+import { ELEMENT_KINDS, hostElementKinds, isBackKind, kindItem, kindList } from './elementKinds.js';
 
 import type { AssetInstance } from './canvasAssets.js';
 import type { CanvasItem } from './canvasItem.js';
@@ -106,7 +106,14 @@ export function buildSortedRenderList(items: CanvasItem[], layerOrder: string[])
     const bo = b.type === 'element' ? (b.data.order ?? 0) : 0;
     return ao - bo;
   });
-  const onTop = pendingItems.filter((item) => !isBackgroundPlane(item));
+  // A new item of a `layer: 'back'` kind goes above the ones of such kinds already at the back.
+  const isBack = (item: CanvasItem) => item.type !== 'element' && isBackKind(item.type);
+  const fresh = pendingItems.filter((item) => !isBackgroundPlane(item));
+  const newBack = fresh.filter(isBack);
+  const onTop = fresh.filter((item) => !isBack(item));
+  let run = 0;
+  while (run < result.length && isBack(result[run]!)) run++;
+  result.splice(run, 0, ...newBack);
 
   return [...behind, ...result, ...onTop];
 }
@@ -182,7 +189,15 @@ export function withInsertsOnTop<
   const order = buildSortedRenderList(buildCanvasItems(config, prev), prev.layerOrder ?? []).map(
     (item) => item.id
   );
-  return { ...next, layerOrder: [...order, ...added] };
+  // What the update inserted is placed by `buildSortedRenderList`: on top, a back kind at the back.
+  const items = buildCanvasItems(config, next);
+  const kinds = new Map(items.map((item) => [item.id, item]));
+  const onTop = added.filter((id) => {
+    const item = kinds.get(id);
+    return !(item && item.type !== 'element' && isBackKind(item.type));
+  });
+  const layerOrder = buildSortedRenderList(items, [...order, ...onTop]).map((item) => item.id);
+  return { ...next, layerOrder };
 }
 
 /** The items `next` has and `prev` has not, template elements aside: what an update inserted. */

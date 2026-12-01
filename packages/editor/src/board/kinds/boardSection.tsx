@@ -12,13 +12,17 @@
  * fully inside its rectangle are worked out from where they were last drawn (`elementsInside`),
  * and they follow the section for the length of that drag. They follow the way the members of a
  * multi-selection do: Konva drags their nodes along (the Transformer's own proxy), and each one
- * writes its place back through its own drag-end, so the whole move is one history step. A locked
+ * writes its place back through its own drag-end. Those run in one task, so the history's save
+ * coalescing (`useCanvasUndoRedo`: the debounce for the plain updates, one tick for the immediate
+ * saves) makes the whole move one history step, and one undo reverts it. The carried nodes are
+ * marked as group-dragged (`GROUP_DRAG_ATTR`), so they do not snap on their own. A locked
  * element has no draggable node and stays where it is. Another section, a connector (it follows
  * the elements it is bound to) and the section itself are never carried.
  *
- * A section is drawn behind everything: the tool adds it at the back of the layer order, above
- * the sections already there, so a smaller section drawn later sits on a larger one. Bringing it
- * forward by hand is not prevented. It is not a connector target.
+ * A section is drawn behind everything: the kind declares `layer: 'back'`, which every insert
+ * (the tool, Duplizieren, Einfügen) honours: the new one goes above the sections already at the
+ * back, so a smaller section drawn later sits on a larger one. Bringing it forward by hand is
+ * not prevented. It is not a connector target.
  */
 
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,7 +45,7 @@ import { captureFocusOrigin, returnFocus } from '../../utils/editorFocus.js';
 import { findKindItem, hostElementKind, registerElementKind } from '../../utils/elementKinds.js';
 import { followStage } from '../../utils/followStage.js';
 import { lockedIdsOf } from '../../utils/layerLock.js';
-import { findDragNodes } from '../../utils/multiSelect.js';
+import { GROUP_DRAG_ATTR, findDragNodes } from '../../utils/multiSelect.js';
 import { ELEMENT_TRANSFORMER } from '../../utils/orientation.js';
 import { stageCssScale } from '../../utils/stageCssScale.js';
 import { useTextEditorOpener } from '../../utils/textEditorOpeners.js';
@@ -264,10 +268,15 @@ function BoardSectionNode({
     const group = groupRef.current;
     const layer = group?.getLayer();
     if (!group || !layer) return;
-    dragRef.current = {
-      last: group.getAbsolutePosition(),
-      nodes: findDragNodes(layer, carried()).filter((node) => node !== group),
-    };
+    const nodes = findDragNodes(layer, carried()).filter((node) => node !== group);
+    nodes.forEach((node) => node.setAttr(GROUP_DRAG_ATTR, true));
+    dragRef.current = { last: group.getAbsolutePosition(), nodes };
+  };
+  // After the drag-ends of the carried nodes, which run in the same task.
+  const stopCarrying = () => {
+    const nodes = dragRef.current?.nodes ?? [];
+    dragRef.current = null;
+    queueMicrotask(() => nodes.forEach((node) => node.setAttr(GROUP_DRAG_ATTR, false)));
   };
   const carry = (e: Konva.KonvaEventObject<DragEvent>) => {
     const group = groupRef.current;
@@ -301,7 +310,7 @@ function BoardSectionNode({
         onDragStart={startCarrying}
         onDragMove={carry}
         onDragEnd={(e) => {
-          dragRef.current = null;
+          stopCarrying();
           onChange({ x: e.target.x() + section.width / 2, y: e.target.y() + section.height / 2 });
         }}
         onTransformEnd={commitTransform}
@@ -433,18 +442,14 @@ export const boardSectionTool: BoardTool = {
     pressed = null;
     ctx.setPreview(null);
     const box = drawnBox(from, e.world);
-    const id = ctx.addElement(
-      'boardSection',
-      {
-        x: box.x + box.width / 2,
-        y: box.y + box.height / 2,
-        width: box.width,
-        height: box.height,
-        title: '',
-        color: DEFAULT_COLOR,
-      },
-      { layer: 'back' }
-    );
+    const id = ctx.addElement('boardSection', {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      width: box.width,
+      height: box.height,
+      title: '',
+      color: DEFAULT_COLOR,
+    });
     if (!id) return;
     ctx.select([id]);
     ctx.setActiveTool(BOARD_SELECT_TOOL_ID);
@@ -466,6 +471,7 @@ export function registerBoardSectionKind(): void {
   registerElementKind({
     kind: 'boardSection',
     stateKey: SECTION_STATE_KEY,
+    layer: 'back',
     actions: { update: 'updateBoardSection', remove: 'removeBoardSection' },
     name: () => messages().board.boardSection,
     layerContent: (section) => section.title.trim(),

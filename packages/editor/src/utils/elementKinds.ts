@@ -118,6 +118,12 @@ export interface ElementKindRegistration<K extends HostElementKindName = HostEle
    * in `removed` are ignored.
    */
   dependents?(state: object, removed: ReadonlySet<string>): readonly string[];
+  /**
+   * `'back'`: instances are drawn behind every element of the other kinds (a backdrop such as a
+   * board section). Every insert honours it (an action, Duplizieren, Einfügen): a new one goes
+   * above the instances of back kinds already at the back and below everything else.
+   */
+  layer?: 'back';
   /** The kind's name in the layer list and the selection label. */
   name(): string;
   /** The content its layer-list name shows after the kind name (`Text: …`). */
@@ -188,6 +194,11 @@ export function hostElementKinds(): readonly ElementKindRegistration[] {
 /** The host kind named `kind`, or `null` (a core kind or none at all). */
 export function hostElementKind(kind: string): ElementKindRegistration | null {
   return hostKinds.get(kind) ?? null;
+}
+
+/** Does the host kind of this name declare `layer: 'back'`? */
+export function isBackKind(kind: string): boolean {
+  return hostKinds.get(kind)?.layer === 'back';
 }
 
 /**
