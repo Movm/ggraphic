@@ -282,7 +282,8 @@ export const en: Messages = {
   },
 
   board: {
-    tools: { select: 'Select', hand: 'Hand', text: 'Text', shape: 'Shape' },
+    tools: { select: 'Select', hand: 'Hand', text: 'Text', shape: 'Shape', sticky: 'Sticky note' },
+    stickyNote: 'Sticky note',
   },
 
   defaults: {

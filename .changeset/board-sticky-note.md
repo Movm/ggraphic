@@ -1,0 +1,5 @@
+---
+'@ggraphic/editor': minor
+---
+
+Sticky notes on boards: `registerStickyNoteKind()` from `@ggraphic/editor/board` registers the built-in `stickyNote` element kind (state key `stickyNotes`, colour ids `yellow`, `peach`, `pink`, `green`, `blue`, `purple`, `white`), its renderer and the `sticky` tool. The `whiteboard` page config carries the list and brings the actions to add, update and remove a note. Theme a colour with `--editor-board-sticky-<id>`.

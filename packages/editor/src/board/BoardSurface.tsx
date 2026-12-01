@@ -40,6 +40,7 @@ import {
 import { BOARD_COLORS } from './boardColors.js';
 import {
   BOARD_SELECT_TOOL_ID,
+  type BoardElementData,
   type BoardPointerEvent,
   type BoardTool,
   type BoardToolContext,
@@ -71,7 +72,6 @@ import { openTextEditor } from '../utils/textEditorOpeners.js';
 import type { BaseCanvasState } from '../configs/factory/baseTypes.js';
 import type { AnyCanvasConfig } from '../configs/types.js';
 import type { OptionalCanvasActions } from '../hooks/useCanvasElementHandlers.js';
-import type { HostElementData, HostElementKindName } from '../utils/canvasItem.js';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type * as Y from 'yjs';
 
@@ -396,7 +396,10 @@ function BoardPage({
   const toolContext = (): BoardToolContext => ({
     camera: cameraRef.current,
     readOnly,
-    addElement: <K extends HostElementKindName>(kind: K, data: Omit<HostElementData<K>, 'id'>) => {
+    addElement: <K extends keyof BoardElementData>(
+      kind: K,
+      data: Omit<BoardElementData[K], 'id'>
+    ) => {
       const stateKey = readOnly ? null : stateKeyOf(kind);
       if (!stateKey) return '';
       const id = uuid();

@@ -220,6 +220,11 @@ export function registerKindRenderers(renderers: HostKindRenderers): void {
   hostRenderers = renderers;
 }
 
+/** Adds renderers to the host's, keeping the ones already installed (a built-in kind's registration). */
+export function mergeKindRenderers(renderers: HostKindRenderers): void {
+  hostRenderers = { ...hostRenderers, ...renderers };
+}
+
 /**
  * How each core element kind is drawn. Keyed by kind, so a kind added to
  * `ELEMENT_KINDS` does not compile until it has a renderer here; a host's

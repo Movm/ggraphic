@@ -295,7 +295,8 @@ export const de = {
   },
 
   board: {
-    tools: { select: 'Auswählen', hand: 'Hand', text: 'Text', shape: 'Form' },
+    tools: { select: 'Auswählen', hand: 'Hand', text: 'Text', shape: 'Form', sticky: 'Haftnotiz' },
+    stickyNote: 'Haftnotiz',
   },
 
   defaults: {

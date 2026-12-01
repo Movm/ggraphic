@@ -14,14 +14,16 @@ import { carryInstanceState } from '../configs/factory/carryInstanceState.js';
 import { getTemplate, defineTemplate, registerTemplates } from '../templates/registry.js';
 import { WHITEBOARD_CONFIG_ID } from './BoardSurface.js';
 import { BOARD_COLORS } from './boardColors.js';
+import { createStickyNoteActions, type StickyNote } from './kinds/stickyNote.js';
 
 import type { FullCanvasConfig } from '../configs/types.js';
 
 /** Where the element actions place a new element by default; a board has no centre of its own. */
 const REFERENCE_SIZE = { width: 1920, height: 1080 } as const;
 
-type WhiteboardState = BaseCanvasState;
-type WhiteboardActions = ReturnType<typeof createElementActions<WhiteboardState>>;
+type WhiteboardState = BaseCanvasState & { stickyNotes: StickyNote[] };
+type WhiteboardActions = ReturnType<typeof createElementActions<WhiteboardState>> &
+  ReturnType<typeof createStickyNoteActions<WhiteboardState>>;
 
 const whiteboardConfig: FullCanvasConfig<WhiteboardState, WhiteboardActions> = {
   id: WHITEBOARD_CONFIG_ID,
@@ -32,9 +34,20 @@ const whiteboardConfig: FullCanvasConfig<WhiteboardState, WhiteboardActions> = {
   fonts: { primary: 'sans-serif', fontSize: 48, requireFontLoad: false },
   features: { icons: true, shapes: true, illustrations: true },
   calculateLayout: () => ({}),
-  createInitialState: (props) => ({ isDesktop: true, ...carryInstanceState(props) }),
-  createActions: (getState, setState, saveToHistory, debouncedSaveToHistory, _callbacks, history) =>
-    createElementActions<WhiteboardState>(
+  createInitialState: (props) => ({
+    isDesktop: true,
+    ...carryInstanceState(props),
+    stickyNotes: Array.isArray(props.stickyNotes) ? (props.stickyNotes as StickyNote[]) : [],
+  }),
+  createActions: (
+    getState,
+    setState,
+    saveToHistory,
+    debouncedSaveToHistory,
+    _callbacks,
+    history
+  ) => ({
+    ...createElementActions<WhiteboardState>(
       getState,
       setState,
       saveToHistory,
@@ -47,6 +60,14 @@ const whiteboardConfig: FullCanvasConfig<WhiteboardState, WhiteboardActions> = {
       undefined,
       history
     ),
+    ...createStickyNoteActions<WhiteboardState>(
+      getState,
+      setState,
+      saveToHistory,
+      debouncedSaveToHistory,
+      { x: REFERENCE_SIZE.width / 2, y: REFERENCE_SIZE.height / 2 }
+    ),
+  }),
 };
 
 const whiteboardTemplate = defineTemplate({

@@ -11,4 +11,15 @@ export const BOARD_COLORS = {
   ink: '#1f2937',
   previewStroke: '#2563eb',
   previewFill: 'rgba(37, 99, 235, 0.08)',
+  /** Sticky note fills by colour id (`STICKY_COLORS`); a host overrides one with `--editor-board-sticky-<id>`. */
+  sticky: {
+    yellow: '#fff3a0',
+    peach: '#ffd5b5',
+    pink: '#ffc9de',
+    green: '#cdf0c4',
+    blue: '#c2e0fb',
+    purple: '#dccbfb',
+    white: '#ffffff',
+  },
+  stickyText: '#1f2937',
 } as const;

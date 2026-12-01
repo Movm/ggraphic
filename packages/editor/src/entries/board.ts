@@ -17,3 +17,9 @@ export {
 export type { Camera, Point } from '../board/camera.js';
 export { registerBuiltinBoardTools, setShapeToolKind } from '../board/builtinTools.js';
 export { registerWhiteboardConfig } from '../board/whiteboardConfig.js';
+export {
+  STICKY_COLORS,
+  registerStickyNoteKind,
+  type StickyColorId,
+  type StickyNote,
+} from '../board/kinds/stickyNote.js';
