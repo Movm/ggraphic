@@ -326,6 +326,9 @@ const DEVELOPER_ERRORS = [
   /^unsafe svg$/,
   // The vector export's scene layer: invariants of its own data (a matrix that cannot be inverted,
   // a canvas the browser would not give). A failed export tells the person through the catalogue.
+  // The board export's invariants (its own camera group, the browser's PNG encoder); the host
+  // reports a failed export to the person in its own words.
+  /^exportBoard: /,
   /^cannot invert a singular matrix$/,
   /^no 2D canvas context to measure text with$/,
   /^colour stop offset /,

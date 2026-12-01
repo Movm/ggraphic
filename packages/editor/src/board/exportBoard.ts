@@ -52,7 +52,7 @@ function capture(
   const bounds = contentBounds(state, opts.drawn);
   if (!bounds) return null;
   const camera = stage.findOne(`.${BOARD_CAMERA_NAME}`);
-  if (!camera) throw new Error('the board stage has no camera group');
+  if (!camera) throw new Error('exportBoard: the board stage has no camera group');
 
   const width = bounds.width + 2 * opts.padding;
   const height = bounds.height + 2 * opts.padding;
@@ -91,7 +91,7 @@ function capture(
 function toPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('the PNG encode failed'))),
+      (blob) => (blob ? resolve(blob) : reject(new Error('exportBoard: the PNG encode failed'))),
       'image/png'
     );
   });
