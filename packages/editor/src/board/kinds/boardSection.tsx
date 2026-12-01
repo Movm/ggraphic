@@ -71,23 +71,6 @@ export interface BoardSection {
   color: StickyColorId;
 }
 
-declare module '../../utils/canvasItem.js' {
-  interface HostElementKinds {
-    boardSection: {
-      stateKey: 'boardSections';
-      data: BoardSection;
-      payload: Record<string, never>;
-    };
-  }
-}
-
-declare module '../../hooks/useCanvasElementHandlers.js' {
-  interface HostCanvasActions {
-    updateBoardSection?(id: string, patch: Partial<BoardSection>): void;
-    removeBoardSection?(id: string): void;
-  }
-}
-
 const DEFAULT_WIDTH = 600;
 const DEFAULT_HEIGHT = 400;
 const MIN_SIDE = 120;

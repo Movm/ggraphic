@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { BuiltinBoardKinds } from '../board/kinds/builtinKinds.js';
 import type { AssetInstance } from './canvasAssets.js';
 import type { AdditionalText, CanvasElementConfig } from '../configs/types.js';
 import type { ChartInstance } from './chartTypes.js';
@@ -10,7 +11,8 @@ import type { ShapeInstance } from './shapes.js';
 import type { UserImageInstance } from './userImageUtils.js';
 
 /**
- * The element kinds a host adds to the core's. Empty in the core; a host
+ * The element kinds a host adds to the core's. The core's own are the board kinds
+ * (`BuiltinBoardKinds`, extended here and never declared by augmentation, see there); a host
  * augments it (`declare module '@ggraphic/editor/host'`) with one
  * entry per kind: where its list lives in the canvas state (`stateKey`), one
  * instance (`data`) and, when a tile or a drop can add one, the fields that
@@ -18,7 +20,7 @@ import type { UserImageInstance } from './userImageUtils.js';
  * does with the kind, is `registerElementKind` in `elementKinds.ts`.
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface HostElementKinds {}
+export interface HostElementKinds extends BuiltinBoardKinds {}
 
 /** The kinds a host registered; `never` without a host. */
 export type HostElementKindName = Extract<keyof HostElementKinds, string>;

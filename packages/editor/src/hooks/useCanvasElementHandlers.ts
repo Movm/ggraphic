@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useMemo } from 'react';
 
+import { type BuiltinBoardActions } from '../board/kinds/builtinKinds.js';
 import { type LiftedBlock } from '../blocks/liftedBlock.js';
 import { resolveValue } from '../utils/canvasValueResolver.js';
 import {
@@ -32,11 +33,12 @@ import type { StickerRef } from '@ggraphic/schema';
 
 /**
  * The actions of the host's element kinds (`registerElementKind`), under the
- * names their registrations give. Empty in the core; a host augments it
+ * names their registrations give. The core's own are the board kinds' (`BuiltinBoardActions`,
+ * extended here and never declared by augmentation, see there); a host augments it
  * (`declare module '@ggraphic/editor/host'`).
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface HostCanvasActions {}
+export interface HostCanvasActions extends BuiltinBoardActions {}
 
 /**
  * A text edit as it will look once committed, drawn over the page while the text is typed.

@@ -64,23 +64,6 @@ export interface Connector {
   label: string;
 }
 
-declare module '../../utils/canvasItem.js' {
-  interface HostElementKinds {
-    connector: {
-      stateKey: 'connectors';
-      data: Connector;
-      payload: { routing: 'straight' | 'elbow' };
-    };
-  }
-}
-
-declare module '../../hooks/useCanvasElementHandlers.js' {
-  interface HostCanvasActions {
-    updateConnector?(id: string, patch: Partial<Connector>): void;
-    removeConnector?(id: string): void;
-  }
-}
-
 const CONNECTOR_WIDTH = 3;
 /** A press that moves less than this many screen px, and starts and ends on free ground, adds nothing. */
 const MIN_DRAG_PX = 4;
