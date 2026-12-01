@@ -15,6 +15,7 @@ export {
   type BoardTool,
   type BoardToolContext,
 } from '../board/tools.js';
+export { BOARD_DETAIL_ZOOM, useBoardDetail, type BoardDetail } from '../board/detail.js';
 export type { Camera, Point } from '../board/camera.js';
 export { registerBuiltinBoardTools, setShapeToolKind } from '../board/builtinTools.js';
 export { registerWhiteboardConfig } from '../board/whiteboardConfig.js';

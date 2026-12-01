@@ -16,6 +16,7 @@ import { GenericCanvasElement } from './GenericCanvasElement.js';
 import {
   renderKindItem,
   type CanvasRenderHandlers,
+  type RenderCtx,
   type OptionalCanvasStateProperties,
 } from './kindRenderers.js';
 
@@ -55,6 +56,105 @@ interface CanvasRenderLayerProps<
   pageNumber?: number;
 }
 
+interface CanvasItemSlotProps {
+  item: CanvasItem;
+  locked: boolean;
+  remote: RemoteSelector | null;
+  state: Record<string, unknown>;
+  layout: LayoutResult;
+  handlers: CanvasRenderHandlers;
+  getSnapTargets: (id: string) => SnapTarget[];
+  registerGeometry: GeometryReporter;
+  handleSnapChange: (h: boolean, v: boolean) => void;
+  setSnapLines: (lines: SnapLine[]) => void;
+  stageWidth: number;
+  stageHeight: number;
+  isFontAvailable: boolean | undefined;
+  croppingElement: RenderCtx['croppingElement'];
+  setCroppingElement: RenderCtx['setCroppingElement'];
+  cropAspect: RenderCtx['cropAspect'];
+  pageNumber: number | undefined;
+}
+
+/**
+ * One item of the layer. Memoized on everything it draws from, so a re-render of the layer that
+ * changes none of these (a camera move) does not draw the item again.
+ */
+const CanvasItemSlot = memo(function CanvasItemSlot({
+  item,
+  locked,
+  remote,
+  state,
+  layout,
+  handlers,
+  getSnapTargets,
+  registerGeometry,
+  handleSnapChange,
+  setSnapLines,
+  stageWidth,
+  stageHeight,
+  isFontAvailable,
+  croppingElement,
+  setCroppingElement,
+  cropAspect,
+  pageNumber,
+}: CanvasItemSlotProps) {
+  let rendered: React.ReactNode;
+  if (item.type === 'element') {
+    const elementConfig = item.data;
+    rendered = (
+      <GenericCanvasElement
+        key={elementConfig.id}
+        config={elementConfig}
+        state={state}
+        layout={layout}
+        onSelect={handlers.handleElementSelect}
+        onTextChange={handlers.handleTextChange}
+        onFontSizeChange={handlers.handleFontSizeChange}
+        onPositionChange={handlers.handleElementPositionChange}
+        onGeometryChange={registerGeometry}
+        onImageDragEnd={handlers.handleImageDragEnd}
+        onImageTransformEnd={handlers.handleImageTransformEnd}
+        onTemplateTransformEnd={handlers.handleTemplateTransformEnd}
+        onSnapChange={handleSnapChange}
+        onSnapLinesChange={setSnapLines}
+        stageWidth={stageWidth}
+        stageHeight={stageHeight}
+        getSnapTargets={getSnapTargets}
+      />
+    );
+  } else {
+    rendered = renderKindItem(item, {
+      state,
+      handlers,
+      getSnapTargets,
+      registerGeometry,
+      handleSnapChange,
+      setSnapLines,
+      stageWidth,
+      stageHeight,
+      isFontAvailable,
+      croppingElement,
+      setCroppingElement,
+      cropAspect,
+      ...(pageNumber === undefined ? {} : { pageNumber }),
+    });
+  }
+  if (!rendered) return null;
+  // Names the item for a ctrl/⌘-click that picks what lies beneath (useDeepSelect).
+  return (
+    <Group name={CANVAS_ITEM_NAME} canvasItemId={item.id}>
+      <CanvasItemLockContext.Provider value={locked}>
+        {remote ? (
+          <RemoteSelectionOverlay selector={remote}>{rendered}</RemoteSelectionOverlay>
+        ) : (
+          rendered
+        )}
+      </CanvasItemLockContext.Provider>
+    </Group>
+  );
+});
+
 function CanvasRenderLayerInner<
   TState extends Record<string, unknown> = Record<string, unknown>,
   TActions = Record<string, unknown>,
@@ -81,71 +181,32 @@ function CanvasRenderLayerInner<
   const iconCarrier = state as TState & Partial<OptionalCanvasStateProperties>;
   useIconSetsFor(iconCarrier.selectedIcons, iconCarrier.iconStates);
 
-  const renderCanvasItem = (item: CanvasItem) => {
-    // Render Config Element
-    if (item.type === 'element') {
-      const elementConfig = item.data;
-      return (
-        <GenericCanvasElement
-          key={elementConfig.id}
-          config={elementConfig}
-          state={state}
-          layout={layout}
-          onSelect={handlers.handleElementSelect}
-          onTextChange={handlers.handleTextChange}
-          onFontSizeChange={handlers.handleFontSizeChange}
-          onPositionChange={handlers.handleElementPositionChange}
-          onGeometryChange={registerGeometry}
-          onImageDragEnd={handlers.handleImageDragEnd}
-          onImageTransformEnd={handlers.handleImageTransformEnd}
-          onTemplateTransformEnd={handlers.handleTemplateTransformEnd}
-          onSnapChange={handleSnapChange}
-          onSnapLinesChange={setSnapLines}
-          stageWidth={stageWidth}
-          stageHeight={stageHeight}
-          getSnapTargets={getSnapTargets}
-        />
-      );
-    }
-
-    return renderKindItem(item, {
-      state,
-      handlers,
-      getSnapTargets,
-      registerGeometry,
-      handleSnapChange,
-      setSnapLines,
-      stageWidth,
-      stageHeight,
-      isFontAvailable,
-      croppingElement,
-      setCroppingElement,
-      cropAspect,
-      ...(pageNumber === undefined ? {} : { pageNumber }),
-    });
-  };
-
   const lockedIds = new Set(lockedIdsOf(state));
 
   return (
     <>
-      {sortedRenderList.map((item) => {
-        const remote = remoteSelections?.get(item.id) ?? null;
-        const rendered = renderCanvasItem(item);
-        if (!rendered) return null;
-        // Names the item for a ctrl/⌘-click that picks what lies beneath (useDeepSelect).
-        return (
-          <Group key={item.id} name={CANVAS_ITEM_NAME} canvasItemId={item.id}>
-            <CanvasItemLockContext.Provider value={lockedIds.has(item.id)}>
-              {remote ? (
-                <RemoteSelectionOverlay selector={remote}>{rendered}</RemoteSelectionOverlay>
-              ) : (
-                rendered
-              )}
-            </CanvasItemLockContext.Provider>
-          </Group>
-        );
-      })}
+      {sortedRenderList.map((item) => (
+        <CanvasItemSlot
+          key={item.id}
+          item={item}
+          locked={lockedIds.has(item.id)}
+          remote={remoteSelections?.get(item.id) ?? null}
+          state={state}
+          layout={layout}
+          handlers={handlers}
+          getSnapTargets={getSnapTargets}
+          registerGeometry={registerGeometry}
+          handleSnapChange={handleSnapChange}
+          setSnapLines={setSnapLines}
+          stageWidth={stageWidth}
+          stageHeight={stageHeight}
+          isFontAvailable={isFontAvailable}
+          croppingElement={croppingElement}
+          setCroppingElement={setCroppingElement}
+          cropAspect={cropAspect}
+          pageNumber={pageNumber}
+        />
+      ))}
       <MultiSelectionTransformer
         renderKey={sortedRenderList}
         canRotate={canRotateSelection}

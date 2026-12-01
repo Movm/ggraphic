@@ -17,6 +17,7 @@ import { PiNote } from 'react-icons/pi';
 import { v4 as uuid } from 'uuid';
 
 import { BOARD_COLORS } from '../boardColors.js';
+import { useBoardDetail } from '../detail.js';
 import { kindActionArgs } from '../kindActions.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool, type BoardTool } from '../tools.js';
 import { withoutLayer } from '../../configs/factory/actionFactories.js';
@@ -136,6 +137,7 @@ interface NodeProps {
 
 function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: NodeProps) {
   const locked = useIsItemLocked();
+  const detail = useBoardDetail();
   const groupRef = useRef<Konva.Group>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const [editing, setEditing] = useState(false);
@@ -249,21 +251,25 @@ function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: Node
           width={note.width}
           height={note.height}
           fill={fill}
+          // The shadow is what a far-out board costs on the GPU; a note being edited keeps it.
+          shadowEnabled={detail === 'full' || editing}
           shadowColor="rgba(0,0,0,0.25)"
           shadowBlur={8}
           shadowOffsetY={2}
         />
-        <Text
-          width={note.width}
-          height={note.height}
-          padding={PADDING}
-          text={note.text}
-          fontSize={FONT_SIZE}
-          fontFamily={FONT_FAMILY}
-          fill={BOARD_COLORS.stickyText}
-          ellipsis
-          listening={false}
-        />
+        {(detail === 'full' || editing) && (
+          <Text
+            width={note.width}
+            height={note.height}
+            padding={PADDING}
+            text={note.text}
+            fontSize={FONT_SIZE}
+            fontFamily={FONT_FAMILY}
+            fill={BOARD_COLORS.stickyText}
+            ellipsis
+            listening={false}
+          />
+        )}
       </Group>
       {selected && !editing && (
         <Transformer
