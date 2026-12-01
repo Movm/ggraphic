@@ -1,5 +1,11 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.22
+
+### Patch Changes
+
+- 8ea015a: Board: below zoom 0.3 sticky notes are drawn without their text (`BOARD_DETAIL_ZOOM`, `useBoardDetail` exported from `@ggraphic/editor/board`); export always draws full detail.
+
 ## 0.1.0-alpha.21
 
 ### Patch Changes
