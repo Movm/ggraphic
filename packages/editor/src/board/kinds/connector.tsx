@@ -114,9 +114,17 @@ export function connectorRoute(c: Connector, rectOf: (id: string) => Rect | null
   return routeConnector(from.at, to.at, { fromSide: from.side, toSide: to.side }, c.routing);
 }
 
-/** The bounds of the route of `c` now plus half the stroke width: the selection and culling box. */
+/**
+ * How far the drawn connector reaches past its route: half the stroke, or the size of a head if
+ * it has one, so culling never clips a head.
+ */
+function reach(c: Connector): number {
+  return Math.max(c.width / 2, c.heads.some((h) => h !== 'none') ? headSize(c.width) : 0);
+}
+
+/** The bounds of the route of `c` now plus its reach: the selection and culling box. */
 export function connectorBounds(c: Connector, rectOf: (id: string) => Rect | null): Rect {
-  return polylineBounds(connectorRoute(c, rectOf), c.width / 2);
+  return polylineBounds(connectorRoute(c, rectOf), reach(c));
 }
 
 type Setter<S> = (partial: Partial<S> | ((prev: S) => S)) => void;
@@ -231,6 +239,9 @@ interface NodeProps {
 
 function ConnectorNode({ connector, live, selected, onSelect, onGeometry }: NodeProps) {
   const locked = useIsItemLocked();
+  // Known gap: these boxes are where the elements were last DRAWN. An element a peer moves while
+  // this connector is culled leaves the connector's own box stale until it is drawn again, so a
+  // connector whose ends both moved into view from off-screen can stay culled. Accepted.
   // The boxes the elements were last drawn at: a moved element re-draws the connector, and
   // nothing about the connector is written.
   const fromBox = useCanvasStoreSelector((s) =>
@@ -246,7 +257,7 @@ function ConnectorNode({ connector, live, selected, onSelect, onGeometry }: Node
         ? (toBox ?? null)
         : null
   );
-  const box = polylineBounds(route, connector.width / 2);
+  const box = polylineBounds(route, reach(connector));
 
   useEffect(() => {
     onGeometry(connector.id, box.x, box.y, box.width, box.height);
@@ -350,8 +361,9 @@ function targetAt(e: BoardPointerEvent, ctx: BoardToolContext): { id: string; re
   return rect ? { id, rect } : null;
 }
 
-const atOf = (p: Pending, ctx: BoardToolContext): Rect | Point =>
-  'elementId' in p ? (ctx.elementBounds(p.elementId) ?? { x: 0, y: 0 }) : p.point;
+/** Where a pending end is now; null for an element whose box is unknown. */
+const atOf = (p: Pending, ctx: BoardToolContext): Rect | Point | null =>
+  'elementId' in p ? ctx.elementBounds(p.elementId) : p.point;
 
 function endOf(p: Pending, route: number[], isStart: boolean): ConnectorEnd {
   const n = route.length;
@@ -363,14 +375,17 @@ function endOf(p: Pending, route: number[], isStart: boolean): ConnectorEnd {
     : { point: [p.point.x, p.point.y] };
 }
 
+/** The straight route between two pending ends; null if an element's box is not known. */
+function pendingRoute(from: Pending, to: Pending, ctx: BoardToolContext): number[] | null {
+  const a = atOf(from, ctx);
+  const b = atOf(to, ctx);
+  return a && b ? routeConnector(a, b, { fromSide: null, toSide: null }, 'straight') : null;
+}
+
 function showPreview(ctx: BoardToolContext, from: Pending, to: Pending, hover: Rect | null) {
   const zoom = ctx.camera.zoom;
-  const route = routeConnector(
-    atOf(from, ctx),
-    atOf(to, ctx),
-    { fromSide: null, toSide: null },
-    'straight'
-  );
+  const route = pendingRoute(from, to, ctx);
+  if (!route) return;
   const children: ReactElement[] = [
     createElement(Line, {
       key: 'line',
@@ -446,12 +461,9 @@ export const connectorTool: BoardTool = {
       Math.hypot(e.world.x - origin.x, e.world.y - origin.y) * ctx.camera.zoom < MIN_DRAG_PX
     )
       return;
-    const route = routeConnector(
-      atOf(from, ctx),
-      atOf(to, ctx),
-      { fromSide: null, toSide: null },
-      'straight'
-    );
+    // An element whose box vanished during the drag writes nothing.
+    const route = pendingRoute(from, to, ctx);
+    if (!route) return;
     // The tool stays armed: the next drag makes the next connector.
     ctx.addElement('connector', {
       from: endOf(from, route, true),

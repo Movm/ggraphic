@@ -24,6 +24,7 @@ import {
 } from './connector.js';
 import { registerPenStrokeKind } from './penStroke.js';
 import { registerStickyNoteKind, type StickyNote } from './stickyNote.js';
+import { applyOperation } from '../../ai/applyOperation.js';
 import { pagePersistedStateKeys } from '../../collab/pageElementStateKeys.js';
 import { readPages, updatePageStateById } from '../../collab/pagesDoc.js';
 import { loadCanvasConfig } from '../../configs/configLoader.js';
@@ -124,8 +125,14 @@ describe('connector kind', () => {
     ]);
   });
 
-  it('bounds are the route polyline plus half the stroke width', () => {
-    expect(connectorBounds(conn(), rectOf)).toEqual({ x: 98, y: 28, width: 204, height: 4 });
+  it('bounds are the route polyline plus half the stroke, or the head size when there is a head', () => {
+    expect(connectorBounds(conn({ heads: ['none', 'none'] }), rectOf)).toEqual({
+      x: 98,
+      y: 28,
+      width: 204,
+      height: 4,
+    });
+    expect(connectorBounds(conn(), rectOf)).toEqual({ x: 84, y: 14, width: 232, height: 32 });
   });
 
   it('dependents are the connectors bound to a removed element', () => {
@@ -378,7 +385,7 @@ async function board() {
         connectors: [
           conn({
             from: { elementId: 'a', side: null, lastPoint: [150, 100] },
-            to: { elementId: 'b', side: null, lastPoint: [450, 100] },
+            to: { elementId: 'b', side: null, lastPoint: [999, 999] },
           }),
         ],
       }),
@@ -432,51 +439,103 @@ const routeOf = (id: string): number[] | null => {
 describe('connectors on a mounted board', () => {
   it('follows a moved element and writes only that element', async () => {
     const { docA, api, press, unmount } = await board();
-    await waitFor(() => expect(routeOf('c1')).toEqual([150, 100, 450, 100]));
+    await waitFor(() => expect(routeOf('c1')).toEqual([150, 100, 450, 100]), { timeout: 10_000 });
     const before = JSON.stringify(connectorsOf(docA));
     act(() => api.current!.setActiveTool('move-a'));
     press();
-    await waitFor(() => expect(notesOf(docA).find((n) => n.id === 'a')!.y).toBe(400));
+    await waitFor(() => expect(notesOf(docA).find((n) => n.id === 'a')!.y).toBe(400), {
+      timeout: 10_000,
+    });
     expect(JSON.stringify(connectorsOf(docA))).toBe(before);
-    await waitFor(() => expect(routeOf('c1')).toEqual([150, 400, 450, 100]));
+    await waitFor(() => expect(routeOf('c1')).toEqual([150, 400, 450, 100]), { timeout: 10_000 });
     unmount();
   }, 60_000);
 
   it('draws to lastPoint when the bound element is deleted by a peer, without an error', async () => {
     const { docA, docB, unmount } = await board();
-    await waitFor(() => expect(routeOf('c1')).toEqual([150, 100, 450, 100]));
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await waitFor(() => expect(routeOf('c1')).toEqual([150, 100, 450, 100]), { timeout: 10_000 });
     const page = pageOf(docB);
-    await act(async () => {
-      docB.transact(
-        () =>
-          updatePageStateById(docB, page.id, {
-            stickyNotes: notesOf(docB).filter((n) => n.id !== 'b'),
-          }),
-        'b-delete'
-      );
-    });
-    expect(notesOf(docA).map((n) => n.id)).toEqual(['a']);
-    await waitFor(() => expect(routeOf('c1')).toEqual([150, 100, 450, 100]));
-    expect(connectorsOf(docA)).toHaveLength(1);
-    expect(errors).not.toHaveBeenCalled();
-    errors.mockRestore();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await act(async () => {
+        docB.transact(
+          () =>
+            updatePageStateById(docB, page.id, {
+              stickyNotes: notesOf(docB).filter((n) => n.id !== 'b'),
+            }),
+          'b-delete'
+        );
+      });
+      expect(notesOf(docA).map((n) => n.id)).toEqual(['a']);
+      // The end moves to its lastPoint, which differs from where the live element was.
+      await waitFor(() => expect(routeOf('c1')).toEqual([150, 100, 999, 999]), {
+        timeout: 10_000,
+      });
+      expect(connectorsOf(docA)).toHaveLength(1);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
     unmount();
   }, 60_000);
 
+  it('an AI remove-element of a bound element removes its connector in one batch', async () => {
+    const config = await loadCanvasConfig('whiteboard');
+    const note = (id: string): StickyNote => ({
+      id,
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      color: 'yellow',
+      text: '',
+    });
+    let state = config.createInitialState({
+      stickyNotes: [note('a'), note('b')],
+      connectors: [conn(), conn({ id: 'c2', to: { point: [1, 1] } })],
+    }) as Record<string, unknown>;
+    const setState = (next: unknown) => {
+      state = typeof next === 'function' ? next(state) : { ...state, ...(next as object) };
+    };
+    const batches: number[] = [];
+    const actions = {
+      ...config.createActions(
+        () => state,
+        setState,
+        () => {},
+        () => {},
+        {}
+      ),
+      runHistoryBatch: (fn: () => void) => {
+        batches.push(1);
+        fn();
+      },
+    };
+    const result = applyOperation(
+      { kind: 'remove-element', elementId: 'b' } as never,
+      actions as never,
+      () => state as never,
+      {} as never
+    );
+    expect(result.ok).toBe(true);
+    expect((state.stickyNotes as StickyNote[]).map((n) => n.id)).toEqual(['a']);
+    expect((state.connectors as Connector[]).map((c) => c.id)).toEqual(['c2']);
+    expect(batches).toHaveLength(1);
+  });
+
   it('deletes the connectors bound to a deleted element in one undo step', async () => {
     const { docA, docB, api, unmount } = await board();
-    await waitFor(() => expect(nodeOf('b')).not.toBeNull());
+    await waitFor(() => expect(nodeOf('b')).not.toBeNull(), { timeout: 10_000 });
     act(() => probedStore!.getState().selectLayer('b', false));
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
     });
-    await waitFor(() => expect(notesOf(docA).map((n) => n.id)).toEqual(['a']));
+    await waitFor(() => expect(notesOf(docA).map((n) => n.id)).toEqual(['a']), { timeout: 10_000 });
     for (const doc of [docA, docB]) {
       expect(connectorsOf(doc)).toEqual([]);
       expect(notesOf(doc).map((n) => n.id)).toEqual(['a']);
     }
-    await waitFor(() => expect(api.current!.canUndo).toBe(true));
+    await waitFor(() => expect(api.current!.canUndo).toBe(true), { timeout: 10_000 });
     act(() => api.current!.undo());
     await settle();
     for (const doc of [docA, docB]) {

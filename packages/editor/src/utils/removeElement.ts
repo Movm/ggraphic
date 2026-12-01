@@ -66,6 +66,32 @@ export function findDependentRemovers(
 }
 
 /**
+ * The one door for removing `ids`: what `findElementRemover` can remove of them, plus everything
+ * that cannot outlive them. Run both lists in one history batch (the Entf key, cut, the AI).
+ */
+export function findRemovals(
+  state: Partial<BaseCanvasState>,
+  actions: OptionalCanvasActions,
+  ids: readonly string[]
+): {
+  removable: { id: string; remove: () => void }[];
+  dependents: { id: string; remove: () => void }[];
+} {
+  const removable = ids.flatMap((id) => {
+    const remove = findElementRemover(state, actions, id);
+    return remove ? [{ id, remove }] : [];
+  });
+  return {
+    removable,
+    dependents: findDependentRemovers(
+      state,
+      actions,
+      removable.map((entry) => entry.id)
+    ),
+  };
+}
+
+/**
  * Bleibt `id` stehen, weil es zur Vorlage gehört — ein Element der Config oder
  * eins, das die Vorlage selbst aus ihren Textfeldern ableitet (`isTemplateBound`)? Gesperrte zählen nicht: sie bleiben wegen des Schlosses stehen.
  */

@@ -503,8 +503,7 @@ function BoardPage({
       // Delete and Backspace take the selection away through the editor's one delete door, so a
       // connector bound to it goes in the same history step.
       if ((e.key === 'Delete' || e.key === 'Backspace') && interactiveRef.current) {
-        e.preventDefault();
-        commandsRef.current.remove();
+        if (commandsRef.current.remove()) e.preventDefault();
         return;
       }
       const key = e.key.toLowerCase();

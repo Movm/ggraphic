@@ -18,7 +18,7 @@ import { messages } from '../i18n/catalogue.js';
  */
 import { isLayerLocked } from '../utils/layerLock.js';
 import { findHostInstance, kindAction } from '../utils/elementKinds.js';
-import { findElementRemover } from '../utils/removeElement.js';
+import { findRemovals } from '../utils/removeElement.js';
 import { type ShapeInstance } from '../utils/shapes.js';
 import {
   type CanvasAiUpdatePatch,
@@ -287,9 +287,13 @@ function applyCore<TState>(
         if (isLayerLocked(state, op.elementId)) {
           return { ok: false, reason: `element "${op.elementId}" is locked` };
         }
-        const remove = findElementRemover(state, actions, op.elementId);
-        if (!remove) return { ok: false, reason: `element "${op.elementId}" not found` };
-        remove();
+        // Whatever cannot outlive it (a connector bound to it) goes in the same history step.
+        const { removable, dependents } = findRemovals(state, actions as never, [op.elementId]);
+        if (removable.length === 0)
+          return { ok: false, reason: `element "${op.elementId}" not found` };
+        const run = () => [...removable, ...dependents].forEach((entry) => entry.remove());
+        if (actions.runHistoryBatch) actions.runHistoryBatch(run);
+        else run();
         return { ok: true };
       }
 
