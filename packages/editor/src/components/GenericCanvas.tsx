@@ -31,7 +31,6 @@ import { CropGhostOverlay } from './CropGhostOverlay.js';
 import { PrintGuides } from './PrintGuides.js';
 import { SlotBudgetStatus } from './SlotBudgetStatus.js';
 import { getCanvasFormatOrDefault } from '../formats/index.js';
-import { useAnnounce } from '../hooks/useAnnounce.js';
 import { useSelectionAnnouncement } from '../hooks/useSelectionAnnouncement.js';
 import { messages } from '../i18n/messages.js';
 import {
@@ -61,37 +60,17 @@ import { useStageFit } from '../hooks/stageFit.js';
 
 import { blockElementIds, placeBlock, type LiftedBlock } from '../blocks/liftedBlock.js';
 import { hostEmittedStateKeys } from '../collab/pageElementStateKeys.js';
-import { useSelectionAwareness } from '../collab/useSelectionAwareness.js';
 import { useYjsPageStateSync } from '../collab/useYjsPageStateSync.js';
-import { readGroups } from '../groups/pageGroups.js';
-import {
-  useCanvasInteractions,
-  useCanvasStoreReset,
-  useCanvasHistorySetup,
-  useFontGeneration,
-  useFontLoader,
-} from '../hooks/index.js';
+import { useCanvasStoreReset, useCanvasHistorySetup, useFontLoader } from '../hooks/index.js';
 import { useCanvasAutoSave } from '../hooks/useCanvasAutoSave.js';
-import { useCanvasElementHandlers } from '../hooks/useCanvasElementHandlers.js';
 import { useCanvasKeyboardHandlers } from '../hooks/useCanvasKeyboardHandlers.js';
-import { useContextPress } from '../hooks/useContextPress.js';
 import { useCropSession } from '../hooks/useCropSession.js';
-import { useDeepSelect } from '../hooks/useDeepSelect.js';
 import { floatingModuleFor } from '../hooks/useFloatingModuleState.js';
 import { CanvasStage, SnapGuidelines } from '../primitives/index.js';
-import {
-  createCanvasCommands,
-  type ClientPoint,
-  type SelectionGeometry,
-} from '../utils/canvasCommands.js';
+import { type ClientPoint, type SelectionGeometry } from '../utils/canvasCommands.js';
 import { canvasFontFamilies } from '../utils/canvasFontFamilies.js';
-import {
-  buildCanvasItems,
-  buildSortedRenderList,
-  insertedItemIds,
-  withInsertsOnTop,
-} from '../utils/canvasLayerManager.js';
-import { addHostElement, fromHostKinds } from '../utils/elementKinds.js';
+import { insertedItemIds, withInsertsOnTop } from '../utils/canvasLayerManager.js';
+import { addHostElement } from '../utils/elementKinds.js';
 import {
   captureStageImage,
   captureStageImageAsync,
@@ -101,24 +80,21 @@ import {
 } from '../utils/captureStage.js';
 import { MAX_ICON_SELECTIONS, selectedCatalogIconIds } from '../utils/iconInstances.js';
 import { layerLabel, pageLayerLabels, stageSummary } from '../utils/layerLabels.js';
-import { findTemplateEntry } from '../utils/templateElementInstance.js';
 
-import { CanvasRenderLayer } from './CanvasRenderLayer.js';
+import { CanvasScene } from './CanvasScene.js';
+import { useCanvasSceneModel } from './useCanvasSceneModel.js';
 import { ToolbarStateBridge } from './ToolbarStateBridge.js';
 
 import type { CanvasMenuSnapshot } from './CanvasContextMenu/canvasMenuModel.js';
 import type { ToolbarBridgeState } from './ToolbarStateBridge.js';
-import type { RemoteSelector } from './RemoteSelectionOverlay.js';
 
 const EMPTY_CALLBACKS: Record<string, ((val: unknown) => void) | undefined> = {};
-const hostLayoutKeys = fromHostKinds((kinds) => kinds.flatMap((k) => k.layoutStateKeys ?? []));
 
 import type { BaseCanvasState } from '../configs/factory/baseTypes.js';
 import type {
   CanvasActionHistory,
   CanvasElementConfig,
   FullCanvasConfig,
-  LayoutResult,
 } from '../configs/types.js';
 import type { RecordedScene } from '../export/scene/types.js';
 import type { OptionalCanvasActions } from '../hooks/useCanvasElementHandlers.js';
@@ -681,77 +657,39 @@ function GenericCanvasWithRef<
     ]
   );
 
-  // Allowlist of state fields that calculateLayout reads across all canvas configs.
-  // New fields must be added here if a new config's calculateLayout reads them.
-  const layoutKey = useMemo(() => {
-    const s = state as Record<string, unknown>;
-    return JSON.stringify([
-      // Text content
-      s.line1,
-      s.line2,
-      s.line3,
-      s.headline,
-      s.subtext,
-      s.subtext2,
-      s.header,
-      s.body,
-      s.quote,
-      s.eventTitle,
-      s.beschreibung,
-      s.label,
-      // Font sizes
-      s.fontSize,
-      s.customPrimaryFontSize,
-      s.customSecondaryFontSize,
-      s.customEventTitleFontSize,
-      s.customBeschreibungFontSize,
-      s.customLabelFontSize,
-      s.customHeadlineFontSize,
-      s.customSubtextFontSize,
-      s.customSubtext2FontSize,
-      // Colors & styling
-      s.colorSchemeId,
-      s.colorScheme,
-      s.backgroundColor,
-      // Variants
-      s.slideVariant,
-      // What the layouts of the host kinds' templates read (`layoutStateKeys`).
-      ...hostLayoutKeys().map((key) => s[key]),
-    ]);
-  }, [state]);
+  // Format size before the scene model: the commands scale by it.
+  const formatId = useCanvasStoreSelector((s) => s.formatId);
+  const format = getCanvasFormatOrDefault(formatId);
+  const stageWidth = format.width;
+  const stageHeight = format.height;
+  const referenceWidth = config.canvas.width;
+  const referenceHeight = config.canvas.height;
 
-  // `isFontAvailable` schlägt genau einmal um, und zwar sobald die
-  // GRUNDSCHNITTE da sind — bei Instrument Sans ist das schon beim Seitenaufbau der
-  // Fall, weil der Fließtext ihn benutzt. Fett und Kursiv treffen danach ein.
-  // `calculateLayout` misst aber mit (Auto-Fit-Schriftgrad, Y-Stapelung), also
-  // braucht es den Zähler zusätzlich, sonst stünde ein Slider-Untertext für
-  // immer in der Größe, die gegen den synthetisch gefetteten Regular passte.
-  const fontGeneration = useFontGeneration();
-  const layout = useMemo<LayoutResult>(() => {
-    return config.calculateLayout(state);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- layoutKey is a stable string derived from layout-relevant state fields
-  }, [config, layoutKey, isFontAvailable, fontGeneration]);
-
-  const stateForGroups = useRef(state);
-  stateForGroups.current = state;
-  const getGroups = useCallback(
-    () => readGroups(stateForGroups.current as Record<string, unknown>),
-    []
-  );
-
-  const {
-    setSelectedElement,
-    selectElement,
-    beginMarquee,
-    handleStageClick,
-    handleSnapChange,
-    getSnapTargets,
-  } = useCanvasInteractions({ stageRef, marqueeEnabled: interactive, getGroups });
-
-  const { setSnapLines, updateElementPosition } = store.getState();
-  // Before the deep select: a ⌃-click on a Mac is a right-click, not a pick.
-  useContextPress(stageRef, interactive);
-  useDeepSelect(stageRef, interactive);
+  const getCommittedState = useCallback(() => committedStateRef.current, []);
+  const model = useCanvasSceneModel<TState, TActions>({
+    config,
+    state,
+    textPreview,
+    setTextPreview,
+    actions,
+    callbacks,
+    setState: setStateWrapper,
+    getCommittedState,
+    saveToHistory,
+    debouncedSaveToHistory,
+    runHistoryBatch,
+    stageRef,
+    interactive,
+    isFontAvailable,
+    stageWidth,
+    referenceWidth,
+    referenceHeight,
+    provider: props.pageBinding?.provider ?? null,
+    pageId: props.pageBinding?.pageId ?? null,
+    publishSelection: props.pageBinding?.publishSelection ?? true,
+  });
+  const { layout, sortedRenderList, elementHandlers, commands, commandInputsRef } = model;
+  const { setSelectedElement, beginMarquee, handleStageClick } = model.interactions;
 
   // One selection across all pages: leaving the active page drops its own.
   useEffect(() => {
@@ -765,16 +703,6 @@ function GenericCanvasWithRef<
     insertedRef.current = null;
     if (isActivePage) store.getState().setSelectedLayers(inserted);
   }, [state, isActivePage, store]);
-
-  // Output canvas dimensions are driven by the chosen format. Layout calculators
-  // continue to operate in the template's reference space (config.canvas.{width,height});
-  // CanvasStage scales them up to the format dims via a Konva Group when they differ.
-  const formatId = useCanvasStoreSelector((s) => s.formatId);
-  const format = getCanvasFormatOrDefault(formatId);
-  const stageWidth = format.width;
-  const stageHeight = format.height;
-  const referenceWidth = config.canvas.width;
-  const referenceHeight = config.canvas.height;
 
   // Auto-save hook for gallery integration. The multi-page editor passes an
   // explicit value (off in collab — Hocuspocus persists server-side — and off
@@ -870,53 +798,6 @@ function GenericCanvasWithRef<
     });
   }, [onLiveState, store]);
 
-  // Live remote selections (collab mode). Publishes the local selection to
-  // awareness (active page only) and maps remote peers' selections on this
-  // page to element ids for the render layer's outlines.
-  const collabPageId = props.pageBinding?.pageId ?? null;
-  const remoteSelectionsRaw = useSelectionAwareness(props.pageBinding?.provider ?? null, {
-    activePageId: collabPageId,
-    publish: props.pageBinding?.publishSelection ?? true,
-  });
-  const remoteSelections = useMemo(() => {
-    if (remoteSelectionsRaw.length === 0) return undefined;
-    const map = new Map<string, RemoteSelector>();
-    for (const peer of remoteSelectionsRaw) {
-      if (peer.activePageId !== collabPageId) continue;
-      for (const id of peer.selectedLayerIds) {
-        if (!map.has(id)) map.set(id, { userName: peer.userName, color: peer.color });
-      }
-    }
-    return map.size > 0 ? map : undefined;
-  }, [remoteSelectionsRaw, collabPageId]);
-
-  const elementHandlers = useCanvasElementHandlers({
-    config,
-    state,
-    setState: setStateWrapper,
-    actions,
-    layout,
-    callbacks,
-    selectElement,
-    updateElementPosition,
-    saveToHistory,
-    debouncedSaveToHistory,
-    setTextPreview,
-  });
-
-  // The page as the canvas draws it: the text edit in progress laid over `state`. Only drawing
-  // reads this; everything that persists, emits, records or measures the page reads `state`.
-  const drawnState = useMemo(
-    () => (textPreview ? ({ ...state, ...textPreview } as TState) : state),
-    [state, textPreview]
-  );
-  const canvasItems = useMemo(() => buildCanvasItems(config, drawnState), [config, drawnState]);
-
-  const sortedRenderList = useMemo(
-    () => buildSortedRenderList(canvasItems, state.layerOrder ?? []),
-    [canvasItems, state.layerOrder]
-  );
-
   const stageLabel = useMemo(
     () =>
       stageSummary(
@@ -924,54 +805,6 @@ function GenericCanvasWithRef<
         pageNumber ? messages().common.page(pageNumber) : messages().layers.stageCanvas
       ),
     [sortedRenderList, state, pageNumber]
-  );
-
-  // The doors read the page at call time, not from a render closure: a menu
-  // or key acts on what is on screen now.
-  const commandInputsRef = useRef({ layout, sortedRenderList, actions });
-  useLayoutEffect(() => {
-    commandInputsRef.current = { layout, sortedRenderList, actions };
-  }, [layout, sortedRenderList, actions]);
-  const logicalScale = stageWidth / referenceWidth;
-  const announce = useAnnounce();
-  const commands = useMemo(
-    () =>
-      createCanvasCommands<TState>({
-        store,
-        getState: () => committedStateRef.current,
-        setState: setStateWrapper,
-        saveToHistory,
-        runHistoryBatch,
-        getActions: () => commandInputsRef.current.actions,
-        template: (id) =>
-          findTemplateEntry(
-            config.elements,
-            committedStateRef.current,
-            commandInputsRef.current.layout,
-            id
-          ),
-        getRenderList: () => commandInputsRef.current.sortedRenderList,
-        getStage: () => stageRef.current?.getStage() ?? null,
-        logicalScale: () => logicalScale,
-        // Die Tür liest nur id, Typ und Positionsschlüssel; der Zustandstyp der Config spielt dort keine Rolle.
-        getElements: () => config.elements as readonly CanvasElementConfig[],
-        getLayout: () => commandInputsRef.current.layout,
-        isReadOnly: () => !interactive,
-        getPageSize: () => ({ width: referenceWidth, height: referenceHeight }),
-        announce,
-      }),
-    [
-      store,
-      setStateWrapper,
-      saveToHistory,
-      runHistoryBatch,
-      config.elements,
-      logicalScale,
-      interactive,
-      referenceWidth,
-      referenceHeight,
-      announce,
-    ]
   );
 
   // Selection changes are announced from the page's own store (debounced).
@@ -983,10 +816,6 @@ function GenericCanvasWithRef<
     },
     isActivePage
   );
-
-  // The multi-selection transformer asks this when the selection changes, so a
-  // selection change never re-renders the canvas.
-  const canRotateSelection = useCallback(() => commands.capabilities().canRotate, [commands]);
 
   useCanvasKeyboardHandlers({
     store,
@@ -1337,6 +1166,7 @@ function GenericCanvasWithRef<
       referenceWidth,
       referenceHeight,
       commands,
+      commandInputsRef,
       config,
       cropSession,
     ]
@@ -1373,21 +1203,9 @@ function GenericCanvasWithRef<
               ) : null
             }
           >
-            <CanvasRenderLayer
-              sortedRenderList={sortedRenderList}
-              canRotateSelection={canRotateSelection}
-              config={config}
-              state={drawnState}
-              layout={layout}
-              handlers={elementHandlers}
-              getSnapTargets={getSnapTargets}
-              registerGeometry={updateElementPosition}
-              handleSnapChange={handleSnapChange}
-              setSnapLines={setSnapLines}
-              stageWidth={config.canvas.width}
-              stageHeight={config.canvas.height}
-              isFontAvailable={isFontAvailable}
-              remoteSelections={remoteSelections}
+            <CanvasScene
+              model={model}
+              visibleRect={null}
               {...(pageNumber === undefined ? {} : { pageNumber })}
             />
 
