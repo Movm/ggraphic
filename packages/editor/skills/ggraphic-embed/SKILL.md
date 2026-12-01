@@ -132,6 +132,120 @@ The other five colour roles, the grounds and every picker are derived with WCAG 
 
 Both take an array of template files (or one file) in the `@ggraphic/schema` format. `@ggraphic/templates-open` is a CC0 pack to start from; its root entry ships no images, and its sample photos for previews (`SAMPLE_PHOTOS`) load only from `@ggraphic/templates-open/photos`. Every template becomes a page the editor opens under the template's id. A file that does not read, was written by a newer version or repeats an id is skipped and listed in `problems`; blocks are left out (they are not pages).
 
+## Board surface
+
+`@ggraphic/editor/board` is an unbounded, collaborative whiteboard over a ggraphic document: sticky notes, pen strokes, connectors, sections and every element the editor already has, under a per-person camera. It needs a Yjs document (`@ggraphic/collab`); the host draws the toolbar.
+
+### Mounting
+
+Register once at startup, before the first document load (the kinds register their state keys and migrations, so a load before them treats their lists as opaque data):
+
+```ts
+import {
+  registerBoardSectionKind,
+  registerBuiltinBoardTools,
+  registerConnectorKind,
+  registerPenStrokeKind,
+  registerStickyNoteKind,
+  registerWhiteboardConfig,
+} from '@ggraphic/editor/board';
+
+registerStickyNoteKind();
+registerPenStrokeKind();
+registerConnectorKind();
+registerBoardSectionKind();
+registerBuiltinBoardTools(); // select, hand, shape, text, ...
+registerWhiteboardConfig(); // the `whiteboard` page template; calling it again changes nothing
+```
+
+```tsx
+import { BoardSurface } from '@ggraphic/editor/board';
+
+<BoardSurface
+  ydoc={ydoc}
+  provider={provider} // HocuspocusProvider | null; null: no cursors, no selection awareness
+  isSynced={synced} // the page is only seeded after the first sync (local doc: true)
+  readOnly={!canEdit} // readers get the tools that do not write, and still see and show cursors
+  label="Whiteboard" // the board's accessible name, localised by you
+  renderChrome={(api) => <MyToolbar api={api} />}
+/>;
+```
+
+`renderChrome` gets a `BoardChromeApi`: `tools`, `activeToolId`, `setActiveTool`, `camera`, `zoomTo`, `fitContent`, `undo` / `redo` / `canUndo` / `canRedo` (per person: they step back your own edits), `elementScreenRect(id)` (to place a floating bar over an element), and the export: `canExport` (false for an empty board: disable the button), `exportPng({ pixelRatio?, padding? })` and `exportPdf({ padding? })`. Both export the whole content, also what is off screen, with the selection chrome hidden and the camera untouched, and resolve a `Blob` (`null` for an empty board). Saving it is the host's: the viewer blocks script-driven downloads in sandboxes, so hand the blob to your own download or upload path.
+
+Cursors need nothing from the host beyond a `provider` whose awareness `user` record carries `name` and `color` (`@ggraphic/collab` sets it). The field they use is `boardCursor`.
+
+### A tool of your own
+
+A tool is a `BoardTool`: pointer handlers over world coordinates, and a `BoardToolContext` to write through. Everything it writes goes through the context, so it lands in the document, the history and the other clients.
+
+```ts
+import { registerBoardTool } from '@ggraphic/editor/board';
+import { PiStar } from 'react-icons/pi';
+
+registerBoardTool({
+  id: 'stamp-note',
+  label: () => 'Stamp a note',
+  icon: PiStar,
+  shortcut: 'n', // null for none; matched without modifiers
+  cursor: 'crosshair',
+  writes: true, // false: readers get it too (select, hand)
+  onPointerDown(e, ctx) {
+    const id = ctx.addElement('stickyNote', {
+      x: e.world.x,
+      y: e.world.y,
+      width: 200,
+      height: 200,
+      color: 'yellow',
+      text: '',
+    });
+    ctx.select([id]);
+    ctx.editText(id);
+    ctx.setActiveTool('select');
+  },
+});
+```
+
+Use `ctx.setPreview(node)` for what is shown while dragging (never written), and write once on pointer up. `onPointerCancel` drops what the gesture started. The same id registers again to replace a tool and keeps its place in the order; the select tool (`BOARD_SELECT_TOOL_ID`) is the one a board starts on.
+
+### An element kind of your own
+
+A board element is an ordinary host element kind (`registerElementKind`) with a renderer (`registerKindRenderers`; additive since this release, so your renderers and the built-in kinds' coexist in any order) and, on a board, three optional hooks:
+
+```ts
+registerElementKind({
+  kind: 'badgeCard',
+  stateKey: 'badgeCards', // F0: stored in documents
+  actions: { update: 'updateBadgeCard', remove: 'removeBadgeCard' },
+  name: () => 'Card',
+  // Where an instance draws, from the document alone. Content bounds, fit and export read it, so
+  // an instance that is culled or not drawn yet still counts. `state` is for kinds whose box
+  // depends on others (a connector between two elements). Without it the drawn box is used.
+  bounds: (card) => ({ x: card.x, y: card.y, width: card.width, height: card.height }),
+  // 'back': drawn behind every element of the other kinds (a backdrop, like a section).
+  layer: 'back',
+  // The ids of instances of this kind that cannot outlive the removed elements; the editor's
+  // delete door removes them in the same history step (a connector bound to a deleted note).
+  dependents: (state, removed) =>
+    ((state as { badgeCards?: Card[] }).badgeCards ?? [])
+      .filter((c) => removed.has(c.ownerId))
+      .map((c) => c.id),
+});
+```
+
+`actions.update` and `actions.remove` name actions of the page config, and the built-in `whiteboard` template only has them for its four kinds. For a kind of your own, register a template under the same id first (`defineTemplate({ id: 'whiteboard', … })` with the actions of `createElementActions` plus yours); `registerWhiteboardConfig` then leaves it alone, and `carryInstanceState` carries your list in the page state under its `stateKey`.
+
+### Stored names (never change)
+
+| What                             | Name                                                       |
+| -------------------------------- | ---------------------------------------------------------- |
+| Page template id (`configId`)    | `whiteboard`                                               |
+| State keys                       | `stickyNotes`, `penStrokes`, `connectors`, `boardSections` |
+| Awareness field                  | `boardCursor` (`{ x, y }` in world units, or `null`)       |
+| Colour ids of notes and sections | `STICKY_COLORS`                                            |
+
+A board is a document with exactly one page whose `configId` is `whiteboard`. A document with other pages is not a board: `BoardSurface` renders nothing for it and never seeds it.
+
 ## Install
 
 ```bash
