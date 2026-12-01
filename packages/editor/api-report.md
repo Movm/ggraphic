@@ -1456,22 +1456,9 @@ function formatLabel(format: CanvasFormat) => string  // from packages/editor/sr
 function getAssetById(id: string, catalog?: CanvasAssetCatalog) => UniversalAsset | undefined  // from packages/editor/src/utils/canvasAssets.ts
 function getCanvasFormat(id: string) => CanvasFormat | null  // from packages/editor/src/formats/index.ts
 function getCanvasFormatOrDefault(id: string | null | undefined) => CanvasFormat  // from packages/editor/src/formats/index.ts
-interface HostCanvasActions {  // from packages/editor/src/hooks/useCanvasElementHandlers.ts (type-only export)
-  addStickyNote?(color?: StickyColorId, placement?: { center?: { x: number; y: number; }; }): void
-  updateStickyNote?(id: string, patch: Partial<StickyNote>): void
-  removeStickyNote?(id: string): void
-  updatePenStroke?(id: string, patch: Partial<PenStroke>): void
-  removePenStroke?(id: string): void
-  updateConnector?(id: string, patch: Partial<Connector>): void
-  removeConnector?(id: string): void
-  updateBoardSection?(id: string, patch: Partial<BoardSection>): void
-  removeBoardSection?(id: string): void
+interface HostCanvasActions extends BuiltinBoardActions {  // from packages/editor/src/hooks/useCanvasElementHandlers.ts (type-only export)
 }
-interface HostElementKinds {  // from packages/editor/src/utils/canvasItem.ts (type-only export)
-  stickyNote: { stateKey: "stickyNotes"; data: StickyNote; payload: { color: StickyColorId; }; }
-  penStroke: { stateKey: "penStrokes"; data: PenStroke; payload: { color: string; width: number; }; }
-  connector: { stateKey: "connectors"; data: Connector; payload: { routing: "straight" | "elbow"; }; }
-  boardSection: { stateKey: "boardSections"; data: BoardSection; payload: Record<string, never>; }
+interface HostElementKinds extends BuiltinBoardKinds {  // from packages/editor/src/utils/canvasItem.ts (type-only export)
 }
 interface HostMessages {  // from packages/editor/src/i18n/messages.ts (type-only export)
 }
@@ -1615,7 +1602,7 @@ const TRANSHUMANS: SvgDef[]  // from packages/editor/src/utils/illustrations/tra
 
 ## `@ggraphic/editor/internal/*`
 
-Unstable channel, not expanded; 532 compiled files.
+Unstable channel, not expanded; 533 compiled files.
 
 ## `@ggraphic/editor/kinds`
 
@@ -1688,24 +1675,11 @@ interface FocusOrigin {  // from packages/editor/src/utils/editorFocus.ts (type-
   anchor: Element | null
 }
 function followStage(stage: Konva.Stage, reposition: () => void) => () => void  // from packages/editor/src/utils/followStage.ts
-interface HostCanvasActions {  // from packages/editor/src/hooks/useCanvasElementHandlers.ts (type-only export)
-  addStickyNote?(color?: StickyColorId, placement?: { center?: { x: number; y: number; }; }): void
-  updateStickyNote?(id: string, patch: Partial<StickyNote>): void
-  removeStickyNote?(id: string): void
-  updatePenStroke?(id: string, patch: Partial<PenStroke>): void
-  removePenStroke?(id: string): void
-  updateConnector?(id: string, patch: Partial<Connector>): void
-  removeConnector?(id: string): void
-  updateBoardSection?(id: string, patch: Partial<BoardSection>): void
-  removeBoardSection?(id: string): void
+interface HostCanvasActions extends BuiltinBoardActions {  // from packages/editor/src/hooks/useCanvasElementHandlers.ts (type-only export)
 }
 type HostElementData<K extends HostElementKindName> = HostElementKinds[K] extends { data: infer TData; } ? TData : never  // from packages/editor/src/utils/canvasItem.ts (type-only export)
 type HostElementKindName = "stickyNote" | "penStroke" | "connector" | "boardSection"  // from packages/editor/src/utils/canvasItem.ts (type-only export)
-interface HostElementKinds {  // from packages/editor/src/utils/canvasItem.ts (type-only export)
-  stickyNote: { stateKey: "stickyNotes"; data: StickyNote; payload: { color: StickyColorId; }; }
-  penStroke: { stateKey: "penStrokes"; data: PenStroke; payload: { color: string; width: number; }; }
-  connector: { stateKey: "connectors"; data: Connector; payload: { routing: "straight" | "elbow"; }; }
-  boardSection: { stateKey: "boardSections"; data: BoardSection; payload: Record<string, never>; }
+interface HostElementKinds extends BuiltinBoardKinds {  // from packages/editor/src/utils/canvasItem.ts (type-only export)
 }
 type HostElementPayload<K extends HostElementKindName> = HostElementKinds[K] extends { payload: infer TPayload extends object; } ? TPayload : never  // from packages/editor/src/utils/canvasItem.ts (type-only export)
 type HostElementStateKey<K extends HostElementKindName> = HostElementKinds[K] extends { stateKey: infer TKey extends string; } ? TKey : never  // from packages/editor/src/utils/canvasItem.ts (type-only export)

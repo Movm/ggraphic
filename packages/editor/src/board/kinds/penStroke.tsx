@@ -51,23 +51,6 @@ export interface PenStroke {
   width: number;
 }
 
-declare module '../../utils/canvasItem.js' {
-  interface HostElementKinds {
-    penStroke: {
-      stateKey: 'penStrokes';
-      data: PenStroke;
-      payload: { color: string; width: number };
-    };
-  }
-}
-
-declare module '../../hooks/useCanvasElementHandlers.js' {
-  interface HostCanvasActions {
-    updatePenStroke?(id: string, patch: Partial<PenStroke>): void;
-    removePenStroke?(id: string): void;
-  }
-}
-
 /** The line width a new stroke has (world units). */
 const PEN_WIDTH = 4;
 /** Simplification tolerance in screen px; divided by the zoom it is world units. */

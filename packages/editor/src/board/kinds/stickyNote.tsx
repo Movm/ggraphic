@@ -63,20 +63,6 @@ export interface StickyNote {
   text: string;
 }
 
-declare module '../../utils/canvasItem.js' {
-  interface HostElementKinds {
-    stickyNote: { stateKey: 'stickyNotes'; data: StickyNote; payload: { color: StickyColorId } };
-  }
-}
-
-declare module '../../hooks/useCanvasElementHandlers.js' {
-  interface HostCanvasActions {
-    addStickyNote?(color?: StickyColorId, placement?: { center?: { x: number; y: number } }): void;
-    updateStickyNote?(id: string, patch: Partial<StickyNote>): void;
-    removeStickyNote?(id: string): void;
-  }
-}
-
 const NOTE_SIZE = 200;
 const MIN_SIDE = 80;
 const PADDING = 16;
