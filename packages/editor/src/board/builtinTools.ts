@@ -12,6 +12,7 @@ import { createElement } from 'react';
 import { Rect } from 'react-konva';
 import { PiCursor, PiHand, PiShapes, PiTextT } from 'react-icons/pi';
 
+import { BOARD_COLORS } from './boardColors.js';
 import { messages } from '../i18n/catalogue.js';
 import { createShape, type ShapeType } from '../utils/shapes.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool, type BoardTool } from './tools.js';
@@ -25,23 +26,15 @@ const CLICK_DISTANCE = 4;
 const CLICK_SHAPE = { width: 160, height: 100 } as const;
 /** A dragged shape is never thinner than this (world units). */
 const MIN_SHAPE_SIDE = 8;
-const SHAPE_FILL = '#6b7280';
-const TEXT_INK = '#1f2937';
 const TEXT_WIDTH = 400;
 const TEXT_FONT_SIZE = 48;
 const TEXT_FONT_FAMILY = 'sans-serif';
-const PREVIEW_STROKE = '#2563eb';
 
 let shapeKind: ShapeType = 'rect';
 
 /** The kind the next shape of the shape tool has (the shape sub-menu sets it). */
 export function setShapeToolKind(type: ShapeType): void {
   shapeKind = type;
-}
-
-/** Adds an element of a core kind; the context types its `kind` for the host kinds only. */
-function add(ctx: BoardToolContext, kind: string, data: Record<string, unknown>): string {
-  return (ctx.addElement as (kind: string, data: Record<string, unknown>) => string)(kind, data);
 }
 
 /** The new element becomes the selection and the board goes back to the select tool. */
@@ -79,6 +72,9 @@ const handTool: BoardTool = {
   onPointerUp() {
     lastHand = null;
   },
+  onPointerCancel() {
+    lastHand = null;
+  },
 };
 
 let textAt: Point | null = null;
@@ -95,7 +91,7 @@ const textTool: BoardTool = {
   onPointerUp(e, ctx) {
     const at = textAt ?? e.world;
     textAt = null;
-    const id = add(ctx, 'additional-text', {
+    const id = ctx.addElement('additional-text', {
       text: messages().common.text,
       type: 'body',
       x: at.x,
@@ -103,11 +99,14 @@ const textTool: BoardTool = {
       width: TEXT_WIDTH,
       fontSize: TEXT_FONT_SIZE,
       fontFamily: TEXT_FONT_FAMILY,
-      fill: TEXT_INK,
+      fill: BOARD_COLORS.ink,
     });
     if (!id) return;
     finish(ctx, id);
     ctx.editText(id);
+  },
+  onPointerCancel() {
+    textAt = null;
   },
 };
 
@@ -139,10 +138,10 @@ const shapeTool: BoardTool = {
         y: box.y - box.height / 2,
         width: box.width,
         height: box.height,
-        stroke: PREVIEW_STROKE,
+        stroke: BOARD_COLORS.previewStroke,
         strokeWidth: 1.5 / ctx.camera.zoom,
         dash: [6 / ctx.camera.zoom, 4 / ctx.camera.zoom],
-        fill: 'rgba(37, 99, 235, 0.08)',
+        fill: BOARD_COLORS.previewFill,
         listening: false,
       })
     );
@@ -156,13 +155,17 @@ const shapeTool: BoardTool = {
       travelled < CLICK_DISTANCE
         ? { x: from.world.x, y: from.world.y, ...CLICK_SHAPE }
         : dragBox(from.world, e.world);
-    const { id: _id, ...shape } = createShape(shapeKind, box.x, box.y, SHAPE_FILL);
-    const id = add(ctx, 'shape', { ...shape, width: box.width, height: box.height });
+    const { id: _id, ...shape } = createShape(shapeKind, box.x, box.y, BOARD_COLORS.shapeFill);
+    const id = ctx.addElement('shape', { ...shape, width: box.width, height: box.height });
     if (!id) {
       ctx.setPreview(null);
       return;
     }
     finish(ctx, id);
+  },
+  onPointerCancel(_e, ctx) {
+    shapeFrom = null;
+    ctx.setPreview(null);
   },
 };
 

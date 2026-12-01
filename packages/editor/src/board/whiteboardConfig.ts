@@ -13,12 +13,12 @@ import { type BaseCanvasState } from '../configs/factory/baseTypes.js';
 import { carryInstanceState } from '../configs/factory/carryInstanceState.js';
 import { getTemplate, defineTemplate, registerTemplates } from '../templates/registry.js';
 import { WHITEBOARD_CONFIG_ID } from './BoardSurface.js';
+import { BOARD_COLORS } from './boardColors.js';
 
 import type { FullCanvasConfig } from '../configs/types.js';
 
 /** Where the element actions place a new element by default; a board has no centre of its own. */
 const REFERENCE_SIZE = { width: 1920, height: 1080 } as const;
-const INK = '#1f2937';
 
 type WhiteboardState = BaseCanvasState;
 type WhiteboardActions = ReturnType<typeof createElementActions<WhiteboardState>>;
@@ -41,7 +41,7 @@ const whiteboardConfig: FullCanvasConfig<WhiteboardState, WhiteboardActions> = {
       debouncedSaveToHistory,
       REFERENCE_SIZE.width,
       REFERENCE_SIZE.height,
-      INK,
+      BOARD_COLORS.ink,
       undefined,
       1,
       undefined,
@@ -51,7 +51,7 @@ const whiteboardConfig: FullCanvasConfig<WhiteboardState, WhiteboardActions> = {
 
 const whiteboardTemplate = defineTemplate({
   id: WHITEBOARD_CONFIG_ID,
-  load: async () => whiteboardConfig as never,
+  load: async () => whiteboardConfig,
 });
 
 /**

@@ -8,10 +8,43 @@
 import type { ComponentType, ReactNode } from 'react';
 
 import type { HostElementData, HostElementKindName } from '../utils/canvasItem.js';
+import type { AdditionalText } from '../configs/types.js';
+import type { CoreElementKindName } from '../utils/elementKinds.js';
+import type { AssetInstance } from '../utils/canvasAssets.js';
+import type { ChartInstance } from '../utils/chartTypes.js';
+import type { CircleBadgeInstance } from '../utils/circleBadgeUtils.js';
+import type { FrameInstance } from '../utils/frameUtils.js';
+import type { IllustrationInstance } from '../utils/illustrations/types.js';
+import type { PillBadgeInstance } from '../utils/pillBadgeUtils.js';
+import type { ShapeInstance } from '../utils/shapes.js';
+import type { UserImageInstance } from '../utils/userImageUtils.js';
 import type { Camera, Point } from './camera.js';
 
 /** The id of the tool the board starts with, and the one that lets elements be picked and dragged. */
 export const BOARD_SELECT_TOOL_ID = 'select';
+
+/** One instance of each core kind a tool can add (an icon has no instance of its own). */
+export interface BoardCoreElementData {
+  shape: ShapeInstance;
+  frame: FrameInstance;
+  'additional-text': AdditionalText;
+  illustration: IllustrationInstance;
+  asset: AssetInstance;
+  'circle-badge': CircleBadgeInstance;
+  'pill-badge': PillBadgeInstance;
+  'user-image': UserImageInstance;
+  chart: ChartInstance;
+}
+
+// Every core kind but the icon has an entry above, or this stops compiling.
+type _CoreKindsCovered =
+  Exclude<CoreElementKindName, 'icon' | keyof BoardCoreElementData> extends never ? true : never;
+export const _coreKindsCovered: _CoreKindsCovered = true;
+
+/** The kinds a tool can add, with the instance each one holds: the core's and the host's. */
+export type BoardElementData = BoardCoreElementData & {
+  [K in HostElementKindName]: HostElementData<K>;
+};
 
 export interface BoardPointerEvent {
   /** Pointer position in world units. */
@@ -31,7 +64,10 @@ export interface BoardToolContext {
   camera: Camera;
   readOnly: boolean;
   /** Adds an element of a registered kind; returns its new id. A no-op returning '' when read-only. */
-  addElement<K extends HostElementKindName>(kind: K, data: Omit<HostElementData<K>, 'id'>): string;
+  addElement<K extends keyof BoardElementData>(
+    kind: K,
+    data: Omit<BoardElementData[K], 'id'>
+  ): string;
   updateElement(id: string, patch: Record<string, unknown>): void;
   select(ids: string[]): void;
   /** Opens the text editor of an element once it is on the board (no-op for a reader). */
@@ -55,6 +91,8 @@ export interface BoardTool {
   onPointerDown?(e: BoardPointerEvent, ctx: BoardToolContext): void;
   onPointerMove?(e: BoardPointerEvent, ctx: BoardToolContext): void;
   onPointerUp?(e: BoardPointerEvent, ctx: BoardToolContext): void;
+  /** The gesture was interrupted (system cancel, lost capture): drop what it started; write nothing. */
+  onPointerCancel?(e: BoardPointerEvent, ctx: BoardToolContext): void;
 }
 
 const tools = new Map<string, BoardTool>();

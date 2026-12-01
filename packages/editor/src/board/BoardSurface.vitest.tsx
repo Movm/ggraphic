@@ -10,6 +10,7 @@ import * as Y from 'yjs';
 
 import { BoardSurface, WHITEBOARD_CONFIG_ID, type BoardChromeApi } from './BoardSurface.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool, type BoardTool } from './tools.js';
+import { preloadRichText } from '../components/CanvasTextOverlay.js';
 import { registerBuiltinBoardTools } from './builtinTools.js';
 import { appendPage, readPages } from '../collab/pagesDoc.js';
 import { useCanvasStore } from '../stores/CanvasStoreProvider.js';
@@ -421,6 +422,38 @@ describe('BoardSurface with the built-in tools', () => {
     });
     expect(api.current!.activeToolId).toBe(BOARD_SELECT_TOOL_ID);
     expect(probedStore!.getState().selectedLayerIds).toHaveLength(1);
+  });
+
+  it('writes nothing when the pointer is cancelled mid-drag', async () => {
+    registerBuiltinBoardTools();
+    const ydoc = new Y.Doc();
+    const { api, surface } = mount(ydoc);
+    await settle();
+    act(() => api.current!.setActiveTool('shape'));
+
+    pointer(surface(), 'pointerdown', { clientX: 0, clientY: 0 });
+    pointer(surface(), 'pointermove', { clientX: 200, clientY: 100 });
+    pointer(surface(), 'pointercancel', { clientX: 200, clientY: 100 });
+    await settle();
+
+    const state = readPages(ydoc)[0]!.state as { shapeInstances?: unknown[] };
+    expect(state.shapeInstances ?? []).toHaveLength(0);
+    expect(api.current!.activeToolId).toBe('shape');
+  });
+
+  it('opens the text editor of a text the text tool added', async () => {
+    registerBuiltinBoardTools();
+    await preloadRichText();
+    const { api, surface } = mount(new Y.Doc());
+    await settle();
+    act(() => api.current!.setActiveTool('text'));
+    pointer(surface(), 'pointerdown', { clientX: 40, clientY: 60 });
+    pointer(surface(), 'pointerup', { clientX: 40, clientY: 60 });
+    await settle();
+
+    await waitFor(() =>
+      expect(document.querySelector('[contenteditable="true"], textarea')).not.toBeNull()
+    );
   });
 
   it('pans with the hand tool and writes nothing', async () => {

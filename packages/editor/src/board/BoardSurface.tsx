@@ -15,6 +15,7 @@
 
 import {
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -36,6 +37,7 @@ import {
   worldToScreen,
   zoomAt,
 } from './camera.js';
+import { BOARD_COLORS } from './boardColors.js';
 import {
   BOARD_SELECT_TOOL_ID,
   type BoardPointerEvent,
@@ -109,8 +111,7 @@ const FALLBACK_SIZE = { width: 800, height: 600 };
 const FIT_PADDING = 48;
 const GRID_STEP = 24;
 const GRID_MIN_PX = 8;
-const GROUND = '#fafaf9';
-const GRID_DOT = 'rgba(0, 0, 0, 0.18)';
+const GROUND = `var(--editor-board-ground, ${BOARD_COLORS.ground})`;
 const EMPTY_CALLBACKS: Record<string, ((val: unknown) => void) | undefined> = {};
 
 const isTyping = (t: EventTarget | null) =>
@@ -124,7 +125,15 @@ function stateKeyOf(kind: string): string | null {
 }
 
 /** The dot grid, drawn in screen space under the camera and never hit. */
-function DotGrid({ camera, size }: { camera: Camera; size: { width: number; height: number } }) {
+function DotGrid({
+  camera,
+  size,
+  host,
+}: {
+  camera: Camera;
+  size: { width: number; height: number };
+  host: RefObject<HTMLElement | null>;
+}) {
   return (
     <Shape
       listening={false}
@@ -138,7 +147,11 @@ function DotGrid({ camera, size }: { camera: Camera; size: { width: number; heig
           y: Math.floor(camera.y / world) * world,
         };
         const native = ctx._context;
-        native.fillStyle = GRID_DOT;
+        // The token is read at draw time, so a host's theme is followed from the next draw on.
+        const token = host.current
+          ? getComputedStyle(host.current).getPropertyValue('--editor-board-grid').trim()
+          : '';
+        native.fillStyle = token || BOARD_COLORS.grid;
         for (let wx = first.x; (wx - camera.x) * camera.zoom <= size.width; wx += world) {
           for (let wy = first.y; (wy - camera.y) * camera.zoom <= size.height; wy += world) {
             native.fillRect(
@@ -373,6 +386,8 @@ function BoardPage({
     const id = pendingEditRef.current;
     if (!id || !positions[id]) return;
     pendingEditRef.current = null;
+    // Pills and badges report an opener; a plain text opens its editor on the double click of its
+    // node, which is what the "edit text" command fires too.
     if (!openTextEditor(store, id)) {
       stageRef.current?.getStage()?.findOne(`#${id}`)?.fire('dblclick', {}, false);
     }
@@ -447,11 +462,12 @@ function BoardPage({
   };
 
   const dispatch =
-    (phase: 'onPointerDown' | 'onPointerMove' | 'onPointerUp') => (e: React.PointerEvent) => {
+    (phase: 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel') =>
+    (e: React.PointerEvent) => {
       const surface = e.currentTarget as HTMLElement;
       if (phase === 'onPointerDown') touches.current.add(e.pointerId);
       const multi = touches.current.size > 1;
-      if (phase === 'onPointerUp') {
+      if (phase === 'onPointerUp' || phase === 'onPointerCancel') {
         touches.current.delete(e.pointerId);
         if (surface.hasPointerCapture?.(e.pointerId)) surface.releasePointerCapture?.(e.pointerId);
       }
@@ -551,7 +567,7 @@ function BoardPage({
         onPointerDown={dispatch('onPointerDown')}
         onPointerMove={dispatch('onPointerMove')}
         onPointerUp={dispatch('onPointerUp')}
-        onPointerCancel={dispatch('onPointerUp')}
+        onPointerCancel={dispatch('onPointerCancel')}
       >
         <CanvasStage
           ref={stageRef}
@@ -561,7 +577,7 @@ function BoardPage({
           onStageClick={interactive ? model.interactions.handleStageClick : undefined}
           listening
         >
-          <DotGrid camera={camera} size={size} />
+          <DotGrid camera={camera} size={size} host={containerRef} />
           <Group
             x={-camera.x * camera.zoom}
             y={-camera.y * camera.zoom}

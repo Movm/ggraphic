@@ -158,11 +158,12 @@ interface BoardTool {  // from packages/editor/src/board/tools.ts (type-only exp
   onPointerDown?(e: BoardPointerEvent, ctx: BoardToolContext): void
   onPointerMove?(e: BoardPointerEvent, ctx: BoardToolContext): void
   onPointerUp?(e: BoardPointerEvent, ctx: BoardToolContext): void
+  onPointerCancel?(e: BoardPointerEvent, ctx: BoardToolContext): void
 }
 interface BoardToolContext {  // from packages/editor/src/board/tools.ts (type-only export)
   camera: Camera
   readOnly: boolean
-  addElement<K extends HostElementKindName>(kind: K, data: Omit<HostElementData<K>, "id">): string
+  addElement<K extends keyof BoardElementData>(kind: K, data: Omit<BoardElementData[K], "id">): string
   updateElement(id: string, patch: Record<string, unknown>): void
   select(ids: string[]): void
   editText(id: string): void
@@ -1517,7 +1518,7 @@ const TRANSHUMANS: SvgDef[]  // from packages/editor/src/utils/illustrations/tra
 
 ## `@ggraphic/editor/internal/*`
 
-Unstable channel, not expanded; 520 compiled files.
+Unstable channel, not expanded; 521 compiled files.
 
 ## `@ggraphic/editor/kinds`
 

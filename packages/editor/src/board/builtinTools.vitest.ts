@@ -201,3 +201,35 @@ describe('text tool', () => {
     expect(ctx.select).not.toHaveBeenCalled();
   });
 });
+
+describe('a cancelled gesture', () => {
+  it('creates no shape and clears the preview', () => {
+    const shape = tool('shape');
+    const ctx = makeCtx();
+    shape.onPointerDown?.(ev(0, 0), ctx);
+    shape.onPointerMove?.(ev(50, 50), ctx);
+    shape.onPointerCancel?.(ev(50, 50), ctx);
+    expect(ctx.setPreview).toHaveBeenLastCalledWith(null);
+    // A release that follows (it should not) has nothing to finish.
+    shape.onPointerUp?.(ev(50, 50), ctx);
+    expect(ctx.addElement).not.toHaveBeenCalled();
+  });
+
+  it('creates no text', () => {
+    const text = tool('text');
+    const ctx = makeCtx();
+    text.onPointerDown?.(ev(10, 10), ctx);
+    text.onPointerCancel?.(ev(10, 10), ctx);
+    expect(ctx.addElement).not.toHaveBeenCalled();
+    expect(ctx.editText).not.toHaveBeenCalled();
+  });
+
+  it('stops the hand from panning', () => {
+    const hand = tool('hand');
+    const ctx = makeCtx();
+    hand.onPointerDown?.(ev(0, 0), ctx);
+    hand.onPointerCancel?.(ev(0, 0), ctx);
+    hand.onPointerMove?.(ev(20, 20), ctx);
+    expect(ctx.panBy).not.toHaveBeenCalled();
+  });
+});
