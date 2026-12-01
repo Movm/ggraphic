@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { panBy, zoomAt, type Camera } from './camera.js';
 
@@ -29,10 +29,10 @@ export function useBoardCamera(
   const camRef = useRef<Camera>(INITIAL);
   const spaceHeld = useRef(false);
 
-  const setCamera = (c: Camera) => {
+  const setCamera = useCallback((c: Camera) => {
     camRef.current = c;
     setCameraState(c);
-  };
+  }, []);
 
   const { spacePan } = opts;
   useEffect(() => {
@@ -43,18 +43,16 @@ export function useBoardCamera(
       const r = el.getBoundingClientRect();
       return { x: clientX - r.left, y: clientY - r.top };
     };
-    const apply = (c: Camera) => {
-      camRef.current = c;
-      setCameraState(c);
-    };
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const { dx, dy } = wheelPixels(e, el.clientHeight);
       if (e.ctrlKey || e.metaKey) {
-        apply(zoomAt(camRef.current, local(e.clientX, e.clientY), Math.exp(-dy * WHEEL_ZOOM_RATE)));
+        setCamera(
+          zoomAt(camRef.current, local(e.clientX, e.clientY), Math.exp(-dy * WHEEL_ZOOM_RATE))
+        );
       } else {
-        apply(panBy(camRef.current, -dx, -dy));
+        setCamera(panBy(camRef.current, -dx, -dy));
       }
     };
 
@@ -91,11 +89,11 @@ export function useBoardCamera(
         if (lastDistance > 0 && dist > 0) {
           const [a, b] = [...pointers.values()];
           const centre = local((a!.x + b!.x) / 2, (a!.y + b!.y) / 2);
-          apply(zoomAt(camRef.current, centre, dist / lastDistance));
+          setCamera(zoomAt(camRef.current, centre, dist / lastDistance));
         }
         lastDistance = dist;
       } else if (panPointer === e.pointerId) {
-        apply(panBy(camRef.current, next.x - prev.x, next.y - prev.y));
+        setCamera(panBy(camRef.current, next.x - prev.x, next.y - prev.y));
       }
     };
 
@@ -137,7 +135,7 @@ export function useBoardCamera(
       window.removeEventListener('blur', onBlur);
       spaceHeld.current = false;
     };
-  }, [containerRef, spacePan]);
+  }, [containerRef, spacePan, setCamera]);
 
   return { camera, setCamera };
 }

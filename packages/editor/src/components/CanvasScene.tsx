@@ -10,7 +10,7 @@
 
 import { useCanvasStore } from '../stores/CanvasStoreProvider.js';
 
-import { itemsInRect } from '../board/cull.js';
+import { cullItems } from '../board/cull.js';
 
 import { CanvasRenderLayer } from './CanvasRenderLayer.js';
 
@@ -40,7 +40,7 @@ export function CanvasScene<
   const renderList =
     visibleRect === null
       ? model.sortedRenderList
-      : itemsInRect(model.sortedRenderList, (item) => positions[item.id] ?? null, visibleRect, 0);
+      : cullItems(model.sortedRenderList, (item) => positions[item.id] ?? null, visibleRect, 0);
   const { handleSnapChange, getSnapTargets } = model.interactions;
 
   return (

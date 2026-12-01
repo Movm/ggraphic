@@ -14,7 +14,7 @@ function intersects(a: Rect, b: Rect): boolean {
  * that only touches the edge is out. An item whose bounds are unknown (`boundsOf` returns null:
  * it has not been drawn yet) is kept, because it has to render once for its position to be known.
  */
-export function itemsInRect<T extends { id: string }>(
+export function cullItems<T extends { id: string }>(
   items: T[],
   boundsOf: (item: T) => Rect | null,
   rect: Rect,
