@@ -25,6 +25,7 @@
     "board-connector",
     "board-cursors-export",
     "board-pen-stroke",
+    "board-reduced-detail",
     "board-section",
     "board-shared-utilities",
     "board-sticky-note",
