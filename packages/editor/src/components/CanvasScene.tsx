@@ -8,7 +8,7 @@
  * camera and everything that is not an element.
  */
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { useCanvasStore, useCanvasStoreSelector } from '../stores/CanvasStoreProvider.js';
 
@@ -21,6 +21,20 @@ import type { BaseCanvasState } from '../configs/factory/baseTypes.js';
 import type { CanvasSceneModel } from './useCanvasSceneModel.js';
 import type { OptionalCanvasActions } from '../hooks/useCanvasElementHandlers.js';
 import type { Rect } from '../utils/coverFit.js';
+
+/**
+ * The previous array while its items are the same objects in the same order: a camera move that
+ * leaves the visible set unchanged culls into a new array, which must not wake the layer.
+ */
+function useStableList<T extends { id: string }>(list: T[]): T[] {
+  const previous = useRef(list);
+  const last = previous.current;
+  if (last !== list) {
+    const same = last.length === list.length && last.every((item, i) => item === list[i]);
+    if (!same) previous.current = list;
+  }
+  return previous.current;
+}
 
 export interface CanvasSceneProps<
   TState extends Record<string, unknown> & Partial<BaseCanvasState>,
@@ -53,7 +67,7 @@ export function CanvasScene<
       return cache.get(id) ?? null;
     };
   }, [model.drawnState]);
-  const renderList =
+  const culled =
     visibleRect === null
       ? model.sortedRenderList
       : cullItems(
@@ -62,6 +76,7 @@ export function CanvasScene<
           visibleRect,
           0
         );
+  const renderList = useStableList(culled);
   // A removed element leaves no drawn position behind (a culled one keeps its own: it is still in the list).
   useEffect(() => {
     if (positions === null) return;
