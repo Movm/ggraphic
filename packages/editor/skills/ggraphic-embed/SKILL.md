@@ -154,7 +154,7 @@ registerStickyNoteKind();
 registerPenStrokeKind();
 registerConnectorKind();
 registerBoardSectionKind();
-registerBuiltinBoardTools(); // select, hand, shape, text, ...
+registerBuiltinBoardTools(); // select, hand, text, shape
 registerWhiteboardConfig(); // the `whiteboard` page template; calling it again changes nothing
 ```
 
@@ -187,7 +187,7 @@ registerBoardTool({
   id: 'stamp-note',
   label: () => 'Stamp a note',
   icon: PiStar,
-  shortcut: 'n', // null for none; matched without modifiers
+  shortcut: 'k', // null for none; matched without modifiers
   cursor: 'crosshair',
   writes: true, // false: readers get it too (select, hand)
   onPointerDown(e, ctx) {
@@ -210,30 +210,104 @@ Use `ctx.setPreview(node)` for what is shown while dragging (never written), and
 
 ### An element kind of your own
 
-A board element is an ordinary host element kind (`registerElementKind`) with a renderer (`registerKindRenderers`; additive since this release, so your renderers and the built-in kinds' coexist in any order) and, on a board, three optional hooks:
+A board element is an ordinary host element kind. Register it like any other kind (`@ggraphic/editor/kinds`); a board needs nothing more: its list is carried in the page state under `stateKey`, and its `update` / `remove` actions are supplied by the board (plain: merge a patch by id, drop by id and from the layer order). A kind that needs more than that brings its own `createActions` on the registration. There is no template to write, and `registerWhiteboardConfig` stays as it is. Register before the first document load.
 
-```ts
+```tsx
+import { Rect } from 'react-konva';
+import { registerBoardTool } from '@ggraphic/editor/board';
+import {
+  createSelectableWrapper,
+  registerElementKind,
+  registerKindRenderers,
+} from '@ggraphic/editor/kinds';
+
+interface Card {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+// The type side: where the list lives, and the names of the actions the kind is changed through.
+declare module '@ggraphic/editor/kinds' {
+  interface HostElementKinds {
+    card: { stateKey: 'cards'; data: Card; payload: Record<string, never> };
+  }
+  interface HostCanvasActions {
+    updateCard?(id: string, patch: Partial<Card>): void;
+    removeCard?(id: string): void;
+  }
+}
+
 registerElementKind({
-  kind: 'badgeCard',
-  stateKey: 'badgeCards', // F0: stored in documents
-  actions: { update: 'updateBadgeCard', remove: 'removeBadgeCard' },
+  kind: 'card',
+  stateKey: 'cards', // F0: stored in documents
+  actions: { update: 'updateCard', remove: 'removeCard' }, // supplied by the board
   name: () => 'Card',
-  // Where an instance draws, from the document alone. Content bounds, fit and export read it, so
-  // an instance that is culled or not drawn yet still counts. `state` is for kinds whose box
-  // depends on others (a connector between two elements). Without it the drawn box is used.
+  // Where an instance draws, from the document alone. The content bounds, fit and export read it,
+  // so an instance that is culled or not drawn yet still counts. `state` is for a kind whose box
+  // depends on other elements (a connector). Without it the drawn box is used.
   bounds: (card) => ({ x: card.x, y: card.y, width: card.width, height: card.height }),
   // 'back': drawn behind every element of the other kinds (a backdrop, like a section).
-  layer: 'back',
-  // The ids of instances of this kind that cannot outlive the removed elements; the editor's
-  // delete door removes them in the same history step (a connector bound to a deleted note).
-  dependents: (state, removed) =>
-    ((state as { badgeCards?: Card[] }).badgeCards ?? [])
-      .filter((c) => removed.has(c.ownerId))
-      .map((c) => c.id),
+  // layer: 'back',
+  // The ids of instances that cannot outlive the removed elements; the editor's delete door
+  // removes them in the same history step (a connector bound to a deleted note).
+  // dependents: (state, removed) => [...],
+});
+
+function CardNode(props: {
+  card: Card;
+  selected: boolean;
+  onSelect: () => void;
+  onMove: (x: number, y: number) => void;
+}) {
+  const { card, selected, onSelect, onMove } = props;
+  return (
+    <Rect
+      id={card.id}
+      onClick={onSelect}
+      onTap={onSelect}
+      stroke={selected ? '#2563eb' : undefined}
+      x={card.x}
+      y={card.y}
+      width={card.width}
+      height={card.height}
+      fill="#fde68a"
+      draggable
+      onDragEnd={(e) => onMove(e.target.x(), e.target.y())}
+    />
+  );
+}
+const SelectableCard = createSelectableWrapper(CardNode);
+
+registerKindRenderers({
+  card: (item, ctx) => (
+    <SelectableCard
+      key={item.id}
+      elementId={item.id}
+      card={item.data}
+      onSelect={() => ctx.handlers.handleElementSelect(item.id)}
+      onMove={(x, y) => ctx.handlers.actions.updateCard?.(item.id, { x, y })}
+    />
+  ),
+});
+
+// Added by a tool through the board's context.
+registerBoardTool({
+  id: 'card',
+  label: () => 'Card',
+  icon: () => null,
+  shortcut: 'j',
+  cursor: 'crosshair',
+  writes: true,
+  onPointerDown(e, ctx) {
+    ctx.select([ctx.addElement('card', { x: e.world.x, y: e.world.y, width: 160, height: 100 })]);
+  },
 });
 ```
 
-`actions.update` and `actions.remove` name actions of the page config, and the built-in `whiteboard` template only has them for its four kinds. For a kind of your own, register a template under the same id first (`defineTemplate({ id: 'whiteboard', … })` with the actions of `createElementActions` plus yours); `registerWhiteboardConfig` then leaves it alone, and `carryInstanceState` carries your list in the page state under its `stateKey`.
+`add: { action, args }` on the registration is for the editor's Elemente tiles and drops, which call an action of the page config; a board adds through tools, so it is not needed here. For a floating toolbar, a duplicate or arrow-key nudge, see the other hooks of `ElementKindRegistration` (`duplicate`, `orient`, `nudge`, `floating`).
 
 ### Stored names (never change)
 
