@@ -33,3 +33,8 @@ export {
   type ConnectorSide,
 } from '../board/kinds/connector.js';
 export { routeConnector } from '../board/routeConnector.js';
+export {
+  elementsInside,
+  registerBoardSectionKind,
+  type BoardSection,
+} from '../board/kinds/boardSection.js';

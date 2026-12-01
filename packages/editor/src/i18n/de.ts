@@ -303,9 +303,11 @@ export const de = {
       sticky: 'Haftnotiz',
       pen: 'Stift',
       connector: 'Verbinder',
+      section: 'Bereich',
     },
     stickyNote: 'Haftnotiz',
     penStroke: 'Strich',
+    boardSection: 'Bereich',
     connector: 'Verbinder',
   },
 

@@ -127,7 +127,7 @@ export function createStickyNoteActions<S extends { stickyNotes: StickyNote[] }>
 }
 
 /** The fill of a colour id: the theme's variable when set, else the neutral palette. */
-function fillOf(color: StickyColorId): string {
+export function fillOf(color: StickyColorId): string {
   try {
     const themed = getComputedStyle(document.documentElement)
       .getPropertyValue(`--editor-board-sticky-${color}`)

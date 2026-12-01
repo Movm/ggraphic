@@ -24,4 +24,7 @@ export const BOARD_COLORS = {
     white: '#ffffff',
   },
   stickyText: '#1f2937',
+  /** A section is its sticky colour at this opacity, with this outline. */
+  sectionFillOpacity: 0.4,
+  sectionStroke: 'rgba(31, 41, 55, 0.3)',
 } as const;

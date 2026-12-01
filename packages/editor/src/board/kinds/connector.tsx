@@ -87,7 +87,7 @@ const LABEL_BOX = 160;
 const LABEL_SIZE = 16;
 
 /** The kinds a connector can never be bound to. */
-const NOT_A_TARGET = new Set(['connector', 'penStroke']);
+const NOT_A_TARGET = new Set(['connector', 'penStroke', 'boardSection']);
 
 const bound = (end: ConnectorEnd): end is Extract<ConnectorEnd, { elementId: string }> =>
   'elementId' in end;

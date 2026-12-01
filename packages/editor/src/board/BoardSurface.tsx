@@ -63,7 +63,11 @@ import {
   useCanvasStore,
   useCanvasStoreSelector,
 } from '../stores/CanvasStoreProvider.js';
-import { withInsertsOnTop } from '../utils/canvasLayerManager.js';
+import {
+  buildCanvasItems,
+  buildSortedRenderList,
+  withInsertsOnTop,
+} from '../utils/canvasLayerManager.js';
 import { canvasFontFamilies } from '../utils/canvasFontFamilies.js';
 import { CANVAS_ITEM_NAME } from '../utils/deepSelect.js';
 import { ELEMENT_KINDS, findKindItem, hostElementKind, kindList } from '../utils/elementKinds.js';
@@ -404,15 +408,27 @@ function BoardPage({
     readOnly,
     addElement: <K extends keyof BoardElementData>(
       kind: K,
-      data: Omit<BoardElementData[K], 'id'>
+      data: Omit<BoardElementData[K], 'id'>,
+      options?: { layer?: 'back' }
     ) => {
       const stateKey = readOnly ? null : stateKeyOf(kind);
       if (!stateKey) return '';
       const id = uuid();
-      setActionState((prev) => ({
-        ...prev,
-        [stateKey]: [...kindList(prev, stateKey), { ...data, id }],
-      }));
+      setActionState((prev) => {
+        const next = { ...prev, [stateKey]: [...kindList(prev, stateKey), { ...data, id }] };
+        if (options?.layer !== 'back') return next;
+        // Behind the elements of other kinds, above the ones of its own kind already at the back.
+        const own = new Set(
+          kindList(prev, stateKey).map((e) => (e as { id?: unknown } | null)?.id)
+        );
+        const order = buildSortedRenderList(
+          buildCanvasItems(config as never, prev as never),
+          prev.layerOrder ?? []
+        ).map((item) => item.id);
+        let at = 0;
+        while (at < order.length && own.has(order[at])) at++;
+        return { ...next, layerOrder: [...order.slice(0, at), id, ...order.slice(at)] };
+      });
       saveToHistory(getCommittedState());
       return id;
     },
