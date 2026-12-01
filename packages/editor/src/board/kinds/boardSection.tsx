@@ -17,7 +17,9 @@
  * saves) makes the whole move one history step, and one undo reverts it. The carried nodes are
  * marked as group-dragged (`GROUP_DRAG_ATTR`), so they do not snap on their own. A locked
  * element has no draggable node and stays where it is. Another section, a connector (it follows
- * the elements it is bound to) and the section itself are never carried.
+ * the elements it is bound to) and the section itself are never carried. The carry reads drawn
+ * positions, so a culled child that a peer moved since it was last drawn may not be carried (a
+ * known gap, the same as a connector's).
  *
  * A section is drawn behind everything: the kind declares `layer: 'back'`, which every insert
  * (the tool, Duplizieren, Einfügen) honours: the new one goes above the sections already at the
@@ -30,6 +32,7 @@ import { Group, Rect, Text, Transformer } from 'react-konva';
 import { PiSelectionPlus } from 'react-icons/pi';
 
 import { BOARD_COLORS } from '../boardColors.js';
+import { kindActionArgs } from '../kindActions.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool, type BoardTool } from '../tools.js';
 import { fillOf, type StickyColorId } from './stickyNote.js';
 import { withoutLayer } from '../../configs/factory/actionFactories.js';
@@ -473,13 +476,8 @@ export function registerBoardSectionKind(): void {
     stateKey: SECTION_STATE_KEY,
     layer: 'back',
     actions: { update: 'updateBoardSection', remove: 'removeBoardSection' },
-    createActions: (getState, setState, save, debounced) =>
-      createBoardSectionActions(
-        getState as never,
-        setState as never,
-        save as never,
-        debounced as never
-      ),
+    createActions: (...args) =>
+      createBoardSectionActions(...kindActionArgs<{ boardSections: BoardSection[] }>(...args)),
     bounds: rectOf,
     name: () => messages().board.boardSection,
     layerContent: (section) => section.title.trim(),

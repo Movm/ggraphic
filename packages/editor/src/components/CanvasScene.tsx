@@ -8,8 +8,11 @@
  * camera and everything that is not an element.
  */
 
+import { useEffect, useMemo } from 'react';
+
 import { useCanvasStore, useCanvasStoreSelector } from '../stores/CanvasStoreProvider.js';
 
+import { stateItemBounds } from '../board/contentBounds.js';
 import { cullItems } from '../board/cull.js';
 
 import { CanvasRenderLayer } from './CanvasRenderLayer.js';
@@ -35,16 +38,36 @@ export function CanvasScene<
   TActions extends OptionalCanvasActions,
 >({ model, visibleRect, pageNumber }: CanvasSceneProps<TState, TActions>) {
   const store = useCanvasStore();
-  const { setSnapLines, updateElementPosition } = store.getState();
-  // Culling reads where items were last drawn, so a culling scene follows the positions; a page
-  // (no `visibleRect`) draws everything and must not re-render on every drag step.
+  const { setSnapLines, updateElementPosition, removeElementPosition } = store.getState();
+  // Culling reads where items were last drawn, falling back to the document for an item that was
+  // never drawn (a fresh client): only a truly unknown one is kept. So a culling scene follows the
+  // positions; a page (no `visibleRect`) draws everything and must not re-render on every drag step.
   const positions = useCanvasStoreSelector((s) =>
     visibleRect === null ? null : s.elementPositions
   );
+  // The document's answer per item, worked out once per state (an item is asked for until it is drawn).
+  const documentBounds = useMemo(() => {
+    const cache = new Map<string, Rect | null>();
+    return (id: string): Rect | null => {
+      if (!cache.has(id)) cache.set(id, stateItemBounds(model.drawnState, id));
+      return cache.get(id) ?? null;
+    };
+  }, [model.drawnState]);
   const renderList =
     visibleRect === null
       ? model.sortedRenderList
-      : cullItems(model.sortedRenderList, (item) => positions?.[item.id] ?? null, visibleRect, 0);
+      : cullItems(
+          model.sortedRenderList,
+          (item) => positions?.[item.id] ?? documentBounds(item.id),
+          visibleRect,
+          0
+        );
+  // A removed element leaves no drawn position behind (a culled one keeps its own: it is still in the list).
+  useEffect(() => {
+    if (positions === null) return;
+    const present = new Set(model.sortedRenderList.map((item) => item.id));
+    for (const id of Object.keys(positions)) if (!present.has(id)) removeElementPosition(id);
+  }, [positions, model.sortedRenderList, removeElementPosition]);
   const { handleSnapChange, getSnapTargets } = model.interactions;
 
   return (

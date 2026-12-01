@@ -171,7 +171,9 @@ import { BoardSurface } from '@ggraphic/editor/board';
 />;
 ```
 
-`renderChrome` gets a `BoardChromeApi`: `tools`, `activeToolId`, `setActiveTool`, `camera`, `zoomTo`, `fitContent`, `undo` / `redo` / `canUndo` / `canRedo` (per person: they step back your own edits), `elementScreenRect(id)` (to place a floating bar over an element), and the export: `canExport` (false for an empty board: disable the button), `exportPng({ pixelRatio?, padding? })` and `exportPdf({ padding? })`. Both export the whole content, also what is off screen, with the selection chrome hidden and the camera untouched, and resolve a `Blob` (`null` for an empty board). Saving it is the host's: the viewer blocks script-driven downloads in sandboxes, so hand the blob to your own download or upload path.
+`renderChrome` gets a `BoardChromeApi`: `tools`, `activeToolId`, `setActiveTool`, `camera`, `zoomTo`, `fitContent`, `undo` / `redo` / `canUndo` / `canRedo` (per person: they step back your own edits), `elementScreenRect(id)` (to place a floating bar over an element), `elementCount` (how many elements the board holds, from the document; `BOARD_SOFT_LIMIT` = 2000 is the count from which a board gets slow to draw and sync: ggraphic shows nothing, the host decides how to warn), and the export: `canExport` (false for an empty board: disable the button), `exportPng({ pixelRatio?, padding? })` and `exportPdf({ padding? })`. Both export the whole content, also what is off screen, with the selection chrome hidden and the camera untouched, and resolve a `Blob` (`null` for an empty board). Saving it is the host's: the viewer blocks script-driven downloads in sandboxes, so hand the blob to your own download or upload path.
+
+A section carries what lies inside it from where those elements were last _drawn_: an element that is culled (off screen) and was moved by another person since may not be carried, the same known gap as a connector's ends. Fit the camera or scroll it into view first if it matters.
 
 Cursors need nothing from the host beyond a `provider` whose awareness `user` record carries `name` and `color` (`@ggraphic/collab` sets it). The field they use is `boardCursor`.
 

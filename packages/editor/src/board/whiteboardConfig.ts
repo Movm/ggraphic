@@ -61,11 +61,11 @@ const whiteboardConfig: FullCanvasConfig<WhiteboardState, WhiteboardActions> = {
       history
     ),
     // Every registered host kind brings its own actions, or gets plain update and remove.
+    // Boundary: kind lists ride in the page state beyond `BaseCanvasState`; kinds take it untyped.
     ...hostKindActions(
-      getState as never,
-      setState as never,
-      saveToHistory as never,
-      debouncedSaveToHistory as never
+      ...([getState, setState, saveToHistory, debouncedSaveToHistory] as unknown as Parameters<
+        typeof hostKindActions
+      >)
     ),
   }),
 };

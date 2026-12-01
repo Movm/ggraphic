@@ -21,6 +21,7 @@ import { v4 as uuid } from 'uuid';
 
 import { BOARD_COLORS } from '../boardColors.js';
 import { PEN_MAX_POINTS, capPoints, collectPoint, simplifyPoints } from '../simplifyPoints.js';
+import { kindActionArgs } from '../kindActions.js';
 import { registerBoardTool, type BoardTool } from '../tools.js';
 import { withoutLayer } from '../../configs/factory/actionFactories.js';
 import { LOCKED_TRANSFORMER, useIsItemLocked } from '../../components/canvasItemLock.js';
@@ -296,13 +297,8 @@ export function registerPenStrokeKind(): void {
     kind: 'penStroke',
     stateKey: PEN_STATE_KEY,
     actions: { update: 'updatePenStroke', remove: 'removePenStroke' },
-    createActions: (getState, setState, save, debounced) =>
-      createPenStrokeActions(
-        getState as never,
-        setState as never,
-        save as never,
-        debounced as never
-      ),
+    createActions: (...args) =>
+      createPenStrokeActions(...kindActionArgs<{ penStrokes: PenStroke[] }>(...args)),
     bounds: penStrokeBounds,
     name: () => messages().board.penStroke,
     duplicate: (stroke, id, offset) => ({

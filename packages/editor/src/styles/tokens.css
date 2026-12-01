@@ -32,6 +32,7 @@
   --editor-active-bg: #dbeafe;
   --editor-active-soft: #eff6ff;
   --editor-switch-off: #bdbdbd;
+  /* Light and dark blocks below repeat these two on purpose: element colours are document data, so the ground stays light for every viewer. */
   --editor-board-ground: #fafaf9;
   --editor-board-grid: rgba(0, 0, 0, 0.18);
   --editor-switch-thumb-on: #ffffff;

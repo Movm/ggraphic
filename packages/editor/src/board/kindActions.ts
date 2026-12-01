@@ -10,7 +10,25 @@ import { hostElementKinds, type ElementKindRegistration } from '../utils/element
 
 type State = Record<string, unknown>;
 type Args = Parameters<NonNullable<ElementKindRegistration['createActions']>>;
+type Setter<S> = (partial: Partial<S> | ((prev: S) => S)) => void;
 type Actions = Record<string, (...args: never[]) => unknown>;
+
+/**
+ * A kind's `createActions` receives the page state untyped (`Record<string, unknown>`), but its
+ * action factory is written over the kind's own slice (`S extends { stickyNotes: ... }`). This is
+ * the one boundary cast between the two: the board seeds the page state with every kind's list
+ * (`carryInstanceState`), so the slice is there whenever the kind is registered.
+ */
+export function kindActionArgs<S extends object>(
+  ...[getState, setState, save, debounced]: Args
+): [() => S, Setter<S>, (state: S) => void, (state: S) => void] {
+  return [getState, setState, save, debounced] as unknown as [
+    () => S,
+    Setter<S>,
+    (state: S) => void,
+    (state: S) => void,
+  ];
+}
 
 const entries = (state: State, key: string): { id?: unknown }[] =>
   Array.isArray(state[key]) ? (state[key] as { id?: unknown }[]) : [];

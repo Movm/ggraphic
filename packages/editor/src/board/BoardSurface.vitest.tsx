@@ -4,11 +4,17 @@
  * camera gestures (`useBoardCamera`, which only exists inside a surface).
  */
 import { act, render, waitFor } from '@testing-library/react';
+import Konva from 'konva';
 import { useEffect } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
-import { BoardSurface, WHITEBOARD_CONFIG_ID, type BoardChromeApi } from './BoardSurface.js';
+import {
+  BOARD_SOFT_LIMIT,
+  BoardSurface,
+  WHITEBOARD_CONFIG_ID,
+  type BoardChromeApi,
+} from './BoardSurface.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool, type BoardTool } from './tools.js';
 import { preloadRichText } from '../components/CanvasTextOverlay.js';
 import { registerBuiltinBoardTools } from './builtinTools.js';
@@ -489,5 +495,48 @@ describe('BoardSurface with a document that is not a whiteboard', () => {
     const after = readPages(ydoc);
     expect(after).toHaveLength(1);
     expect(after[0]!.id).toBe(before[0]!.id);
+  });
+});
+
+describe('BoardSurface at scale', () => {
+  const bigBoard = (count: number) => {
+    const ydoc = new Y.Doc();
+    const shapeInstances = Array.from({ length: count }, (_, i) => ({
+      ...createShape('rect', (i % 50) * 200 + 50, Math.floor(i / 50) * 200 + 50, '#ffffff'),
+      id: `big-${i}`,
+    }));
+    appendPage(ydoc, { id: 'p-big', configId: WHITEBOARD_CONFIG_ID, state: { shapeInstances } });
+    return ydoc;
+  };
+
+  it('reports the element count and a soft limit the host can compare it with', async () => {
+    expect(BOARD_SOFT_LIMIT).toBe(2000);
+    const { api } = mount(bigBoard(37));
+    await settle();
+    expect(api.current!.elementCount).toBe(37);
+  });
+
+  it('mounts only the items of the viewport from the first frame, from the document alone', async () => {
+    // Count every item group ever created: a node that mounts once and is culled a frame later
+    // (the drawn positions arriving) would pass a count taken after the board has settled.
+    const RealGroup = Konva.Group;
+    let created = 0;
+    class CountingGroup extends RealGroup {
+      constructor(config?: ConstructorParameters<typeof RealGroup>[0]) {
+        super(config);
+        if (config?.name === 'canvas-item') created += 1;
+      }
+    }
+    Konva.Group = CountingGroup;
+    try {
+      const { api } = mount(bigBoard(2000));
+      await settle();
+      expect(api.current!.elementCount).toBe(2000);
+    } finally {
+      Konva.Group = RealGroup;
+    }
+    // An 800 x 600 viewport over a 200-unit grid meets a few dozen items, not the 2,000.
+    expect(created).toBeGreaterThan(0);
+    expect(created).toBeLessThan(100);
   });
 });

@@ -21,6 +21,7 @@ import { PiArrowUpRight } from 'react-icons/pi';
 import { BOARD_COLORS } from '../boardColors.js';
 import { stateItemBounds } from '../contentBounds.js';
 import { polylineBounds, routeConnector, type ConnectorSide } from '../routeConnector.js';
+import { kindActionArgs } from '../kindActions.js';
 import { registerBoardTool, type BoardTool } from '../tools.js';
 import { withoutLayer } from '../../configs/factory/actionFactories.js';
 import { useIsItemLocked } from '../../components/canvasItemLock.js';
@@ -507,13 +508,8 @@ export function registerConnectorKind(): void {
     kind: 'connector',
     stateKey: CONNECTOR_STATE_KEY,
     actions: { update: 'updateConnector', remove: 'removeConnector' },
-    createActions: (getState, setState, save, debounced) =>
-      createConnectorActions(
-        getState as never,
-        setState as never,
-        save as never,
-        debounced as never
-      ),
+    createActions: (...args) =>
+      createConnectorActions(...kindActionArgs<{ connectors: Connector[] }>(...args)),
     // The route from the bound elements' document bounds, so a culled end still counts.
     bounds: (c, state) => connectorBounds(c, (id) => stateItemBounds(state, id)),
     name: () => messages().board.connector,

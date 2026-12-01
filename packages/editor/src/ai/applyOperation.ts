@@ -288,7 +288,7 @@ function applyCore<TState>(
           return { ok: false, reason: `element "${op.elementId}" is locked` };
         }
         // Whatever cannot outlive it (a connector bound to it) goes in the same history step.
-        const { removable, dependents } = findRemovals(state, actions as never, [op.elementId]);
+        const { removable, dependents } = findRemovals(state, actions, [op.elementId]);
         if (removable.length === 0)
           return { ok: false, reason: `element "${op.elementId}" not found` };
         const run = () => [...removable, ...dependents].forEach((entry) => entry.remove());

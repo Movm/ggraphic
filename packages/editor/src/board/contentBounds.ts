@@ -65,9 +65,19 @@ function union(a: Rect | null, b: Rect): Rect {
 const valid = (r: Rect | null): r is Rect =>
   r !== null && [r.x, r.y, r.width, r.height].every(Number.isFinite);
 
+type HostKinds = ReadonlyMap<string, ReturnType<typeof hostElementKinds>[number]>;
+
+const hostKindsByStateKey = (): HostKinds =>
+  new Map(hostElementKinds().map((kind) => [kind.stateKey, kind]));
+
 /** Where the instance `data` of the list under `stateKey` draws; null if the document cannot say. */
-function boundsOfEntry(state: object, stateKey: string, data: unknown): Rect | null {
-  const host = hostElementKinds().find((k) => k.stateKey === stateKey);
+function boundsOfEntry(
+  state: object,
+  stateKey: string,
+  data: unknown,
+  hosts: HostKinds
+): Rect | null {
+  const host = hosts.get(stateKey);
   if (host) return host.bounds?.(data as never, state) ?? null;
   const core = CORE_BOXES[stateKey];
   return core ? visibleBox(core(data as never)) : null;
@@ -80,10 +90,11 @@ export function stateItemBounds(state: object, id: string): Rect | null {
     const box = host.kind.bounds?.(host.data as never, state) ?? null;
     return valid(box) ? box : null;
   }
+  const hosts = hostKindsByStateKey();
   for (const { stateKey } of ELEMENT_KINDS) {
     const data = kindList(state, stateKey).find((e) => (e as { id?: unknown } | null)?.id === id);
     if (data === undefined) continue;
-    const box = boundsOfEntry(state, stateKey, data);
+    const box = boundsOfEntry(state, stateKey, data, hosts);
     return valid(box) ? box : null;
   }
   return null;
@@ -95,15 +106,13 @@ export function stateItemBounds(state: object, id: string): Rect | null {
  */
 export function contentBounds(state: object, drawn?: DrawnBoxes): Rect | null {
   let result: Rect | null = null;
-  const stateKeys = [
-    ...hostElementKinds().map((k) => k.stateKey),
-    ...ELEMENT_KINDS.map((k) => k.stateKey),
-  ];
+  const hosts = hostKindsByStateKey();
+  const stateKeys = [...hosts.keys(), ...ELEMENT_KINDS.map((k) => k.stateKey)];
   for (const stateKey of stateKeys) {
     for (const data of kindList(state, stateKey)) {
       // Icons are listed as bare ids; they have no document box.
       const id = typeof data === 'string' ? data : (data as { id?: string } | null)?.id;
-      let box = typeof data === 'string' ? null : boundsOfEntry(state, stateKey, data);
+      let box = typeof data === 'string' ? null : boundsOfEntry(state, stateKey, data, hosts);
       if (!valid(box) && id !== undefined) box = drawn?.[id] ?? null;
       if (valid(box)) result = union(result, box);
     }

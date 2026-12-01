@@ -93,6 +93,12 @@ import type * as Y from 'yjs';
 /** The `configId` of the one page of a board. */
 export const WHITEBOARD_CONFIG_ID = 'whiteboard';
 
+/**
+ * The element count from which a board gets slow to draw and to sync. ggraphic only reports the
+ * count (`BoardChromeApi.elementCount`); the host decides whether and how to warn.
+ */
+export const BOARD_SOFT_LIMIT = 2000;
+
 export interface BoardChromeApi {
   /** The tools this person may use: only those that do not write, when the board is read-only. */
   tools: readonly BoardTool[];
@@ -110,6 +116,8 @@ export interface BoardChromeApi {
   elementScreenRect(id: string): Rect | null;
   /** Whether there is anything to export: false for an empty board (disable the export controls). */
   canExport: boolean;
+  /** How many elements the board holds (all kinds, from the document); compare with `BOARD_SOFT_LIMIT`. */
+  elementCount: number;
   /**
    * The whole content as a PNG, whatever the camera shows (default: pixel ratio 2, padding 48).
    * Resolves `null` for an empty board. The camera and the selection are left as they were.
@@ -306,7 +314,7 @@ function BoardPage({
     (partial: Partial<State> | ((prev: State) => State)) => {
       setStateRaw((prev) => {
         const next = typeof partial === 'function' ? partial(prev) : { ...prev, ...partial };
-        return withInsertsOnTop(config as never, prev as never, next as never) as State;
+        return withInsertsOnTop(config, prev, next) as State;
       });
     },
     [config]
@@ -369,12 +377,13 @@ function BoardPage({
     () =>
       ({
         ...config.createActions(
-          getCommittedState as never,
-          setActionState as never,
-          saveToHistory as never,
-          debouncedSaveToHistory as never,
+          getCommittedState,
+          setActionState,
+          saveToHistory,
+          debouncedSaveToHistory,
           EMPTY_CALLBACKS,
-          { replaceInHistory, rewriteHistory } as never
+          // Boundary: the history is generic over the page state; this board has exactly one state type.
+          { replaceInHistory, rewriteHistory } as Parameters<typeof config.createActions>[5]
         ),
         runHistoryBatch,
       }) as OptionalCanvasActions,
@@ -424,16 +433,16 @@ function BoardPage({
 
   const interactive = !readOnly && activeToolId === BOARD_SELECT_TOOL_ID;
   const model = useCanvasSceneModel({
-    config: config as never,
+    config,
     state,
     textPreview,
     setTextPreview,
     actions,
     callbacks: EMPTY_CALLBACKS,
-    setState: setState as never,
+    setState,
     getCommittedState,
-    saveToHistory: saveToHistory as never,
-    debouncedSaveToHistory: debouncedSaveToHistory as never,
+    saveToHistory,
+    debouncedSaveToHistory,
     runHistoryBatch,
     stageRef,
     interactive,
@@ -470,6 +479,14 @@ function BoardPage({
   const exportsOpen = useRef(0);
   const [cursorSource] = useState(createCursorSource);
   const canExport = useMemo(() => contentBounds(state, positions) !== null, [state, positions]);
+  const elementCount = useMemo(
+    () =>
+      [...ELEMENT_KINDS.map((k) => k.stateKey), ...hostKeys()].reduce(
+        (sum, key) => sum + kindList(state, key).length,
+        0
+      ),
+    [state]
+  );
 
   // A text a tool just added has no editor until it has been drawn: the request waits for its box.
   const pendingEditRef = useRef<string | null>(null);
@@ -676,6 +693,7 @@ function BoardPage({
       };
     },
     canExport,
+    elementCount,
     exportPng: (opts) =>
       runExport((stage, exportOptions) =>
         exportBoardPng(stage, committedStateRef.current, {

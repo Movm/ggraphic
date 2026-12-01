@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The board surface: an unbounded collaborative whiteboard, its tool registry and its camera. */
 export {
+  BOARD_SOFT_LIMIT,
   BoardSurface,
   WHITEBOARD_CONFIG_ID,
   type BoardChromeApi,
