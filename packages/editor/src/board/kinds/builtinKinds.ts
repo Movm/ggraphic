@@ -10,7 +10,7 @@
  * files. TypeScript clones the re-exported symbol for the entry and a later augmentation of the
  * declaring file replaces the clone, so the host's kind vanished from `HostElementKindName` and
  * its actions from `HostActionName`, depending on file order. Keep every `declare module` out of
- * the package's own files; `examples/vite-react/src/hostKindAugmentation.ts` guards it.
+ * the package's own files; `examples/vite-react/src/hostKinds/` (augment.ts before use.ts) guards it.
  *
  * Type-only: nothing here is emitted.
  */
