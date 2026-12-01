@@ -126,11 +126,19 @@ export function itemsInRect(
 }
 
 /**
+ * Attribute a drag sets on the nodes it carries along that are no members of a multi-selection
+ * (a board section moves what lies inside it): `isGroupDrag` then holds for them too, so they do
+ * not snap on their own. The drag clears it when it ends.
+ */
+export const GROUP_DRAG_ATTR = 'groupDrag';
+
+/**
  * Zieht der Knoten gerade als Teil einer Mehrfachauswahl? Dann darf er nicht
  * einzeln einrasten — Konva bewegt alle Knoten des Transformers gemeinsam, und
  * ein einzeln gesnappter Knoten risse aus der Gruppe aus.
  */
 export function isGroupDrag(node: Konva.Node): boolean {
+  if (node.getAttr(GROUP_DRAG_ATTR) === true) return true;
   const transformer = node
     .getLayer()
     ?.findOne<Konva.Transformer>(`.${MULTI_SELECTION_TRANSFORMER_NAME}`);

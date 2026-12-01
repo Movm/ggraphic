@@ -17,6 +17,7 @@ import type {
   OptionalCanvasActions,
 } from '../hooks/useCanvasElementHandlers.js';
 import type { FloatingModuleState } from '../hooks/useFloatingModuleState.js';
+import type { Rect } from './coverFit.js';
 
 /** The element kinds a canvas holds beside the config's own elements, the host's included. */
 export type ElementKindName = Exclude<CanvasItem['type'], 'element'>;
@@ -111,6 +112,42 @@ export interface ElementKindRegistration<K extends HostElementKindName = HostEle
     action: HostActionName;
     args(payload: HostElementPayload<K>): readonly unknown[];
   };
+  /**
+   * The ids of this kind's own instances that cannot outlive the elements in `removed` (a
+   * connector bound to one of them). Asked once before the editor's delete door removes a
+   * selection, which removes them in the same history step. Only direct dependents; ids already
+   * in `removed` are ignored.
+   */
+  dependents?(state: object, removed: ReadonlySet<string>): readonly string[];
+  /**
+   * `'back'`: instances are drawn behind every element of the other kinds (a backdrop such as a
+   * board section). Every insert honours it (an action, Duplizieren, Einfügen): a new one goes
+   * above the instances of back kinds already at the back and below everything else.
+   */
+  layer?: 'back';
+  /**
+   * Where one instance draws, in canvas units, worked out from the document alone (no drawn node
+   * is asked): what a board's content bounds, fit and export read, so an instance that is culled
+   * or not drawn yet still counts. `state` is the page state, for a kind whose box depends on other
+   * elements (a connector between two). `null`: unknown; the drawn box is used then.
+   */
+  bounds?(data: HostElementData<K>, state: object): Rect | null;
+  /**
+   * The page actions of the kind, merged into a board's actions (`actions.update`, `actions.remove`
+   * and the one `add` names). Same arguments as a page config's `createActions`, over the page
+   * state. Without it a board gives the kind a plain `update` (merge a patch by id) and `remove`
+   * (drop by id and from the layer order) over its `stateKey` list, which is all a kind that
+   * is added by a tool needs.
+   */
+  createActions?(
+    getState: () => Record<string, unknown>,
+    setState: (
+      partial:
+        Record<string, unknown> | ((prev: Record<string, unknown>) => Record<string, unknown>)
+    ) => void,
+    saveToHistory: (state: Record<string, unknown>) => void,
+    debouncedSaveToHistory: (state: Record<string, unknown>) => void
+  ): Record<string, (...args: never[]) => unknown>;
   /** The kind's name in the layer list and the selection label. */
   name(): string;
   /** The content its layer-list name shows after the kind name (`Text: …`). */
@@ -181,6 +218,11 @@ export function hostElementKinds(): readonly ElementKindRegistration[] {
 /** The host kind named `kind`, or `null` (a core kind or none at all). */
 export function hostElementKind(kind: string): ElementKindRegistration | null {
   return hostKinds.get(kind) ?? null;
+}
+
+/** Does the host kind of this name declare `layer: 'back'`? */
+export function isBackKind(kind: string): boolean {
+  return hostKinds.get(kind)?.layer === 'back';
 }
 
 /**

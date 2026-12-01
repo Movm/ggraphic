@@ -59,7 +59,7 @@ import {
   type OrientationDoorInput,
   type OrientationPatch,
 } from './orientElement.js';
-import { findElementRemover, isTemplateBound } from './removeElement.js';
+import { findRemovals, isTemplateBound } from './removeElement.js';
 import {
   lockableIds,
   selectionCapabilities,
@@ -155,7 +155,7 @@ export interface CanvasCommands {
   /** Mit `at` landet die linke obere Ecke der kopierten Auswahl dort. */
   paste: (at: ClientPoint | null) => void;
   duplicate: () => void;
-  remove: () => void;
+  remove: () => boolean;
   selectAll: () => void;
   moveLayer: (step: LayerStep) => void;
   /** Sperrt die Auswahl, oder entsperrt sie, wenn schon alles gesperrt ist. */
@@ -256,10 +256,7 @@ export function createCanvasCommands<TState extends Partial<BaseCanvasState>>(
   const removeSelection = (lead: string, verb: string): boolean => {
     const state = ctx.getState();
     const actions = ctx.getActions();
-    const removable = selection().flatMap((id) => {
-      const remove = findElementRemover(state, actions, id);
-      return remove ? [{ id, remove }] : [];
-    });
+    const { removable, dependents } = findRemovals(state, actions, selection());
     if (removable.length === 0) return false;
     // Nur was wirklich geht, wird angesagt: ein Vorlagen-Element in der
     // Auswahl bleibt stehen und zählt nicht mit. Vor dem Löschen benannt,
@@ -269,8 +266,10 @@ export function createCanvasCommands<TState extends Partial<BaseCanvasState>>(
     // Always one history step: the removal and the groups it leaves behind.
     const live = new Set(ctx.getRenderList().map((item) => item.id));
     removedIds.forEach((id) => live.delete(id));
+    dependents.forEach((entry) => live.delete(entry.id));
     ctx.runHistoryBatch(() => {
       removable.forEach((entry) => entry.remove());
+      dependents.forEach((entry) => entry.remove());
       if (readGroups(state as Record<string, unknown>).length === 0) return;
       ctx.setState((prev) => {
         const groups = readGroups(prev as Record<string, unknown>);
@@ -291,19 +290,20 @@ export function createCanvasCommands<TState extends Partial<BaseCanvasState>>(
    * Entf ohne Wirkung, weil die Auswahl zur Vorlage gehört, sagt das einmal an.
    * Gesperrtes bleibt still stehen — das Schloss sagt schon, warum.
    */
-  const remove = () => {
-    if (removeSelection(messages().announce.deleted, messages().announce.deletedMany)) return;
+  const remove = (): boolean => {
+    if (removeSelection(messages().announce.deleted, messages().announce.deletedMany)) return true;
     const state = ctx.getState();
     const actions = ctx.getActions();
     const renderList = ctx.getRenderList();
     const bound = selection().filter((id) => isTemplateBound(state, actions, renderList, id));
     const what = describe(bound);
-    if (!what) return;
+    if (!what) return false;
     ctx.announce?.(
       bound.length === 1
         ? messages().announce.templateBound(what)
         : messages().announce.templateBoundMany(what)
     );
+    return false;
   };
 
   const paste = (at: ClientPoint | null) => {

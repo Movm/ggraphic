@@ -33,7 +33,9 @@
 import {
   ELEMENT_KINDS,
   hostElementKind,
+  findKindItem,
   hostElementKinds,
+  isBackKind,
   isCoreElementKind,
   type CoreElementKindName,
   type ElementKindName,
@@ -273,6 +275,24 @@ function withDuplicateInLayerOrder(
   return next;
 }
 
+function isBackKindItem(state: object, id: string): boolean {
+  const type = findKindItem(state, id)?.type;
+  return type !== undefined && isBackKind(type);
+}
+
+/** `order` with `id` moved above the leading run of back-kind ids and below the rest. */
+function withBackKindAtBack(
+  order: string[],
+  id: string,
+  isBack: (id: string) => boolean
+): string[] {
+  const rest = order.filter((entry) => entry !== id);
+  let run = 0;
+  while (run < rest.length && isBack(rest[run]!)) run++;
+  rest.splice(run, 0, id);
+  return rest;
+}
+
 export interface InsertResult<TState> {
   state: TState;
   newId: string;
@@ -302,7 +322,11 @@ export function insertInstance<TState extends Partial<BaseCanvasState>>(
   } as TState;
 
   const nextOrder = withDuplicateInLayerOrder(state.layerOrder, afterId, newId);
-  if (nextOrder) nextState.layerOrder = nextOrder;
+  if (nextOrder) {
+    nextState.layerOrder = isBackKindItem(nextState, newId)
+      ? withBackKindAtBack(nextOrder, newId, (id) => isBackKindItem(nextState, id))
+      : nextOrder;
+  }
 
   return { state: nextState, newId };
 }

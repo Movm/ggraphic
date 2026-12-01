@@ -32,6 +32,9 @@
   --editor-active-bg: #dbeafe;
   --editor-active-soft: #eff6ff;
   --editor-switch-off: #bdbdbd;
+  /* Light and dark blocks below repeat these two on purpose: element colours are document data, so the ground stays light for every viewer. */
+  --editor-board-ground: #fafaf9;
+  --editor-board-grid: rgba(0, 0, 0, 0.18);
   --editor-switch-thumb-on: #ffffff;
   --editor-switch-thumb-off: #ffffff;
   --editor-stack-back: #93c5fd;
@@ -134,6 +137,9 @@
     --editor-active-bg: #1e3a8a;
     --editor-active-soft: #172554;
     --editor-switch-off: #656565;
+    /* Element colours are document data: the board ground stays light for every viewer. */
+    --editor-board-ground: #fafaf9;
+    --editor-board-grid: rgba(0, 0, 0, 0.18);
     --editor-switch-thumb-on: #ffffff;
     --editor-switch-thumb-off: #f0f0ee;
     --editor-stack-back: #1e40af;
@@ -171,6 +177,9 @@
   --editor-active-bg: #1e3a8a;
   --editor-active-soft: #172554;
   --editor-switch-off: #656565;
+  /* Element colours are document data: the board ground stays light for every viewer. */
+  --editor-board-ground: #fafaf9;
+  --editor-board-grid: rgba(0, 0, 0, 0.18);
   --editor-switch-thumb-on: #ffffff;
   --editor-switch-thumb-off: #f0f0ee;
   --editor-stack-back: #1e40af;

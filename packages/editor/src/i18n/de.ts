@@ -294,6 +294,23 @@ export const de = {
     empty: '(Sharepic ist noch leer)',
   },
 
+  board: {
+    tools: {
+      select: 'Auswählen',
+      hand: 'Hand',
+      text: 'Text',
+      shape: 'Form',
+      sticky: 'Haftnotiz',
+      pen: 'Stift',
+      connector: 'Verbinder',
+      section: 'Bereich',
+    },
+    stickyNote: 'Haftnotiz',
+    penStroke: 'Strich',
+    boardSection: 'Bereich',
+    connector: 'Verbinder',
+  },
+
   defaults: {
     presentationTitle: 'Präsentation',
     pillBadgeText: 'Wusstest du?',

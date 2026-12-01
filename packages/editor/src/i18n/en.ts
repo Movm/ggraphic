@@ -281,6 +281,23 @@ export const en: Messages = {
     empty: '(The graphic is still empty)',
   },
 
+  board: {
+    tools: {
+      select: 'Select',
+      hand: 'Hand',
+      text: 'Text',
+      shape: 'Shape',
+      sticky: 'Sticky note',
+      pen: 'Pen',
+      connector: 'Connector',
+      section: 'Section',
+    },
+    stickyNote: 'Sticky note',
+    penStroke: 'Stroke',
+    boardSection: 'Section',
+    connector: 'Connector',
+  },
+
   defaults: {
     presentationTitle: 'Presentation',
     pillBadgeText: 'Did you know?',

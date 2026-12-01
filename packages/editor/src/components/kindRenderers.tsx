@@ -215,9 +215,13 @@ export type HostKindRenderers = { [K in HostElementKindName]?: KindRenderer<K> }
  */
 let hostRenderers: HostKindRenderers = {};
 
-/** The host's renderers, installed once at startup; replaces the ones before. */
+/**
+ * Adds renderers for kinds; additive, so a built-in kind's registration (the sticky note) and a
+ * host's coexist whatever order they run in. The same kind registered again is replaced. There is
+ * no way to remove a renderer.
+ */
 export function registerKindRenderers(renderers: HostKindRenderers): void {
-  hostRenderers = renderers;
+  hostRenderers = { ...hostRenderers, ...renderers };
 }
 
 /**
