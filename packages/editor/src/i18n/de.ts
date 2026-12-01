@@ -295,8 +295,16 @@ export const de = {
   },
 
   board: {
-    tools: { select: 'Auswählen', hand: 'Hand', text: 'Text', shape: 'Form', sticky: 'Haftnotiz' },
+    tools: {
+      select: 'Auswählen',
+      hand: 'Hand',
+      text: 'Text',
+      shape: 'Form',
+      sticky: 'Haftnotiz',
+      pen: 'Stift',
+    },
     stickyNote: 'Haftnotiz',
+    penStroke: 'Strich',
   },
 
   defaults: {

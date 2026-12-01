@@ -9,6 +9,8 @@ export const BOARD_COLORS = {
   grid: 'rgba(0, 0, 0, 0.18)',
   shapeFill: '#6b7280',
   ink: '#1f2937',
+  /** The pen's default colour; a stroke stores its own. */
+  pen: '#1f2937',
   previewStroke: '#2563eb',
   previewFill: 'rgba(37, 99, 235, 0.08)',
   /** Sticky note fills by colour id (`STICKY_COLORS`); a host overrides one with `--editor-board-sticky-<id>`. */
