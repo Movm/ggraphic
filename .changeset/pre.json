@@ -94,6 +94,7 @@
     "host-entry-server-safe",
     "host-font-cuts-and-page-files",
     "host-format-catalog",
+    "host-kind-augmentation-merges",
     "host-svg-sources",
     "hyphenate-long-words",
     "icon-sets-register-on-render",
