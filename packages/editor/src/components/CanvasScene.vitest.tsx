@@ -165,6 +165,7 @@ describe('CanvasScene', () => {
     expect(all.length).toBeGreaterThan(1);
     expect(ids).toEqual(all.slice(1));
   });
+
   it('culls again when an element position changes, with no new props', async () => {
     let stage: Konva.Stage | null = null;
     let store: ReturnType<typeof useCanvasStore> | null = null;

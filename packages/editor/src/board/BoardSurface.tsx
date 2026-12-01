@@ -80,6 +80,7 @@ export interface BoardChromeApi {
   camera: Camera;
   zoomTo(z: number): void;
   fitContent(): void;
+  /** History is per client over the shared document: it steps back this client's own edits. */
   undo(): void;
   redo(): void;
   canUndo: boolean;
@@ -94,6 +95,8 @@ export interface BoardSurfaceProps {
   /** Whether the document has synced; the page is only seeded after it (a local doc: true). */
   isSynced: boolean;
   readOnly: boolean;
+  /** The board's accessible name; the host provides it, localised. */
+  label: string;
   /** The host draws the toolbar and the zoom controls. */
   renderChrome(api: BoardChromeApi): ReactNode;
 }
@@ -153,6 +156,7 @@ interface BoardPageProps {
   provider: HocuspocusProvider | null;
   isSynced: boolean;
   readOnly: boolean;
+  label: string;
   renderChrome: BoardSurfaceProps['renderChrome'];
 }
 
@@ -164,6 +168,7 @@ function BoardPage({
   provider,
   isSynced,
   readOnly,
+  label,
   renderChrome,
 }: BoardPageProps) {
   type State = Record<string, unknown> & Partial<BaseCanvasState>;
@@ -424,19 +429,26 @@ function BoardPage({
 
   const dispatch =
     (phase: 'onPointerDown' | 'onPointerMove' | 'onPointerUp') => (e: React.PointerEvent) => {
+      const surface = e.currentTarget as HTMLElement;
       if (phase === 'onPointerDown') touches.current.add(e.pointerId);
       const multi = touches.current.size > 1;
-      if (phase === 'onPointerUp') touches.current.delete(e.pointerId);
+      if (phase === 'onPointerUp') {
+        touches.current.delete(e.pointerId);
+        if (surface.hasPointerCapture?.(e.pointerId)) surface.releasePointerCapture?.(e.pointerId);
+      }
       if (!activeTool || multi || spaceRef.current || e.button === 1) return;
       // A reader's tools do not write; this also holds if one slipped in.
       if (readOnly && activeTool.writes) return;
+      // A drag that leaves the surface still ends here.
+      if (phase === 'onPointerDown') surface.setPointerCapture?.(e.pointerId);
       activeTool[phase]?.(pointerEvent(e), toolContext());
     };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isTyping(e.target)) return;
       if (e.code === 'Space') spaceRef.current = true;
-      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const key = e.key.toLowerCase();
       const next = tools.find((t) => t.shortcut !== null && t.shortcut.toLowerCase() === key);
       if (next) setRequestedToolId(next.id);
@@ -503,6 +515,12 @@ function BoardPage({
       <div
         ref={containerRef}
         data-testid="board-surface"
+        className="board-surface"
+        role="application"
+        aria-label={label}
+        // The one focus stop of the board: its tools answer single-key shortcuts while focused.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- role=application
+        tabIndex={0}
         style={{
           position: 'absolute',
           inset: 0,
@@ -550,6 +568,7 @@ export function BoardSurface({
   provider,
   isSynced,
   readOnly,
+  label,
   renderChrome,
 }: BoardSurfaceProps) {
   const pagesApi = useYjsPages(ydoc, isSynced, null, !readOnly);
@@ -590,6 +609,7 @@ export function BoardSurface({
             provider={provider}
             isSynced={isSynced}
             readOnly={readOnly || pagesApi.readOnly}
+            label={label}
             renderChrome={renderChrome}
           />
         </CanvasStoreProvider>

@@ -371,3 +371,9 @@ input[type='number'].hide-spinner {
     --canvas-fade-end: 0px;
   }
 }
+
+/* The board surface is one focus stop; its tools answer single-key shortcuts while it has focus. */
+.board-surface:focus-visible {
+  outline: 2px solid var(--editor-accent);
+  outline-offset: -2px;
+}

@@ -11,6 +11,7 @@ import * as Y from 'yjs';
 import { BoardSurface, WHITEBOARD_CONFIG_ID, type BoardChromeApi } from './BoardSurface.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool, type BoardTool } from './tools.js';
 import { readPages } from '../collab/pagesDoc.js';
+import { useCanvasStore } from '../stores/CanvasStoreProvider.js';
 import { loadCanvasConfig } from '../configs/configLoader.js';
 import { defineTemplate, registerTemplates } from '../templates/registry.js';
 import { createShape } from '../utils/shapes.js';
@@ -67,7 +68,11 @@ registerBoardTool(select);
 registerBoardTool(hand);
 registerBoardTool(stamp);
 
+let probedStore: ReturnType<typeof useCanvasStore> | null = null;
+const positionsOf = () => probedStore!.getState().elementPositions;
+
 function Probe({ api, into }: { api: BoardChromeApi; into: { current: BoardChromeApi | null } }) {
+  probedStore = useCanvasStore();
   useEffect(() => {
     into.current = api;
   });
@@ -85,6 +90,7 @@ function mount(
       provider={null}
       readOnly={opts.readOnly ?? false}
       isSynced={isSynced}
+      label="Whiteboard"
       renderChrome={(a) => <Probe api={a} into={api} />}
     />
   );
@@ -206,6 +212,89 @@ describe('BoardSurface tools', () => {
     await settle();
     expect(downs).toEqual([]);
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('exposes the board as a labelled, focusable application', async () => {
+    const { surface } = mount(new Y.Doc());
+    await settle();
+    expect(surface().getAttribute('role')).toBe('application');
+    expect(surface().getAttribute('aria-label')).toBe('Whiteboard');
+    expect(surface().tabIndex).toBe(0);
+  });
+
+  it('captures the pointer on press and still delivers the release', async () => {
+    downs.length = 0;
+    const ups: string[] = [];
+    registerBoardTool({
+      ...stamp,
+      id: 'capture',
+      shortcut: null,
+      writes: false,
+      onPointerDown: () => {},
+      onPointerUp: () => void ups.push('up'),
+    });
+    const { api, surface } = mount(new Y.Doc());
+    await settle();
+    act(() => api.current!.setActiveTool('capture'));
+    const capture = vi.fn();
+    const release = vi.fn();
+    Object.assign(surface(), {
+      setPointerCapture: capture,
+      releasePointerCapture: release,
+      hasPointerCapture: () => true,
+    });
+
+    pointer(surface(), 'pointerdown', { clientX: 5, clientY: 5 });
+    pointer(surface(), 'pointerup', { clientX: 900, clientY: 900 });
+
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(ups).toEqual(['up']);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not treat Space typed in an input as a pan', async () => {
+    const ups: string[] = [];
+    registerBoardTool({
+      ...stamp,
+      id: 'typed',
+      shortcut: null,
+      writes: false,
+      onPointerDown: () => void ups.push('down'),
+    });
+    const { api, surface } = mount(new Y.Doc());
+    await settle();
+    act(() => api.current!.setActiveTool('typed'));
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+    });
+    pointer(surface(), 'pointerdown', { clientX: 5, clientY: 5 });
+    expect(ups).toEqual(['down']);
+    input.remove();
+  });
+
+  it('maps a known element to its screen rect under the camera', async () => {
+    const ydoc = new Y.Doc();
+    const { api, surface } = mount(ydoc);
+    await settle();
+    act(() => api.current!.setActiveTool('stamp'));
+    pointer(surface(), 'pointerdown', { clientX: 0, clientY: 0 });
+    await settle();
+    const id = await waitFor(() => {
+      const ids = Object.keys(positionsOf());
+      expect(ids.length).toBeGreaterThan(0);
+      return ids[0]!;
+    });
+    const box = positionsOf()[id]!;
+    act(() => api.current!.zoomTo(2));
+    const cam = api.current!.camera;
+    const rect = api.current!.elementScreenRect(id)!;
+    expect(cam.zoom).toBe(2);
+    expect(rect.x).toBeCloseTo((box.x - cam.x) * 2);
+    expect(rect.y).toBeCloseTo((box.y - cam.y) * 2);
+    expect(rect.width).toBeCloseTo(box.width * 2);
+    expect(rect.height).toBeCloseTo(box.height * 2);
   });
 
   it('reports no screen rect for an unknown element', async () => {
