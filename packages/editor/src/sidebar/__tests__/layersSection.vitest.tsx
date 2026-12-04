@@ -220,3 +220,53 @@ describe('LayersSection', () => {
     expect(screen.getByRole('option', { name: 'Form: Stern' })).toHaveFocus();
   });
 });
+
+/**
+ * The toolbar report reaches the shell as a transition, so the skip link can
+ * focus the list before a just-inserted, selected element is in it (#6265 in
+ * netzbegruenung/Gruenerator: CI focused the bar instead of the new text).
+ */
+describe('LayersSection skip link with a late selection', () => {
+  const bar = { id: 'balken', label: 'Balken' };
+  const text = { id: 'text', label: 'Text: Neu' };
+
+  function Late({
+    layers,
+    selectedIds,
+  }: {
+    layers: { id: string; label: string }[];
+    selectedIds: string[];
+  }) {
+    const [requested, setRequested] = useState(true);
+    return (
+      <LayersSection
+        layers={layers}
+        selectedIds={selectedIds}
+        onSelect={() => {}}
+        onActivate={() => {}}
+        focusRequested={requested}
+        onFocusHandled={() => setRequested(false)}
+      />
+    );
+  }
+
+  it('moves focus to the selection that arrives after the request', () => {
+    const view = render(<Late layers={[bar]} selectedIds={[]} />);
+    expect(screen.getByRole('option', { name: 'Balken' })).toHaveFocus();
+    view.rerender(<Late layers={[text, bar]} selectedIds={['text']} />);
+    const option = screen.getByRole('option', { name: 'Text: Neu' });
+    expect(option).toHaveFocus();
+    expect(option).toHaveAttribute('tabindex', '0');
+  });
+
+  it('stops following once the person acts in the list', () => {
+    const view = render(<Late layers={[text, bar]} selectedIds={['text']} />);
+    expect(screen.getByRole('option', { name: 'Text: Neu' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Text: Neu' }), { key: 'ArrowDown' });
+    expect(screen.getByRole('option', { name: 'Balken' })).toHaveFocus();
+    // A selection change that the person did not make here must not pull focus back.
+    view.rerender(<Late layers={[text, bar]} selectedIds={['text']} />);
+    view.rerender(<Late layers={[text, bar]} selectedIds={['text', 'balken']} />);
+    expect(screen.getByRole('option', { name: 'Balken' })).toHaveFocus();
+  });
+});

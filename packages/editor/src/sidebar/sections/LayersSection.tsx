@@ -66,12 +66,32 @@ export function LayersSection({
     layers[0]?.id ??
     null;
 
+  // Der Sprunglink kann vor dem Stand der Fläche ankommen: der Werkzeugleisten-
+  // Bericht läuft als Transition und liefert ein eben eingefügtes, ausgewähltes
+  // Element manchmal erst nach dem Fokus. Bis die Person in der Liste selbst
+  // etwas tut, folgt der Fokus deshalb noch der Auswahl.
+  const followSelectionRef = useRef(false);
   useEffect(() => {
     if (!focusRequested) return;
     const target = stopId ? optionRefs.current.get(stopId) : emptyRef.current;
     target?.focus();
+    followSelectionRef.current = true;
     onFocusHandled?.();
   }, [focusRequested, stopId, onFocusHandled]);
+
+  const firstSelectedId = layers.find((l) => selectedIds.includes(l.id))?.id ?? null;
+  useEffect(() => {
+    if (!followSelectionRef.current) return;
+    const lost = isFocusLost();
+    if (!hasFocus && !lost) return;
+    const want = firstSelectedId ?? (lost ? (layers[0]?.id ?? null) : null);
+    if (want === null || (want === focusId && !lost)) return;
+    setFocusId(want);
+    optionRefs.current.get(want)?.focus();
+  }, [firstSelectedId, hasFocus, focusId, layers]);
+  const stopFollowing = () => {
+    followSelectionRef.current = false;
+  };
 
   const focusAt = (index: number) => {
     const entry = layers[index];
@@ -189,8 +209,12 @@ export function LayersSection({
           className="flex flex-col gap-0.5"
           onFocus={() => setHasFocus(true)}
           onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHasFocus(false);
+            if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+            setHasFocus(false);
+            stopFollowing();
           }}
+          onKeyDownCapture={stopFollowing}
+          onPointerDownCapture={stopFollowing}
         >
           {layers.map((layer, index) => {
             const selected = selectedIds.includes(layer.id);
