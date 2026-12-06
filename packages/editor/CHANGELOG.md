@@ -1,5 +1,11 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.24
+
+### Minor Changes
+
+- 88e1253: The background "Replace" picker gets an Unsplash tab when the host provides `searchUnsplashImages`. A picked photo keeps its hotlinked URL and credit, pings the download location, and never goes through the uploads. The search grid is shared with the sidebar Unsplash tool (`UnsplashSearch`).
+
 ## 0.1.0-alpha.23
 
 ### Patch Changes
