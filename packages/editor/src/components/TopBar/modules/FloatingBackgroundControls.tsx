@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Slider } from 'radix-ui';
+import { Slider, Tabs } from 'radix-ui';
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import {
   HiArrowUpTray,
@@ -13,6 +13,8 @@ import { useCanvasEditorServices } from '../../../CanvasEditorProvider.js';
 import { TILE, TileCaption, useBarTiles } from '../barTiles.js';
 import { plainImageUrls } from '../../../hostServices.js';
 import { useMessages } from '../../../i18n/messages.js';
+import { useTrackUnsplashDownload } from '../../../hooks/useTrackUnsplashDownload.js';
+import { UnsplashSearch } from '../../../sidebar/sections/tools/UnsplashSearch.js';
 import { useUserUploads } from '../../../sidebar/UserUploadsProvider.js';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.js';
 import { cn } from '../../../utils/cn.js';
@@ -21,12 +23,15 @@ import { downscaleImageForUpload } from '../../../utils/userImageUtils.js';
 
 import { MOBILE_INPUT_TEXT } from '../../../sidebar/sidebarStyles.js';
 
-import type { StockImageAttribution } from '../../../common/imageSourceTypes.js';
+import type { StockImage, StockImageAttribution } from '../../../common/imageSourceTypes.js';
 import type { BackgroundControls } from '../../../configs/types.js';
 import type { CanvasMediaItem } from '../../../hostServices.js';
 
 const ICON_BTN =
   'inline-flex items-center justify-center size-8 shrink-0 rounded-md border-none bg-transparent cursor-pointer text-[var(--editor-text)] transition-colors duration-150 hover:bg-[var(--editor-surface-hover)] hover:text-[var(--editor-active-fg)]';
+
+const TAB =
+  'flex-1 h-8 rounded-md border-none bg-transparent text-[13px] font-medium text-[var(--editor-text-secondary)] cursor-pointer transition-colors duration-150 hover:text-[var(--editor-text)] data-[state=active]:bg-[var(--editor-surface)] data-[state=active]:text-[var(--editor-text)] data-[state=active]:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--editor-accent)]';
 
 const TEXT_BTN =
   'inline-flex items-center gap-1.5 h-8 px-2 shrink-0 rounded-md border-none bg-transparent cursor-pointer text-[13px] font-medium text-[var(--editor-text)] transition-colors duration-150 hover:bg-[var(--editor-surface-hover)] hover:text-[var(--editor-active-fg)]';
@@ -35,7 +40,9 @@ type ImageChange = NonNullable<BackgroundControls['onImageChange']>;
 
 /**
  * Picks the background photo from the user's uploads, or uploads a new one into
- * the library first so the background gets its durable URL.
+ * the library first so the background gets its durable URL. With a host Unsplash
+ * search, a second tab picks a stock photo: it keeps its hotlinked URL and its
+ * credit and never goes through the uploads (Unsplash API Terms §6).
  */
 export function BackgroundImagePicker({
   label,
@@ -51,7 +58,8 @@ export function BackgroundImagePicker({
 }) {
   const t = useMessages();
   const tiles = useBarTiles();
-  const { imageUrls = plainImageUrls } = useCanvasEditorServices();
+  const { imageUrls = plainImageUrls, searchUnsplashImages } = useCanvasEditorServices();
+  const trackDownload = useTrackUnsplashDownload();
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (openRequest > 0) setOpen(true);
@@ -64,7 +72,10 @@ export function BackgroundImagePicker({
   // Only the newest pick may change the background.
   const seqRef = useRef(0);
 
-  const apply = async (id: string, load: () => Promise<{ file: File; url: string } | null>) => {
+  const apply = async (
+    id: string,
+    load: () => Promise<{ file: File; url: string; attribution?: StockImageAttribution } | null>
+  ) => {
     const seq = ++seqRef.current;
     setPickError(null);
     setPendingId(id);
@@ -75,7 +86,7 @@ export function BackgroundImagePicker({
         setPickError(t.topBar.background.uploadFailed);
         return;
       }
-      onImageChange(picked.file, picked.url, null);
+      onImageChange(picked.file, picked.url, picked.attribution ?? null);
       setOpen(false);
     } catch (err) {
       if (seq !== seqRef.current) return;
@@ -98,6 +109,16 @@ export function BackgroundImagePicker({
     }));
   };
 
+  const pickStock = (image: StockImage) => {
+    const url = image.url;
+    if (!url) return;
+    void apply(image.filename, async () => {
+      const file = await fetchShareImageFile(url, image.filename, imageUrls);
+      trackDownload(image.filename, image.attribution);
+      return { file, url, attribution: image.attribution };
+    });
+  };
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.files?.[0];
     e.target.value = '';
@@ -111,6 +132,90 @@ export function BackgroundImagePicker({
   };
 
   const displayedError = pickError ?? error;
+
+  const ownImages = (
+    <>
+      <div className="flex items-center gap-2 h-9 px-2.5 rounded-lg bg-[var(--editor-tile)]">
+        <HiMagnifyingGlass
+          size={16}
+          className="shrink-0 text-[var(--editor-text-muted)]"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          enterKeyHint="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t.topBar.background.searchOwn}
+          aria-label={t.topBar.background.searchOwn}
+          className={`flex-1 min-w-0 border-none outline-none bg-transparent text-sm ${MOBILE_INPUT_TEXT} text-[var(--editor-text)] placeholder:text-[var(--editor-text-muted)]`}
+        />
+      </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={pendingId === 'upload'}
+        aria-busy={pendingId === 'upload'}
+        className="flex w-full items-center justify-center gap-2 h-9 rounded-lg border-[1.5px] border-dashed border-[var(--editor-border-strong)] bg-transparent text-sm font-semibold text-[var(--editor-text-secondary)] cursor-pointer transition-colors duration-150 hover:border-[var(--editor-accent)] hover:text-[var(--editor-text)] disabled:opacity-60 disabled:cursor-not-allowed"
+      >
+        <HiArrowUpTray size={16} aria-hidden="true" />
+        {pendingId === 'upload' ? t.topBar.background.uploading : t.topBar.background.upload}
+      </button>
+
+      {displayedError && (
+        <p role="alert" className="m-0 text-xs text-[var(--editor-danger-fg)]">
+          {displayedError}
+        </p>
+      )}
+
+      <div className="grid grid-cols-3 gap-2 max-h-72 overflow-y-auto">
+        {items.map((item) => {
+          const isActive = !!currentImageSrc && imageUrls.placementUrl(item) === currentImageSrc;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => pickUpload(item)}
+              aria-pressed={isActive}
+              aria-busy={pendingId === item.id}
+              title={item.title ?? item.originalFilename ?? ''}
+              className={cn(
+                'relative aspect-square overflow-hidden rounded-lg bg-[var(--editor-tile)] p-0 border-none cursor-pointer [&_picture]:size-full [&_img]:size-full [&_img]:object-cover',
+                isActive &&
+                  'shadow-[0_0_0_2px_var(--editor-surface),0_0_0_4px_var(--editor-accent)]',
+                pendingId === item.id && 'opacity-60'
+              )}
+            >
+              <MediaThumb item={item} alt={item.altText ?? item.title ?? ''} sizes="96px" />
+            </button>
+          );
+        })}
+      </div>
+
+      {hasMore && !isLoading && (
+        <button
+          type="button"
+          onClick={() => void loadMore()}
+          className="self-center text-xs font-semibold text-[var(--editor-active-fg)] bg-transparent border-none cursor-pointer"
+        >
+          {t.topBar.background.showMore}
+        </button>
+      )}
+      {!isLoading && items.length === 0 && !displayedError && (
+        <p className="m-0 text-xs text-[var(--editor-text-muted)]">
+          {search ? t.topBar.background.noMatch(search) : t.topBar.background.noOwn}
+        </p>
+      )}
+    </>
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -130,84 +235,33 @@ export function BackgroundImagePicker({
         align="start"
         aria-label={t.topBar.background.pickBackground}
       >
-        <div className="flex items-center gap-2 h-9 px-2.5 rounded-lg bg-[var(--editor-tile)]">
-          <HiMagnifyingGlass
-            size={16}
-            className="shrink-0 text-[var(--editor-text-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            enterKeyHint="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.topBar.background.searchOwn}
-            aria-label={t.topBar.background.searchOwn}
-            className={`flex-1 min-w-0 border-none outline-none bg-transparent text-sm ${MOBILE_INPUT_TEXT} text-[var(--editor-text)] placeholder:text-[var(--editor-text-muted)]`}
-          />
-        </div>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleFileChange}
-          className="hidden"
-        />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={pendingId === 'upload'}
-          aria-busy={pendingId === 'upload'}
-          className="flex w-full items-center justify-center gap-2 h-9 rounded-lg border-[1.5px] border-dashed border-[var(--editor-border-strong)] bg-transparent text-sm font-semibold text-[var(--editor-text-secondary)] cursor-pointer transition-colors duration-150 hover:border-[var(--editor-accent)] hover:text-[var(--editor-text)] disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          <HiArrowUpTray size={16} aria-hidden="true" />
-          {pendingId === 'upload' ? t.topBar.background.uploading : t.topBar.background.upload}
-        </button>
-
-        {displayedError && (
-          <p role="alert" className="m-0 text-xs text-[var(--editor-danger-fg)]">
-            {displayedError}
-          </p>
-        )}
-
-        <div className="grid grid-cols-3 gap-2 max-h-72 overflow-y-auto">
-          {items.map((item) => {
-            const isActive = !!currentImageSrc && imageUrls.placementUrl(item) === currentImageSrc;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => pickUpload(item)}
-                aria-pressed={isActive}
-                aria-busy={pendingId === item.id}
-                title={item.title ?? item.originalFilename ?? ''}
-                className={cn(
-                  'relative aspect-square overflow-hidden rounded-lg bg-[var(--editor-tile)] p-0 border-none cursor-pointer [&_picture]:size-full [&_img]:size-full [&_img]:object-cover',
-                  isActive &&
-                    'shadow-[0_0_0_2px_var(--editor-surface),0_0_0_4px_var(--editor-accent)]',
-                  pendingId === item.id && 'opacity-60'
-                )}
-              >
-                <MediaThumb item={item} alt={item.altText ?? item.title ?? ''} sizes="96px" />
-              </button>
-            );
-          })}
-        </div>
-
-        {hasMore && !isLoading && (
-          <button
-            type="button"
-            onClick={() => void loadMore()}
-            className="self-center text-xs font-semibold text-[var(--editor-active-fg)] bg-transparent border-none cursor-pointer"
-          >
-            {t.topBar.background.showMore}
-          </button>
-        )}
-        {!isLoading && items.length === 0 && !displayedError && (
-          <p className="m-0 text-xs text-[var(--editor-text-muted)]">
-            {search ? t.topBar.background.noMatch(search) : t.topBar.background.noOwn}
-          </p>
+        {searchUnsplashImages ? (
+          <Tabs.Root defaultValue="own" className="flex flex-col gap-3">
+            <Tabs.List
+              aria-label={t.topBar.background.source}
+              className="flex gap-1 p-1 rounded-lg bg-[var(--editor-tile)]"
+            >
+              <Tabs.Trigger value="own" className={TAB}>
+                {t.topBar.background.ownTab}
+              </Tabs.Trigger>
+              <Tabs.Trigger value="unsplash" className={TAB}>
+                Unsplash
+              </Tabs.Trigger>
+            </Tabs.List>
+            <Tabs.Content value="own" className="flex flex-col gap-3">
+              {ownImages}
+            </Tabs.Content>
+            <Tabs.Content value="unsplash" className="flex flex-col gap-2 max-h-96 overflow-y-auto">
+              <UnsplashSearch onPick={pickStock} pendingId={pendingId} />
+              {pickError && (
+                <p role="alert" className="m-0 text-xs text-[var(--editor-danger-fg)]">
+                  {pickError}
+                </p>
+              )}
+            </Tabs.Content>
+          </Tabs.Root>
+        ) : (
+          ownImages
         )}
       </PopoverContent>
     </Popover>

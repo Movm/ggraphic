@@ -985,6 +985,8 @@ export const de = {
     background: {
       uploadFailed: 'Bild konnte nicht hochgeladen werden. Bitte versuche es erneut.',
       imageLoadError: 'Fehler beim Laden des Bildes',
+      source: 'Bildquelle',
+      ownTab: 'Eigene',
       pickBackground: 'Hintergrundbild wählen',
       searchOwn: 'Eigene Bilder durchsuchen',
       uploading: 'Bild wird hochgeladen…',
