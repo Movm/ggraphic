@@ -1,5 +1,11 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.23
+
+### Patch Changes
+
+- 3987775: Layers panel: after "Skip to layers", focus follows a selection that arrives a moment later (for example a just-inserted text) until the person acts in the list, instead of staying on the first entry.
+
 ## 0.1.0-alpha.22
 
 ### Patch Changes
