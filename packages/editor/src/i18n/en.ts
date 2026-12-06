@@ -965,6 +965,8 @@ export const en: Messages = {
     background: {
       uploadFailed: 'The image could not be uploaded. Please try again.',
       imageLoadError: 'Could not load the image',
+      source: 'Image source',
+      ownTab: 'Your images',
       pickBackground: 'Choose background image',
       searchOwn: 'Search your images',
       uploading: 'Uploading image…',
