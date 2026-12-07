@@ -309,6 +309,33 @@ export const de = {
     penStroke: 'Strich',
     boardSection: 'Bereich',
     connector: 'Verbinder',
+    access: {
+      title: 'Tastatur und Screenreader',
+      surfaceHint:
+        'Mit Tab zur Elementliste, Pfeiltasten verschieben das ausgewählte Element (Umschalt: zehnmal so weit), Enter bearbeitet den Text oder legt mit dem gewählten Werkzeug ein Element in der Mitte an, Entf löscht, Escape hebt die Auswahl auf.',
+      elementsTitle: 'Elemente',
+      elementsHint:
+        'Nach Lage geordnet, von oben links nach unten rechts. Enter bearbeitet das Element.',
+      elementsEmpty: 'Auf dem Whiteboard liegen keine Elemente.',
+      geometryTitle: 'Position und Größe',
+      x: 'X',
+      y: 'Y',
+      width: 'Breite',
+      height: 'Höhe',
+      connectLabel: 'Verbinden mit',
+      connectPlaceholder: 'Element wählen',
+      connectAction: 'Verbinden',
+      connectorBetween: (from: string, to: string) => `Verbinder: ${from} → ${to}`,
+      connectorFreeEnd: 'freier Punkt',
+    },
+    announce: {
+      added: (label: string) => `Hinzugefügt: ${label}`,
+      movedTo: (label: string, x: number, y: number) => `${label}: Position X ${x}, Y ${y}`,
+      resizedTo: (label: string, width: number, height: number) =>
+        `${label}: Größe ${width} mal ${height}`,
+      connected: (from: string, to: string) => `Verbunden: ${from} → ${to}`,
+      connectFailed: 'Verbinden nicht möglich: ein Element ist noch nicht sichtbar gewesen.',
+    },
   },
 
   defaults: {

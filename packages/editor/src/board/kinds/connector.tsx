@@ -411,6 +411,34 @@ const pendingAt = (e: BoardPointerEvent, ctx: BoardToolContext): Pending => {
   return hit ? { elementId: hit.id } : { point: e.world };
 };
 
+/** Is `kind` one a connector may bind to (the keyboard path offers only these)? */
+export function isConnectorTarget(kind: string): boolean {
+  return !NOT_A_TARGET.has(kind);
+}
+
+/**
+ * The connector from the element `from` to the element `to`, as `ctx.addElement('connector', …)`
+ * takes it: the same one the tool makes, for a caller that has no pointer. The boxes are where the
+ * two elements are now; null if the two are the same element.
+ */
+export function connectorBetween(
+  from: { id: string; rect: Rect },
+  to: { id: string; rect: Rect }
+): Omit<Connector, 'id'> | null {
+  if (from.id === to.id) return null;
+  const route = routeConnector(from.rect, to.rect, { fromSide: null, toSide: null }, 'straight');
+  return {
+    from: endOf({ elementId: from.id }, route, true),
+    to: endOf({ elementId: to.id }, route, false),
+    routing: 'straight',
+    heads: ['none', 'arrow'],
+    color: BOARD_COLORS.ink,
+    width: CONNECTOR_WIDTH,
+    dash: false,
+    label: '',
+  };
+}
+
 /**
  * The `connector` tool: drag from an element (or from free ground) to an element (or free
  * ground). An end that lands on an element binds to it, and the elements a drag can bind to are

@@ -233,6 +233,7 @@ export const penStrokeTool: BoardTool = {
   shortcut: 'p',
   cursor: 'crosshair',
   writes: true,
+  freehand: true,
   onPointerDown(e: BoardPointerEvent) {
     drawing = [e.world.x, e.world.y];
   },

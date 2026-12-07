@@ -36,6 +36,10 @@ export interface LayersSectionProps {
   /** Der Sprunglink will den Fokus in der Liste: auf die Auswahl, sonst den ersten Eintrag. */
   focusRequested?: boolean;
   onFocusHandled?: () => void;
+  /** Name, Hinweis und Leertext der Liste; ohne Angabe die der Ebenen (das Whiteboard nennt sie „Elemente“). */
+  title?: string;
+  hint?: string;
+  empty?: string;
 }
 
 const isMod = (e: { ctrlKey: boolean; metaKey: boolean }) => e.ctrlKey || e.metaKey;
@@ -47,6 +51,9 @@ export function LayersSection({
   onActivate,
   focusRequested = false,
   onFocusHandled,
+  title,
+  hint,
+  empty,
 }: LayersSectionProps) {
   const t = useMessages();
   const optionRefs = useRef(new Map<string, HTMLDivElement>());
@@ -191,7 +198,7 @@ export function LayersSection({
   return (
     <div className="flex flex-col gap-2 p-sm">
       <p className="m-0 text-[length:var(--font-size-small)] text-[var(--editor-text-secondary)]">
-        {t.sidebar.layers.hint}
+        {hint ?? t.sidebar.layers.hint}
       </p>
       {layers.length === 0 ? (
         <p
@@ -199,12 +206,13 @@ export function LayersSection({
           tabIndex={-1}
           className="m-0 text-[length:var(--font-size-small)] text-[var(--editor-text-muted)] outline-none"
         >
-          {t.sidebar.layers.empty}
+          {empty ?? t.sidebar.layers.empty}
         </p>
       ) : (
         <div
           role="listbox"
-          aria-label={t.sidebar.layers.title}
+          aria-label={title ?? t.sidebar.layers.title}
+          data-layer-list=""
           aria-multiselectable="true"
           className="flex flex-col gap-0.5"
           onFocus={() => setHasFocus(true)}

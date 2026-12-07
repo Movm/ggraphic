@@ -163,13 +163,14 @@ interface BoardSection {  // from packages/editor/src/board/kinds/boardSection.t
   title: string
   color: "yellow" | "peach" | "pink" | "green" | "blue" | "purple" | "white"
 }
-function BoardSurface({ ydoc, provider, isSynced, readOnly, label, renderChrome, }: BoardSurfaceProps) => JSX.Element  // from packages/editor/src/board/BoardSurface.tsx
+function BoardSurface({ ydoc, provider, isSynced, readOnly, label, announce, renderChrome, }: BoardSurfaceProps) => JSX.Element  // from packages/editor/src/board/BoardSurface.tsx
 interface BoardSurfaceProps {  // from packages/editor/src/board/BoardSurface.tsx (type-only export)
   ydoc: Y.Doc
   provider: HocuspocusProvider | null
   isSynced: boolean
   readOnly: boolean
   label: string
+  announce?: Announce | undefined
   renderChrome(api: BoardChromeApi): ReactNode
 }
 interface BoardTool {  // from packages/editor/src/board/tools.ts (type-only export)
@@ -179,6 +180,7 @@ interface BoardTool {  // from packages/editor/src/board/tools.ts (type-only exp
   shortcut: string | null
   cursor: string
   writes: boolean
+  freehand?: boolean | undefined
   onPointerDown?(e: BoardPointerEvent, ctx: BoardToolContext): void
   onPointerMove?(e: BoardPointerEvent, ctx: BoardToolContext): void
   onPointerUp?(e: BoardPointerEvent, ctx: BoardToolContext): void
@@ -1541,7 +1543,7 @@ interface HostMessages {  // from packages/editor/src/i18n/messages.ts (type-onl
 function messageLocale() => MessageLocale  // from packages/editor/src/i18n/catalogue.ts
 type MessageLocale = "de" | "en"  // from packages/editor/src/i18n/messages.ts (type-only export)
 function messages() => Messages  // from packages/editor/src/i18n/catalogue.ts
-type Messages = { common: { addShape: (name: string) => string; insertNamed: (name: string) => string; enterField: (label: string) => string; colorHex: (hex: string) => string; close: string; undo: string; text: string; element: string; image: string; ownColor: string; editText: string; anonymous: string; page: (n: number) => string; elements: (n: number) => string; }; commands: { copy: string; cu… [18920 chars, sha256 907917dd58]  // from packages/editor/src/i18n/messages.ts (type-only export)
+type Messages = { common: { addShape: (name: string) => string; insertNamed: (name: string) => string; enterField: (label: string) => string; colorHex: (hex: string) => string; close: string; undo: string; text: string; element: string; image: string; ownColor: string; editText: string; anonymous: string; page: (n: number) => string; elements: (n: number) => string; }; commands: { copy: string; cu… [19548 chars, sha256 fcd52ed7e1]  // from packages/editor/src/i18n/messages.ts (type-only export)
 function registerHostMessages(texts: { de: HostMessages; } & Partial<Record<MessageLocale, HostMessages>>) => void  // from packages/editor/src/i18n/catalogue.ts
 function registerMessages(source: MessageLocale | CoreMessages) => void  // from packages/editor/src/i18n/catalogue.ts
 function useMessages() => Messages  // from packages/editor/src/i18n/messages.ts
@@ -1605,7 +1607,7 @@ const TRANSHUMANS: SvgDef[]  // from packages/editor/src/utils/illustrations/tra
 
 ## `@ggraphic/editor/internal/*`
 
-Unstable channel, not expanded; 534 compiled files.
+Unstable channel, not expanded; 537 compiled files.
 
 ## `@ggraphic/editor/kinds`
 
