@@ -24,6 +24,7 @@
     "board-camera-culling",
     "board-connector",
     "board-cursors-export",
+    "board-keyboard-access",
     "board-pen-stroke",
     "board-reduced-detail",
     "board-section",
