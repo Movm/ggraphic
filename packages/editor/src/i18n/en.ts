@@ -296,6 +296,31 @@ export const en: Messages = {
     penStroke: 'Stroke',
     boardSection: 'Section',
     connector: 'Connector',
+    access: {
+      title: 'Keyboard and screen reader',
+      surfaceHint:
+        'Press Tab to reach the element list, arrow keys move the selected element (Shift: ten times as far), Enter edits its text or places an element in the middle with the chosen tool, Delete removes it, Escape clears the selection.',
+      elementsTitle: 'Elements',
+      elementsHint: 'Ordered by position, from top left to bottom right. Enter edits the element.',
+      elementsEmpty: 'There are no elements on the whiteboard.',
+      geometryTitle: 'Position and size',
+      x: 'X',
+      y: 'Y',
+      width: 'Width',
+      height: 'Height',
+      connectLabel: 'Connect to',
+      connectPlaceholder: 'Choose an element',
+      connectAction: 'Connect',
+      connectorBetween: (from, to) => `Connector: ${from} → ${to}`,
+      connectorFreeEnd: 'free point',
+    },
+    announce: {
+      added: (label) => `Added: ${label}`,
+      movedTo: (label, x, y) => `${label}: position X ${x}, Y ${y}`,
+      resizedTo: (label, width, height) => `${label}: size ${width} by ${height}`,
+      connected: (from, to) => `Connected: ${from} → ${to}`,
+      connectFailed: 'Cannot connect: an element has not been drawn yet.',
+    },
   },
 
   defaults: {

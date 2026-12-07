@@ -18,6 +18,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -40,8 +41,11 @@ import {
   zoomAt,
 } from './camera.js';
 import { BOARD_DETAIL_ZOOM, BoardDetailContext, type BoardDetail } from './detail.js';
+import { BoardAccessPanel } from './BoardAccessPanel.js';
 import { BOARD_COLORS } from './boardColors.js';
-import { contentBounds } from './contentBounds.js';
+import { contentBounds, stateItemBounds } from './contentBounds.js';
+import { boardElementEntries, boardElementLabel } from './elementList.js';
+import { connectorBetween, isConnectorTarget } from './kinds/connector.js';
 import {
   BOARD_CAMERA_NAME,
   exportBoardPdf,
@@ -69,6 +73,10 @@ import { CanvasScene } from '../components/CanvasScene.js';
 import { useCanvasSceneModel } from '../components/useCanvasSceneModel.js';
 import { loadCanvasConfig } from '../configs/configLoader.js';
 import { useCanvasHistorySetup, useFontLoader } from '../hooks/index.js';
+import { AnnouncerContext, useAnnounce, type Announce } from '../hooks/useAnnounce.js';
+import { useCanvasKeyboardHandlers } from '../hooks/useCanvasKeyboardHandlers.js';
+import { useSelectionAnnouncement } from '../hooks/useSelectionAnnouncement.js';
+import { messages } from '../i18n/catalogue.js';
 import { CanvasStage, type CanvasStageRef } from '../primitives/CanvasStage.js';
 import {
   CanvasStoreProvider,
@@ -83,6 +91,10 @@ import { canvasFontFamilies } from '../utils/canvasFontFamilies.js';
 import { CANVAS_ITEM_NAME } from '../utils/deepSelect.js';
 import { ELEMENT_KINDS, findKindItem, hostElementKind, kindList } from '../utils/elementKinds.js';
 import { openTextEditor } from '../utils/textEditorOpeners.js';
+import { applyLayerSelection, type LayerSelectionChange } from '../utils/layerSelection.js';
+import { layerLabel, type LayerEntry } from '../utils/layerLabels.js';
+import type { SelectionGeometry } from '../utils/canvasCommands.js';
+import type { CanvasItem } from '../utils/canvasLayerManager.js';
 
 import type { BaseCanvasState } from '../configs/factory/baseTypes.js';
 import type { AnyCanvasConfig } from '../configs/types.js';
@@ -138,6 +150,12 @@ export interface BoardSurfaceProps {
   readOnly: boolean;
   /** The board's accessible name; the host provides it, localised. */
   label: string;
+  /**
+   * Says a short sentence to screen readers (a live region the host owns, e.g. its own
+   * `aria-live="polite"` status). Called for deletions, new elements, moves by keyboard,
+   * connections and selection. Without it the board stays silent: it renders no live region.
+   */
+  announce?: Announce;
   /** The host draws the toolbar and the zoom controls. */
   renderChrome(api: BoardChromeApi): ReactNode;
 }
@@ -255,6 +273,9 @@ interface BoardPageProps {
   label: string;
   renderChrome: BoardSurfaceProps['renderChrome'];
 }
+
+/** How far an arrow key moves the selection is the editor's (1, with Shift 10); see `useCanvasKeyboardHandlers`. */
+const MOVE_ANNOUNCE_DELAY_MS = 300;
 
 /** What `GenericCanvas` is for a page, for the board: one page's state, history and Yjs mirror. */
 function BoardPage({
@@ -459,11 +480,12 @@ function BoardPage({
   // The key handler below reads the page's commands at call time.
   const commandsRef = useRef(model.commands);
   commandsRef.current = model.commands;
-  const interactiveRef = useRef(interactive);
-  interactiveRef.current = interactive;
 
   const [preview, setPreview] = useState<ReactNode | null>(null);
   const positions = useCanvasStoreSelector((s) => s.elementPositions);
+  const positionsRef = useRef(positions);
+  positionsRef.current = positions;
+  const announce = useAnnounce();
   // While an export runs everything is drawn, not only what meets the viewport.
   const [exporting, setExporting] = useState(false);
   // A boolean-keyed value: the context changes when the threshold is crossed, not per zoom step.
@@ -519,6 +541,14 @@ function BoardPage({
         [stateKey]: [...kindList(prev, stateKey), { ...data, id }],
       }));
       saveToHistory(getCommittedState());
+      announce(
+        messages().board.announce.added(
+          layerLabel(
+            { id, type: kind, data: { ...data, id } } as unknown as CanvasItem,
+            committedStateRef.current
+          )
+        )
+      );
       return id;
     },
     updateElement: (id, patch) => {
@@ -582,6 +612,139 @@ function BoardPage({
     };
   };
 
+  // ── without a pointer ──────────────────────────────────────────────────────────────────────
+  // The editor's own keys (arrows move, Escape clears, F2 edits, Delete removes), as on a page.
+  useCanvasKeyboardHandlers({
+    store,
+    state,
+    actions,
+    setState,
+    setSelectedElement: (id) => store.getState().setSelectedElement(id),
+    commands: model.commands,
+    elements: config.elements,
+    saveToHistory,
+    enabled: interactive,
+  });
+  useSelectionAnnouncement(store, (id) => boardElementLabel(committedStateRef.current, id), true);
+
+  const hintId = useId();
+  const selectedIds = useCanvasStoreSelector((s) => s.selectedLayerIds);
+  const selectedId = selectedIds.length === 1 ? selectedIds[0]! : null;
+  const selectedBox = useCanvasStoreSelector((s) =>
+    selectedId ? s.elementPositions[selectedId] : undefined
+  );
+  // Not on `positions`: it changes with every drawn element, and the order is the document's.
+  const entries = useMemo(
+    () => boardElementEntries(model.sortedRenderList, state, positionsRef.current),
+    [model.sortedRenderList, state]
+  );
+  const selectedType = selectedId
+    ? (entries.find((entry) => entry.id === selectedId)?.type ?? null)
+    : null;
+  const connectTargets = useMemo<LayerEntry[]>(
+    () =>
+      !readOnly && selectedId && selectedType && isConnectorTarget(selectedType)
+        ? entries.filter((e) => e.id !== selectedId && isConnectorTarget(e.type))
+        : [],
+    [readOnly, selectedId, selectedType, entries]
+  );
+
+  // The selected element's box, read from the page after it has drawn.
+  const [geometry, setGeometry] = useState<SelectionGeometry | null>(null);
+  useEffect(() => {
+    const next = interactive && selectedId ? commandsRef.current.geometry() : null;
+    setGeometry((prev) =>
+      prev && next && JSON.stringify(prev) === JSON.stringify(next) ? prev : next
+    );
+  }, [interactive, selectedId, selectedBox, state]);
+
+  const announceGeometry = (what: 'moved' | 'resized') => {
+    const id = selectedId;
+    // The page draws the change on the next frame; read it then.
+    requestAnimationFrame(() => {
+      const box = commandsRef.current.geometry();
+      const label = id ? boardElementLabel(committedStateRef.current, id) : null;
+      if (!box || !label) return;
+      const m = messages().board.announce;
+      announce(
+        what === 'moved'
+          ? m.movedTo(label, Math.round(box.x), Math.round(box.y))
+          : m.resizedTo(label, Math.round(box.width), Math.round(box.height))
+      );
+    });
+  };
+
+  const connectTo = (toId: string) => {
+    const fromId = selectedId;
+    if (!fromId || readOnly) return;
+    const rectOf = (id: string) =>
+      stateItemBounds(committedStateRef.current, id) ?? positionsRef.current[id] ?? null;
+    const fromRect = rectOf(fromId);
+    const toRect = rectOf(toId);
+    const data =
+      fromRect && toRect
+        ? connectorBetween({ id: fromId, rect: fromRect }, { id: toId, rect: toRect })
+        : null;
+    if (!data || !toolContext().addElement('connector', data)) {
+      announce(messages().board.announce.connectFailed);
+      return;
+    }
+    announce(
+      messages().board.announce.connected(
+        boardElementLabel(committedStateRef.current, fromId) ?? '',
+        boardElementLabel(committedStateRef.current, toId) ?? ''
+      )
+    );
+  };
+
+  const activateElement = (id: string) => {
+    applyLayerSelection(store, { kind: 'only', id });
+    if (!readOnly && commandsRef.current.capabilities().canEditText) commandsRef.current.editText();
+    else containerRef.current?.focus();
+  };
+
+  /** Enter with a creating tool: a click at the middle of the view, so nothing needs a drag. */
+  const clickAtCentre = () => {
+    if (!activeTool || activeTool.freehand || (readOnly && activeTool.writes)) return;
+    const screen: Point = { x: size.width / 2, y: size.height / 2 };
+    const e: BoardPointerEvent = {
+      world: screenToWorld(cameraRef.current, screen),
+      screen,
+      shift: false,
+      alt: false,
+      mod: false,
+      pressure: 0.5,
+      targetId: null,
+    };
+    activeTool.onPointerDown?.(e, toolContext());
+    activeTool.onPointerUp?.(e, toolContext());
+  };
+
+  const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (moveTimer.current) clearTimeout(moveTimer.current);
+    },
+    []
+  );
+  const handleSurfaceKey = (e: React.KeyboardEvent) => {
+    // Only the surface itself: a list, a field or a text editor inside keeps its own keys.
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') {
+      if (activeToolId !== BOARD_SELECT_TOOL_ID) {
+        e.preventDefault();
+        clickAtCentre();
+      } else if (!readOnly && commandsRef.current.capabilities().canEditText) {
+        e.preventDefault();
+        commandsRef.current.editText();
+      }
+    } else if (interactive && /^Arrow(Up|Down|Left|Right)$/.test(e.key) && selectedId) {
+      // A run of arrow presses is one sentence, said when it stops.
+      if (moveTimer.current) clearTimeout(moveTimer.current);
+      moveTimer.current = setTimeout(() => announceGeometry('moved'), MOVE_ANNOUNCE_DELAY_MS);
+    }
+  };
+
   const dispatch =
     (phase: 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel') =>
     (e: React.PointerEvent) => {
@@ -605,12 +768,6 @@ function BoardPage({
       if (isTyping(e.target)) return;
       if (e.code === 'Space') spaceRef.current = true;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      // Delete and Backspace take the selection away through the editor's one delete door, so a
-      // connector bound to it goes in the same history step.
-      if ((e.key === 'Delete' || e.key === 'Backspace') && interactiveRef.current) {
-        if (commandsRef.current.remove()) e.preventDefault();
-        return;
-      }
       const key = e.key.toLowerCase();
       const next = tools.find((t) => t.shortcut !== null && t.shortcut.toLowerCase() === key);
       if (next) setRequestedToolId(next.id);
@@ -716,12 +873,15 @@ function BoardPage({
 
   return (
     <PendingImagesContext.Provider value={imageLoads}>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- role=application: it owns its keys */}
       <div
         ref={containerRef}
         data-testid="board-surface"
         className="board-surface"
         role="application"
         aria-label={label}
+        aria-describedby={hintId}
+        onKeyDown={handleSurfaceKey}
         // The one focus stop of the board: its tools answer single-key shortcuts while focused.
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- role=application
         tabIndex={0}
@@ -772,6 +932,24 @@ function BoardPage({
         </CanvasStage>
         <BoardPresence provider={provider} source={cursorSource} camera={camera} size={size} />
       </div>
+      <BoardAccessPanel
+        hintId={hintId}
+        entries={entries}
+        selectedIds={selectedIds}
+        onSelect={(change: LayerSelectionChange) => applyLayerSelection(store, change)}
+        onActivate={activateElement}
+        geometry={geometry}
+        onPosition={(patch) => {
+          commandsRef.current.setPosition(patch);
+          announceGeometry('moved');
+        }}
+        onSize={(patch) => {
+          commandsRef.current.setSize(patch);
+          announceGeometry('resized');
+        }}
+        connectTargets={connectTargets}
+        onConnect={connectTo}
+      />
       {renderChrome(chrome)}
     </PendingImagesContext.Provider>
   );
@@ -798,8 +976,20 @@ export function BoardSurface({
   isSynced,
   readOnly,
   label,
+  announce,
   renderChrome,
 }: BoardSurfaceProps) {
+  const lastAnnouncedAt = useRef(0);
+  const announcer = useMemo(
+    () => ({
+      announce: (text: string) => {
+        lastAnnouncedAt.current = Date.now();
+        announce?.(text);
+      },
+      lastAnnouncedAt,
+    }),
+    [announce]
+  );
   const pagesApi = useYjsPages(ydoc, isSynced, null, !readOnly);
   const [config, setConfig] = useState<AnyCanvasConfig | null>(null);
 
@@ -827,22 +1017,24 @@ export function BoardSurface({
   const page = pagesApi?.pages.find((p) => p.configId === WHITEBOARD_CONFIG_ID) ?? null;
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      {pagesApi && config && page ? (
-        <CanvasStoreProvider>
-          <BoardPage
-            key={page.id}
-            config={config}
-            page={page}
-            pagesApi={pagesApi}
-            provider={provider}
-            isSynced={isSynced}
-            readOnly={readOnly || pagesApi.readOnly}
-            label={label}
-            renderChrome={renderChrome}
-          />
-        </CanvasStoreProvider>
-      ) : null}
-    </div>
+    <AnnouncerContext.Provider value={announcer}>
+      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        {pagesApi && config && page ? (
+          <CanvasStoreProvider>
+            <BoardPage
+              key={page.id}
+              config={config}
+              page={page}
+              pagesApi={pagesApi}
+              provider={provider}
+              isSynced={isSynced}
+              readOnly={readOnly || pagesApi.readOnly}
+              label={label}
+              renderChrome={renderChrome}
+            />
+          </CanvasStoreProvider>
+        ) : null}
+      </div>
+    </AnnouncerContext.Provider>
   );
 }

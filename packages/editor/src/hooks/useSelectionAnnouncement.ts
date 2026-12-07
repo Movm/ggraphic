@@ -22,14 +22,17 @@ export function selectionMessage(
 
 /**
  * In der Ebenen-Liste liest der Screenreader die fokussierte Option ohnehin vor.
- * Die Liste wird über denselben Katalogtext gefunden, den sie als aria-label
- * trägt (`sidebar.layers.title`) — eine andere Sprache bricht das nicht.
+ * Sie wird über denselben Katalogtext gefunden, den sie als aria-label trägt
+ * (`sidebar.layers.title`) — eine andere Sprache bricht das nicht — oder über
+ * `data-layer-list`, das jede `LayersSection` setzt (die Elementliste des
+ * Whiteboards trägt einen eigenen Namen).
  */
 function focusInLayerList(): boolean {
   const active = document.activeElement;
   const label = messages().sidebar.layers.title.replace(/["\\]/g, '\\$&');
   return (
-    active instanceof Element && active.closest(`[role=listbox][aria-label="${label}"]`) !== null
+    active instanceof Element &&
+    active.closest(`[role=listbox][aria-label="${label}"],[role=listbox][data-layer-list]`) !== null
   );
 }
 

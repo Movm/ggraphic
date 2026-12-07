@@ -92,6 +92,12 @@ export interface BoardTool {
   cursor: string;
   /** False: available to readers as well (select, hand). */
   writes: boolean;
+  /**
+   * True for a tool that draws a free path (the pen). Enter on the board (the keyboard's click at
+   * the viewport centre) does nothing for it: a path has no default size, and the shape tool's
+   * line shapes are the way to make a line without dragging.
+   */
+  freehand?: boolean;
   onPointerDown?(e: BoardPointerEvent, ctx: BoardToolContext): void;
   onPointerMove?(e: BoardPointerEvent, ctx: BoardToolContext): void;
   onPointerUp?(e: BoardPointerEvent, ctx: BoardToolContext): void;
