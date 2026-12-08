@@ -30,7 +30,7 @@
 import { activeBrand } from '../../brand/brandRegistry.js';
 import { DocumentBrandContext } from '../../brand/documentBrand.js';
 import { useCanvasEditorServices } from '../../CanvasEditorProvider.js';
-import { messages, useMessages } from '../../i18n/messages.js';
+import { messageLocale, messages, useMessages } from '../../i18n/messages.js';
 import { provideCoreSidebar } from '../../sidebar/coreSidebar.js';
 import { CORE_SIDEBAR_PARTS } from '../../sidebar/coreSidebarParts.js';
 import { DocumentAudienceContext } from '../../sidebar/sections/assets/assetAudience.js';
@@ -812,6 +812,13 @@ function CanvasEditorInner({
         brand,
         filenameBase: printPdfFilename(title, filenamePrefix).replace(/\.pdf$/, ''),
         pageCount: deck.length,
+        // A screen reader reads the PDF in the document's language: its own audience,
+        // else the user's locale, else the language of the editor's texts.
+        lang:
+          documentAudience && documentAudience !== 'all'
+            ? documentAudience
+            : (services.userLocale ?? messageLocale()),
+        ...(title ? { title } : {}),
       },
       { ...vectorDeps(format, brand), rasterFallback }
     );
@@ -821,6 +828,8 @@ function CanvasEditorInner({
     formatId,
     brandOfDeck,
     documentTitle,
+    documentAudience,
+    services.userLocale,
     filenamePrefix,
     printPages,
     exportAllPages,
