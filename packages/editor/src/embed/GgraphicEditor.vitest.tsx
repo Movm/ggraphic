@@ -190,6 +190,29 @@ describe('GgraphicEditor', { timeout: 2 * MOUNT_WAIT }, () => {
     }
   });
 
+  it("names the pdf's language and title for screen readers", async () => {
+    const toBlob = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+      .mockImplementation((callback) => callback(null));
+    try {
+      const api = createRef<CanvasEditorExportApi>();
+      render(
+        <GgraphicEditor brand={brandDefault} templates={pack} exportApiRef={api} title="Plakat" />
+      );
+      await waitFor(() => expect(api.current).not.toBeNull(), { timeout: MOUNT_WAIT });
+
+      const pdf = await (await api.current!.exportPdf()).blob.text();
+
+      // No host audience or user locale here: the language of the editor's texts.
+      expect(pdf).toContain('/Lang (en)');
+      // „Plakat" as UTF-16BE with byte order mark.
+      expect(pdf).toContain('/Title <FEFF0050006C0061006B00610074>');
+      expect(pdf).toContain('/DisplayDocTitle true');
+    } finally {
+      toBlob.mockRestore();
+    }
+  });
+
   it('opens on a pack that is still loading (loadTemplatePack)', async () => {
     const loading = loadTemplatePack(files);
     const api = createRef<CanvasEditorExportApi>();
