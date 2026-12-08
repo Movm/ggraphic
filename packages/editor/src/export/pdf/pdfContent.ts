@@ -99,8 +99,9 @@ export interface PageEnv {
 }
 
 /**
- * The marked content ids of one page. Text gets an id (`/P << /MCID n >> BDC`); the writer of the
- * page collects the ids of an item, which become the kids of one structure element.
+ * The marked content ids of one page. Text gets an id (`/P << /MCID n >> BDC`), and so does a
+ * picture with alt text (`/Figure << /MCID n >> BDC`); the writer of the page collects the ids of
+ * an item, which become the kids of one structure element.
  */
 export class PageTags {
   private count = 0;
@@ -165,10 +166,14 @@ export class ContentWriter {
 
   /**
    * Runs `write` and, if it wrote anything, puts its lines in one marked-content sequence: text as
-   * a paragraph with the next MCID, everything else as an artifact (no structure, so a screen
-   * reader skips it). Drawing order is untouched; BDC and EMC paint nothing.
+   * a paragraph and a figure as a figure, each with the next MCID, everything else as an artifact
+   * (no structure, so a screen reader skips it). Drawing order is untouched; BDC and EMC paint
+   * nothing.
    */
-  private async marked(kind: 'text' | 'artifact', write: () => Promise<void>): Promise<void> {
+  private async marked(
+    kind: 'text' | 'figure' | 'artifact',
+    write: () => Promise<void>
+  ): Promise<void> {
     const tags = this.env.tags;
     if (!tags || this.plain || this.inMarked) return write();
     const at = this.lines.length;
@@ -182,7 +187,9 @@ export class ContentWriter {
     this.lines.splice(
       at,
       0,
-      kind === 'text' ? `/P << /MCID ${tags.allocate()} >> BDC` : '/Artifact BMC'
+      kind === 'artifact'
+        ? '/Artifact BMC'
+        : `/${kind === 'text' ? 'P' : 'Figure'} << /MCID ${tags.allocate()} >> BDC`
     );
     this.lines.push('EMC');
   }
@@ -193,6 +200,15 @@ export class ContentWriter {
 
   text(): string {
     return this.lines.join('\n');
+  }
+
+  /**
+   * `ops` as one figure: a picture with alt text, which a screen reader reads out. All of it is
+   * one marked-content sequence (shadow, picture, raster island alike), so nothing in it is an
+   * artifact of its own.
+   */
+  async figure(ops: readonly SceneOp[]): Promise<void> {
+    return this.marked('figure', () => this.ops(ops));
   }
 
   async ops(ops: readonly SceneOp[]): Promise<void> {

@@ -15,9 +15,14 @@
  *   and `cropMarkLines` are drawn in 100 % K.
  *
  * Tagged: text is marked content (`/P << /MCID n >> BDC`) with one `/P` structure element per
- * element of the scene, in draw order, under one `/Sect` per page and one `/Document`; everything
- * else (paths, pictures, shadows, crop marks) is an `/Artifact`, which a screen reader skips.
- * Images carry no alt text: the scene has none to give.
+ * element of the scene, in draw order, under one `/Sect` per page and one `/Document`. An item with
+ * alt text (`SceneItem.alt`, a picture) is one `/Figure << /MCID n >> BDC` with a `/Figure`
+ * structure element that carries the text as `/Alt`. Everything else (paths, pictures without alt
+ * text, shadows, crop marks) is an `/Artifact`, which a screen reader skips.
+ *
+ * PDF/UA: with a title, the catalog gets an XMP metadata stream that names the file PDF/UA-1
+ * (`pdfuaid:part`) and repeats the title as `dc:title`, next to `/MarkInfo` and `DisplayDocTitle`.
+ * Without a title there is no identification: PDF/UA requires one.
  *
  * Colours: a solid paint (and a gradient of which every stop) in a colour of `options.cmyk` is
  * written as DeviceCMYK with the brand's exact values; everything else is RGB.
@@ -82,7 +87,7 @@ export async function writePdf(
   const root = context.nextRef();
   const documentRef = context.nextRef();
   const sections: PDFRef[] = [];
-  /** `ParentTree`: per page (its `/StructParents`), the `/P` of each MCID. */
+  /** `ParentTree`: per page (its `/StructParents`), the structure element of each MCID. */
   const parents: (PDFRef | PDFArray)[] = [];
 
   const assets = new PdfAssets(lib, doc, inksOf(options.cmyk));
@@ -121,13 +126,15 @@ export async function writePdf(
     }
     // Content is page px with y down; one transform puts it on the page.
     content.raw(`${matrixOperands(layout.matrix)} cm`);
-    // One paragraph per item that drew text: its MCIDs, in the order the text was drawn.
-    const itemMcids: number[][] = [];
+    // One structure element per item that drew marked content: a paragraph for text, its MCIDs in
+    // the order the text was drawn; a figure for a picture with alt text, one MCID.
+    const tagged: { alt: string | null; mcids: number[] }[] = [];
     for (const item of scene.items) {
       env.elementId = item.elementId;
-      await content.ops(item.ops);
+      if (item.alt) await content.figure(item.ops);
+      else await content.ops(item.ops);
       const mcids = env.tags!.take();
-      if (mcids.length > 0) itemMcids.push(mcids);
+      if (mcids.length > 0) tagged.push({ alt: item.alt || null, mcids });
     }
     if (layout.print) content.raw('Q');
 
@@ -137,27 +144,28 @@ export async function writePdf(
       page.setBleedBox(bleedBox.x, bleedBox.y, bleedBox.width, bleedBox.height);
       page.setTrimBox(trimBox.x, trimBox.y, trimBox.width, trimBox.height);
     }
-    // Structure: `/Sect` for the page, a `/P` for each paragraph; the parent tree maps an MCID of
-    // the page back to its `/P`.
+    // Structure: `/Sect` for the page, a `/P` or `/Figure` for each tagged item; the parent tree
+    // maps an MCID of the page back to its element.
     const section = context.nextRef();
-    const paragraphs = itemMcids.map((mcids) =>
-      context.register(
-        context.obj({
-          Type: 'StructElem',
-          S: 'P',
-          P: section,
-          Pg: page.ref,
-          K: mcids.length === 1 ? mcids[0]! : mcids,
-        })
-      )
-    );
+    const elements = tagged.map(({ alt, mcids }) => {
+      const element = context.obj({
+        Type: 'StructElem',
+        S: alt === null ? 'P' : 'Figure',
+        P: section,
+        Pg: page.ref,
+        K: mcids.length === 1 ? mcids[0]! : mcids,
+      });
+      // UTF-16BE with a BOM, in hex: any text (umlauts, parentheses, backslashes) as it is.
+      if (alt !== null) element.set(lib.PDFName.of('Alt'), lib.PDFHexString.fromText(alt));
+      return context.register(element);
+    });
     context.assign(
       section,
-      context.obj({ Type: 'StructElem', S: 'Sect', P: documentRef, Pg: page.ref, K: paragraphs })
+      context.obj({ Type: 'StructElem', S: 'Sect', P: documentRef, Pg: page.ref, K: elements })
     );
     sections.push(section);
     const byMcid: PDFRef[] = [];
-    itemMcids.forEach((mcids, at) => mcids.forEach((mcid) => (byMcid[mcid] = paragraphs[at]!)));
+    tagged.forEach(({ mcids }, at) => mcids.forEach((mcid) => (byMcid[mcid] = elements[at]!)));
     parents.push(context.obj(byMcid));
     page.node.set(lib.PDFName.of('StructParents'), lib.PDFNumber.of(index));
     page.node.set(lib.PDFName.of('Tabs'), lib.PDFName.of('S'));
@@ -201,10 +209,43 @@ export async function writePdf(
   if (options.lang) doc.catalog.set(lib.PDFName.of('Lang'), lib.PDFString.of(options.lang));
   if (options.title) {
     doc.catalog.set(lib.PDFName.of('ViewerPreferences'), context.obj({ DisplayDocTitle: true }));
+    // Uncompressed, so a validator (and anyone else) can read it.
+    const metadata = lib.PDFRawStream.of(
+      context.obj({ Type: 'Metadata', Subtype: 'XML' }),
+      new TextEncoder().encode(pdfUaXmp(options.title))
+    );
+    doc.catalog.set(lib.PDFName.of('Metadata'), context.register(metadata));
   }
 
   // Object streams would hide the dictionaries from anyone who looks into the file.
   return { bytes: await doc.save({ useObjectStreams: false }), report };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Metadata
+
+const escapeXml = (text: string): string =>
+  text.replace(/[&<>"]/g, (char) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[char]};`);
+
+/**
+ * The XMP packet of a PDF/UA-1 file: the identification (`pdfuaid:part`) and the title, which has
+ * to match the info dictionary's `/Title`. No dates and no tool name: same input, same bytes.
+ */
+function pdfUaXmp(title: string): string {
+  return [
+    '<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>',
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
+    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">',
+    '<rdf:Description rdf:about=""',
+    ' xmlns:dc="http://purl.org/dc/elements/1.1/"',
+    ' xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">',
+    '<pdfuaid:part>1</pdfuaid:part>',
+    `<dc:title><rdf:Alt><rdf:li xml:lang="x-default">${escapeXml(title)}</rdf:li></rdf:Alt></dc:title>`,
+    '</rdf:Description>',
+    '</rdf:RDF>',
+    '</x:xmpmeta>',
+    '<?xpacket end="w"?>',
+  ].join('\n');
 }
 
 // ---------------------------------------------------------------------------------------------

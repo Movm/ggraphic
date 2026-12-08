@@ -79,7 +79,7 @@ import {
   visibleStageTexts,
 } from '../utils/captureStage.js';
 import { MAX_ICON_SELECTIONS, selectedCatalogIconIds } from '../utils/iconInstances.js';
-import { layerLabel, pageLayerLabels, stageSummary } from '../utils/layerLabels.js';
+import { layerLabel, pageLayerLabels, pictureAlt, stageSummary } from '../utils/layerLabels.js';
 
 import { CanvasScene } from './CanvasScene.js';
 import { useCanvasSceneModel } from './useCanvasSceneModel.js';
@@ -928,11 +928,18 @@ function GenericCanvasWithRef<
         const labels = new Map(
           sortedRenderList.map((item) => [item.id, layerLabel(item, committedStateRef.current)])
         );
+        const alts = new Map(
+          sortedRenderList.flatMap((item) => {
+            const alt = pictureAlt(item, committedStateRef.current);
+            return alt === null ? [] : [[item.id, alt] as const];
+          })
+        );
         return recordPageScene(stage, {
           page,
           // The format: the stage's own size is rounded to whole display px.
           size: { width: stageWidth, height: stageHeight },
           labels,
+          alts,
           ...(transparent === undefined ? {} : { transparent }),
         });
       },

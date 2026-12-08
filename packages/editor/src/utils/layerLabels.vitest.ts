@@ -5,6 +5,7 @@ import {
   isListedLayer,
   layerLabel,
   pageLayerLabels,
+  pictureAlt,
   sameLayerEntries,
   stageSummary,
 } from './layerLabels.js';
@@ -181,5 +182,34 @@ describe('stageSummary', () => {
     expect(label).toMatch(/ und \d+ weitere$/);
     expect(label.length).toBeLessThan(230);
     expect(label.startsWith('Seite 1: Text: Eintrag 0, Text: Eintrag 1')).toBe(true);
+  });
+});
+
+describe('pictureAlt', () => {
+  it.each<[string, CanvasItem, Record<string, unknown>, string | null]>([
+    [
+      'eigenes Bild mit Alt-Text',
+      item({ id: 'u', type: 'user-image', data: { alt: ' Foto ' } }),
+      {},
+      'Foto',
+    ],
+    ['eigenes Bild ohne', item({ id: 'u', type: 'user-image', data: {} }), {}, null],
+    ['eigenes Bild, leer', item({ id: 'u', type: 'user-image', data: { alt: '  ' } }), {}, null],
+    [
+      'Vorlagen-Bild mit altKey',
+      element({ id: 'background-image', type: 'image', srcKey: 'src', altKey: 'photoAlt' }),
+      { photoAlt: 'Kandidatin am Marktplatz' },
+      'Kandidatin am Marktplatz',
+    ],
+    [
+      'Vorlagen-Bild, Wert fehlt',
+      element({ id: 'background-image', type: 'image', altKey: 'photoAlt' }),
+      {},
+      null,
+    ],
+    ['Vorlagen-Bild ohne altKey', element({ id: 'logo', type: 'image', src: 'l.svg' }), {}, null],
+    ['Text', element({ id: 'headline', type: 'text', textKey: 'headline' }), state, null],
+  ])('%s', (_, value, values, expected) => {
+    expect(pictureAlt(value, values)).toBe(expected);
   });
 });
