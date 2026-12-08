@@ -32,9 +32,10 @@ import {
 } from '../scene/__fixtures__/exportSceneFixture.js';
 import { inspectPdf } from './__fixtures__/inspectPdf.js';
 import { napiRasterize } from './__fixtures__/napiRasterize.js';
+import { resolveScene } from '../scene/resolveScene.js';
 import { writePdf, type WritePdfOptions } from './writePdf.js';
 
-import type { ExportScene, SceneOp } from '../scene/types.js';
+import type { ExportScene, SceneItem, SceneOp } from '../scene/types.js';
 
 const fontsourceDir = path.dirname(
   createRequire(import.meta.url).resolve('@fontsource/instrument-sans/package.json')
@@ -310,6 +311,84 @@ describe('tagged PDF', () => {
       });
       const pdf = await inspectPdf(result.bytes);
       expect(pdf.content(0)).not.toContain('/ActualText');
+    });
+  });
+
+  describe('an element drawn from the stage because its picture cannot be read', () => {
+    // What `resolveScene` makes of an element whose image it cannot read: the stage draws it.
+    const fromStage = async (...items: SceneItem[]) =>
+      resolveScene(sceneOf(...items), {
+        page: 1,
+        fetchBytes: async () => null,
+        reencode: async () => null,
+        rasterizeElement: async () => ({ png, box: { x: 10, y: 10, width: 200, height: 120 } }),
+        rasterizeNode: async () => null,
+        rasterizeOps: async () => null,
+        rasterPixelRatio: 2,
+      });
+    const unreadable = (): SceneOp => ({
+      ...(image() as Extract<SceneOp, { kind: 'image' }>),
+      image: {
+        kind: 'element',
+        element: { src: 'https://cdn.example/x.png' } as unknown as CanvasImageSource,
+        width: 4,
+        height: 4,
+      },
+    });
+    const kids = (pdf: Awaited<ReturnType<typeof write>>['pdf']) => {
+      const array = pdf.doc.catalog
+        .lookup(PDFName.of('StructTreeRoot'), PDFDict)
+        .lookup(PDFName.of('K'), PDFDict)
+        .lookup(PDFName.of('K'), PDFArray)
+        .lookup(0, PDFDict)
+        .lookup(PDFName.of('K'), PDFArray);
+      return Array.from({ length: array.size() }, (_, at) => array.lookup(at, PDFDict));
+    };
+    const hexText = (dict: PDFDict, key: string) => {
+      const value = dict.get(PDFName.of(key));
+      return value instanceof PDFHexString ? value.decodeText() : null;
+    };
+
+    it('keeps the words of an element with text as a /P with /ActualText', async () => {
+      const lines: SceneOp = {
+        ...base(),
+        kind: 'group',
+        ops: [text('Radwege für', 60), text('alle jet\u00adzt', 100)],
+      };
+      const scene = await fromStage(item('card', null, unreadable(), lines));
+      expect(scene.items[0]!.ops.map((op) => op.kind)).toEqual(['raster']);
+
+      const { pdf } = await write(scene, { title: 'Plakat' });
+      const [paragraph, ...rest] = kids(pdf);
+      expect(rest).toEqual([]);
+      expect(pdf.name(paragraph!, 'S')).toBe('P');
+      expect(hexText(paragraph!, 'ActualText')).toBe('Radwege für alle jetzt');
+
+      // The picture sits in the paragraph's marked content, in a span with the same words.
+      const content = pdf.content(0);
+      const marked = content.match(
+        /\/P << \/MCID 0 >> BDC\n\/Span << \/ActualText <([0-9A-Fa-f]+)> >> BDC\n([\s\S]*?)\nEMC\nEMC/
+      );
+      expect(PDFHexString.of(marked![1]!).decodeText()).toBe('Radwege für alle jetzt');
+      expect(marked![2]).toMatch(/\/\w+ Do/);
+      expect(content).not.toContain('/Artifact');
+    });
+
+    it('leaves a picture without text an artifact', async () => {
+      const scene = await fromStage(item('photo', null, unreadable()));
+      const { pdf } = await write(scene);
+      expect(kids(pdf)).toEqual([]);
+      expect(pdf.content(0)).toMatch(/\/Artifact BMC\n[\s\S]*?\/\w+ Do[\s\S]*?\nEMC/);
+      expect(pdf.content(0)).not.toContain('/ActualText');
+    });
+
+    it('makes a picture with alt text a /Figure with /Alt', async () => {
+      const scene = await fromStage({ ...item('photo', null, unreadable()), alt: 'Rathaus' });
+      const { pdf } = await write(scene);
+      const [figure] = kids(pdf);
+      expect(pdf.name(figure!, 'S')).toBe('Figure');
+      expect(hexText(figure!, 'Alt')).toBe('Rathaus');
+      expect(pdf.content(0)).not.toContain('/Artifact');
     });
   });
 
