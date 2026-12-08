@@ -1,5 +1,12 @@
 # @ggraphic/studio-server
 
+## 0.1.0-alpha.28
+
+### Patch Changes
+
+- Updated dependencies [dcfa7da]
+  - @ggraphic/core@0.1.0-alpha.8
+
 ## 0.1.0-alpha.27
 
 ## 0.1.0-alpha.26
