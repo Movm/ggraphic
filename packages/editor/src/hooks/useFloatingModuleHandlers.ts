@@ -60,6 +60,8 @@ export interface UseFloatingModuleHandlersResult {
   handleOutlineChange: (id: string, patch: { stroke?: string; strokeWidth?: number }) => void;
   handleBlurChange: (id: string, blur: number) => void;
   handleImageLookChange: (id: string, look: ImageLookId) => void;
+  /** The alt text of a picture: an own image's `alt`, a template picture's `altKey` value. */
+  handleImageAltChange: (id: string, alt: string) => void;
   handleGradientSelect: (gradient: GradientFill | null) => void;
   handleTextAlignChange: (id: string, align: TextAlign) => void;
 }
@@ -347,6 +349,23 @@ export function useFloatingModuleHandlers<
     [actions, state, config.brand]
   );
 
+  // Typed text: one history entry per pause, like any typed field.
+  const handleImageAltChange = useCallback(
+    (id: string, alt: string) => {
+      if (state.userImageInstances?.some((u) => u.id === id)) {
+        actions.updateUserImage?.(id, { alt });
+        return;
+      }
+      const element = config.elements.find((e) => e.id === id);
+      if (element?.type !== 'image' || !element.altKey) return;
+      const altKey = element.altKey;
+      setState((prev) => ({ ...prev, [altKey]: alt }));
+      // The argument is ignored: the entry snapshots the committed state.
+      debouncedSaveToHistory(state);
+    },
+    [actions, config.elements, state, setState, debouncedSaveToHistory]
+  );
+
   const handleGradientSelect = useCallback(
     (gradient: GradientFill | null) => {
       if (!activeFloatingModule) return;
@@ -401,6 +420,7 @@ export function useFloatingModuleHandlers<
     handleOutlineChange,
     handleBlurChange,
     handleImageLookChange,
+    handleImageAltChange,
     handleGradientSelect,
     handleTextAlignChange,
   };

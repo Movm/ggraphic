@@ -264,6 +264,8 @@ const posterConfig: FullCanvasConfig<State, Actions> = {
       width: WIDTH,
       height: HEIGHT,
       srcKey: 'currentImageSrc',
+      // Not read back by createInitialState below: the editor carries it (`carryPictureAlts`).
+      altKey: 'currentImageAlt',
       offsetKey: 'imageOffset',
       scaleKey: 'imageScale',
       draggable: true,

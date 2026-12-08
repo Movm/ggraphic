@@ -9,7 +9,7 @@ import { act, render } from '@testing-library/react';
 import { expect } from 'vitest';
 import * as Y from 'yjs';
 
-import { pagePersistedStateKeys } from '../pageElementStateKeys.js';
+import { pagePersistedStateKeysOf } from '../pageElementStateKeys.js';
 import {
   getMetaMap,
   readPages,
@@ -172,7 +172,7 @@ export async function mountClient(
   const callbacks = createPageSyncedCallbacks(
     () => ({}),
     (partial) => doc.transact(() => updatePageStateById(doc, page.id, partial), PAGES_STATE_ORIGIN),
-    pagePersistedStateKeys()
+    pagePersistedStateKeysOf(config.elements as never)
   );
   const live: LiveClient['live'] = { state: {}, actions: {} };
   const ref = createRef<GenericCanvasRef>();

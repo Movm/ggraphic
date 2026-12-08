@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { carriedInstanceKeys } from '../configs/factory/carryInstanceState.js';
+import { type CanvasElementConfig } from '../configs/types.js';
 import { fromHostKinds } from '../utils/elementKinds.js';
+import { pictureAltKeys } from '../utils/pictureAltState.js';
 
 /**
  * Die Zustandsschlüssel, die eine Seite selbst nach außen tragen muss.
@@ -151,3 +153,22 @@ export const hostEmittedStateKeys: () => readonly string[] = fromHostKinds(() =>
   ...SYNCED_IMAGE_KEYS,
   ...pagePersistedStateKeys(),
 ]);
+
+/**
+ * `pagePersistedStateKeys()` and the alt-text keys the page's own pictures name (`altKey`). Those
+ * are the host's names, so only the page's elements know them (`pictureAltState.ts`).
+ */
+export function pagePersistedStateKeysOf(
+  elements: readonly CanvasElementConfig[]
+): readonly string[] {
+  const alts = pictureAltKeys(elements);
+  return alts.length ? [...pagePersistedStateKeys(), ...alts] : pagePersistedStateKeys();
+}
+
+/** `hostEmittedStateKeys()` and the alt-text keys the page's own pictures name. */
+export function hostEmittedStateKeysOf(
+  elements: readonly CanvasElementConfig[]
+): readonly string[] {
+  const alts = pictureAltKeys(elements);
+  return alts.length ? [...hostEmittedStateKeys(), ...alts] : hostEmittedStateKeys();
+}

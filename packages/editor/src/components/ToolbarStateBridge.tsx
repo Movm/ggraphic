@@ -69,6 +69,7 @@ export interface ToolbarBridgeState {
   handleOutlineChange: (id: string, patch: { stroke?: string; strokeWidth?: number }) => void;
   handleBlurChange: (id: string, blur: number) => void;
   handleImageLookChange: (id: string, look: ImageLookId) => void;
+  handleImageAltChange: (id: string, alt: string) => void;
   handleGradientSelect: (gradient: GradientFill | null) => void;
   handleTextAlignChange: (id: string, align: TextAlign) => void;
   /** Ausschnitt mode for the selected framed photo. */
@@ -241,6 +242,7 @@ export function ToolbarStateBridge<
       handleOutlineChange: floatingHandlers.handleOutlineChange,
       handleBlurChange: floatingHandlers.handleBlurChange,
       handleImageLookChange: floatingHandlers.handleImageLookChange,
+      handleImageAltChange: floatingHandlers.handleImageAltChange,
       handleGradientSelect: floatingHandlers.handleGradientSelect,
       handleTextAlignChange: floatingHandlers.handleTextAlignChange,
       handleCropImage: () => {
