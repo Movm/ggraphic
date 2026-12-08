@@ -1,5 +1,12 @@
 # @ggraphic/brand-default
 
+## 0.1.0-alpha.8
+
+### Patch Changes
+
+- Updated dependencies [dcfa7da]
+  - @ggraphic/core@0.1.0-alpha.8
+
 ## 0.1.0-alpha.7
 
 ### Patch Changes
