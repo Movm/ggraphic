@@ -191,6 +191,10 @@ export interface PdfExportOptions {
   writeTimeoutMs?: number;
   /** Default `PDF_ISLAND_TIMEOUT_MS`. */
   islandTimeoutMs?: number;
+  /** The language of the text (BCP 47, e.g. `de-DE`), written as the PDF's `/Lang`. */
+  lang?: string;
+  /** The document title a PDF reader shows instead of the file name. */
+  title?: string;
 }
 
 export interface PdfExportDeps extends VectorExportDeps {
@@ -282,6 +286,8 @@ async function writeVectorPdf(options: PdfExportOptions, deps: PdfExportDeps) {
   return budget.run(() =>
     writePdf(scenes, {
       mode: options.mode,
+      ...(options.lang && { lang: options.lang }),
+      ...(options.title && { title: options.title }),
       ...(trim && {
         print: { trimMm: { width: trim.w, height: trim.h }, bleedMm: format.print!.bleedMm },
       }),

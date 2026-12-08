@@ -94,6 +94,30 @@ export interface PageEnv {
   svgDefaults: SvgToSceneDefaults;
   /** The item being written, for the report. */
   elementId: string | null;
+  /** Where the marked content ids of the page are handed out; null writes no marked content. */
+  tags: PageTags | null;
+}
+
+/**
+ * The marked content ids of one page. Text gets an id (`/P << /MCID n >> BDC`); the writer of the
+ * page collects the ids of an item, which become the kids of one structure element.
+ */
+export class PageTags {
+  private count = 0;
+  private current: number[] = [];
+
+  allocate(): number {
+    const id = this.count++;
+    this.current.push(id);
+    return id;
+  }
+
+  /** The ids handed out since the last call, in the order the text was drawn. */
+  take(): number[] {
+    const ids = this.current;
+    this.current = [];
+    return ids;
+  }
 }
 
 type PathOp = Extract<SceneOp, { kind: 'path' }>;
@@ -124,15 +148,44 @@ const faceKey = (op: TextOp) => `${op.font.family}|${op.font.weight}|${op.font.s
 
 export class ContentWriter {
   private readonly lines: string[] = [];
+  /** Inside a marked-content sequence: nothing nests in it. */
+  private inMarked = false;
 
   /**
    * @param base maps the page px space the ops are in to the default space of the stream this
    *   writes: the page flip for the page, the identity inside a form drawn after that flip.
+   * @param plain writes no marked content (a form XObject: its structure would need a parent tree
+   *   of its own; the form is an artifact as a whole).
    */
   constructor(
     private readonly env: PageEnv,
-    private readonly base: Matrix
+    private readonly base: Matrix,
+    private readonly plain = false
   ) {}
+
+  /**
+   * Runs `write` and, if it wrote anything, puts its lines in one marked-content sequence: text as
+   * a paragraph with the next MCID, everything else as an artifact (no structure, so a screen
+   * reader skips it). Drawing order is untouched; BDC and EMC paint nothing.
+   */
+  private async marked(kind: 'text' | 'artifact', write: () => Promise<void>): Promise<void> {
+    const tags = this.env.tags;
+    if (!tags || this.plain || this.inMarked) return write();
+    const at = this.lines.length;
+    this.inMarked = true;
+    try {
+      await write();
+    } finally {
+      this.inMarked = false;
+    }
+    if (this.lines.length === at) return;
+    this.lines.splice(
+      at,
+      0,
+      kind === 'text' ? `/P << /MCID ${tags.allocate()} >> BDC` : '/Artifact BMC'
+    );
+    this.lines.push('EMC');
+  }
 
   raw(line: string): void {
     this.lines.push(line);
@@ -149,18 +202,19 @@ export class ContentWriter {
   async op(op: SceneOp): Promise<void> {
     if (op.clips.some((clip) => clip.commands.length === 0)) return; // clips everything away
     if (isDegenerate(op.matrix)) return;
-    if (op.shadow) await this.shadowIsland(op, op.shadow);
+    const shadow = op.shadow;
+    if (shadow) await this.marked('artifact', () => this.shadowIsland(op, shadow));
     switch (op.kind) {
       case 'path':
-        return this.path(op);
+        return this.marked('artifact', () => this.path(op));
       case 'text':
-        return this.textOp(op);
+        return this.marked('text', () => this.textOp(op));
       case 'image':
-        return this.image(op);
+        return this.marked('artifact', () => this.image(op));
       case 'group':
         return this.group(op);
       case 'raster':
-        return this.raster(op);
+        return this.marked('artifact', () => this.raster(op));
     }
   }
 
@@ -663,7 +717,11 @@ export class ContentWriter {
       if (!needsState) return this.ops(children);
       // The children are drawn under the group's `cm`, so what maps their space to the stream's
       // default space (a pattern matrix) has the group's matrix in it.
-      const inner = new ContentWriter(this.env, multiply(this.base, op.matrix));
+      const inner = new ContentWriter(
+        this.env,
+        multiply(this.base, op.matrix),
+        this.plain || this.inMarked
+      );
       await inner.ops(children);
       this.begin(op);
       // Not `push(...lines)`: the spread of a huge group overflows the stack.
@@ -671,16 +729,18 @@ export class ContentWriter {
       this.end();
       return;
     }
-    const inner = new ContentWriter(this.env, IDENTITY);
+    const inner = new ContentWriter(this.env, IDENTITY, true);
     await inner.ops(op.ops);
     // The children are page px; the group's matrix moves the whole picture, so the form's box has
     // to reach wherever the page lands under it.
     const page: Rect = { x0: 0, y0: 0, x1: this.env.width, y1: this.env.height };
     const bbox = unionRect(page, transformRect(page, invert(op.matrix)))!;
     const form = this.env.assets.form(inner.text(), bbox, this.env.resources.snapshot(), {});
-    this.begin(op);
-    for (const line of this.alpha(op.alpha)) this.raw(line);
-    this.raw(`${this.env.resources.xobject(form)} Do`);
-    this.end();
+    await this.marked('artifact', async () => {
+      this.begin(op);
+      for (const line of this.alpha(op.alpha)) this.raw(line);
+      this.raw(`${this.env.resources.xobject(form)} Do`);
+      this.end();
+    });
   }
 }
