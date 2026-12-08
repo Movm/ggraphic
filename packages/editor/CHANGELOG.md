@@ -1,5 +1,11 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.27
+
+### Patch Changes
+
+- b6f4082: The editor's PDF export now names the document's language and title. `lang` is the document's audience (`documentAudience` of `registerEditorShell`), else the host's `userLocale`, else the language of the editor's texts; `title` is the document title when there is one. Until now only direct callers of `exportPagesPdf` could set them.
+
 ## 0.1.0-alpha.26
 
 ### Patch Changes
