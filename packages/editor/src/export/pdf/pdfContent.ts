@@ -106,6 +106,8 @@ export interface PageEnv {
 export class PageTags {
   private count = 0;
   private current: number[] = [];
+  private texts: string[] = [];
+  private shapes = false;
 
   allocate(): number {
     const id = this.count++;
@@ -113,11 +115,29 @@ export class PageTags {
     return id;
   }
 
-  /** The ids handed out since the last call, in the order the text was drawn. */
-  take(): number[] {
-    const ids = this.current;
+  /** The text of a tagged text op, and whether some of it is drawn as a picture or outlines. */
+  noteText(text: string, shapes: boolean): void {
+    this.texts.push(text);
+    if (shapes) this.shapes = true;
+  }
+
+  /**
+   * The ids handed out since the last call, in the order the text was drawn, and, if any of the
+   * item's text is drawn as no text (a picture, outlines), all of its text: the `/ActualText` of
+   * its structure element, which is what a structure-aware reader reads in place of the content.
+   */
+  take(): { mcids: number[]; actualText: string | null } {
+    const taken = {
+      mcids: this.current,
+      // Soft hyphens are not drawn; each op is a line, so lines are words apart.
+      actualText: this.shapes
+        ? this.texts.map((text) => text.replaceAll('\u00ad', '')).join(' ')
+        : null,
+    };
     this.current = [];
-    return ids;
+    this.texts = [];
+    this.shapes = false;
+    return taken;
   }
 }
 
@@ -434,21 +454,33 @@ export class ContentWriter {
       ? splitRuns(set, op.text, op.xs)
       : [{ file: null, text: op.text, xs: op.xs }];
     const hasFiles = !!set && set.files.length > 0;
+    // Whether some of the text is drawn as something that is no text: a picture or outlines.
+    let shapes = false;
     for (const run of runs) {
       if (run.file?.variation === 'default-only') {
         const { defaultInstanceFonts } = this.env.report;
         if (!defaultInstanceFonts.includes(op.font.family))
           defaultInstanceFonts.push(op.font.family);
       }
-      if (run.file === null) {
-        await this.rasterRun(op, run, hasFiles ? 'missing-glyph' : 'font-unavailable');
-      } else if (run.file.embeddable === 'bitmap-only') {
-        await this.rasterRun(op, run, 'bitmap-only-font');
-      } else if (run.file.embeddable === 'outlines-only') {
-        await this.outlineRun(op, run, run.file);
-      } else {
-        await this.textRun(op, run, run.file, set!);
+      const file = run.file;
+      // What is drawn as no text (a picture, outlines) carries its words as `/ActualText`.
+      const shape =
+        file === null
+          ? () => this.rasterRun(op, run, hasFiles ? 'missing-glyph' : 'font-unavailable')
+          : file.embeddable === 'bitmap-only'
+            ? () => this.rasterRun(op, run, 'bitmap-only-font')
+            : file.embeddable === 'outlines-only'
+              ? () => this.outlineRun(op, run, file)
+              : null;
+      if (shape) {
+        if (await this.actualText(run.text, shape)) shapes = true;
+      } else if (file) {
+        await this.textRun(op, run, file, set!);
       }
+    }
+    // Only text in this writer's own marked content belongs to the item's structure element.
+    if (this.env.tags && !this.plain) {
+      this.env.tags.noteText(op.text, shapes);
     }
   }
 
@@ -538,6 +570,24 @@ export class ContentWriter {
       bounds,
       op.mode === 'stroke' ? strokePad(op.stroke) : 0
     );
+  }
+
+  /**
+   * Runs `write`, which draws text as something that is no text (a picture or outlines), and if it
+   * drew anything wraps it in a `/Span` whose `/ActualText` is that text: a screen reader and text
+   * extraction get the words, not a picture. It sits in the paragraph's marked content, so the `/P`
+   * structure element owns it. Without it a font that failed to load would leave a PDF/UA file with
+   * no readable text that validators still pass. True if anything was drawn.
+   */
+  private async actualText(text: string, write: () => Promise<void>): Promise<boolean> {
+    const at = this.lines.length;
+    await write();
+    if (this.lines.length === at) return false;
+    // UTF-16BE with a BOM, in hex: any text (umlauts, parentheses, backslashes) as it is.
+    const actual = this.env.assets.lib.PDFHexString.fromText(text).toString();
+    this.lines.splice(at, 0, `/Span << /ActualText ${actual} >> BDC`);
+    this.lines.push('EMC');
+    return true;
   }
 
   /** The run as a picture: what no font file covers, drawn by whoever has a font for it. */
