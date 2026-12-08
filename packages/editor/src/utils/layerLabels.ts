@@ -133,6 +133,20 @@ function hostKindLabel(item: { type: string; data: unknown }): string {
   return named(host.name(), host.layerContent?.(item.data as never) ?? '');
 }
 
+/**
+ * Der Alt-Text eines Bildes: bei eigenen Bildern `alt`, bei Vorlagen-Bildern
+ * der Wert unter `altKey`. Null, wenn keiner da ist — das Bild gilt dann als
+ * Schmuck (im getaggten PDF ein Artefakt).
+ */
+export function pictureAlt(item: CanvasItem, state: Record<string, unknown>): string | null {
+  let alt: unknown = null;
+  if (item.type === 'user-image') alt = item.data.alt;
+  else if (item.type === 'element' && item.data.type === 'image' && item.data.altKey) {
+    alt = state[item.data.altKey];
+  }
+  return typeof alt === 'string' && alt.trim() !== '' ? alt.trim() : null;
+}
+
 /** Der Name eines Elements, mit „, gesperrt“, wenn es gesperrt ist. */
 export function layerLabel(item: CanvasItem, state: Record<string, unknown>): string {
   const label = kindLabel(item, state);

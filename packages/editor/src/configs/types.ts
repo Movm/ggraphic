@@ -103,6 +103,11 @@ export interface ImageElementConfig<
   type: 'image';
   /** State key for image source URL */
   srcKey?: string;
+  /**
+   * State key for the picture's alt text. With text there, the picture is content (a `/Figure`
+   * in a tagged PDF); without, decoration.
+   */
+  altKey?: string;
   /** Static source */
   src?: SourceValue<TState>;
   /** Static or state-derived width */

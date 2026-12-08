@@ -168,6 +168,11 @@ export type RasterReason =
 export interface SceneItem {
   elementId: string | null;
   label: string | null;
+  /**
+   * The alt text of a picture. With it, a tagged PDF writes the item as a `/Figure` a screen
+   * reader reads out; without it, the picture is decoration (an `/Artifact`).
+   */
+  alt?: string;
   ops: SceneOp[];
 }
 

@@ -6,7 +6,16 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { createCanvas } from '@napi-rs/canvas';
-import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRef, PDFString } from 'pdf-lib';
+import {
+  PDFArray,
+  PDFDict,
+  PDFHexString,
+  PDFName,
+  PDFNumber,
+  PDFRawStream,
+  PDFRef,
+  PDFString,
+} from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { resolveFontFiles, type FontFileSet } from '../fonts/fontFiles.js';
@@ -212,5 +221,112 @@ describe('tagged PDF', () => {
       .lookup(PDFName.of('K'), PDFArray)
       .lookup(0, PDFDict);
     expect(section.lookup(PDFName.of('K'), PDFArray).size()).toBe(0);
+  });
+
+  describe('pictures with alt text', () => {
+    const ALT = 'Grüne (Kandidatin) vor dem Rathaus \\ Plakat';
+    const withAlt = () =>
+      sceneOf(
+        item('title', null, text('Titel', 60)),
+        { ...item('photo', null, image()), alt: ALT },
+        item('logo', null, image())
+      );
+
+    const sectionKids = (pdf: Awaited<ReturnType<typeof write>>['pdf']) => {
+      const root = pdf.doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
+      const section = root
+        .lookup(PDFName.of('K'), PDFDict)
+        .lookup(PDFName.of('K'), PDFArray)
+        .lookup(0, PDFDict);
+      const kids = section.lookup(PDFName.of('K'), PDFArray);
+      return {
+        root,
+        kids: Array.from({ length: kids.size() }, (_, at) => kids.lookup(at, PDFDict)),
+      };
+    };
+
+    it('writes a picture with alt text as a /Figure with /Alt and its own MCID', async () => {
+      const { pdf } = await write(withAlt());
+      const { root, kids } = sectionKids(pdf);
+      expect(kids.map((kid) => pdf.name(kid, 'S'))).toEqual(['P', 'Figure']);
+      const figure = kids[1]!;
+      expect(figure.get(PDFName.of('Pg'))).toBe(pdf.doc.getPage(0).ref);
+      // Hex, UTF-16BE: umlaut, parentheses and backslash come back as they were.
+      const alt = figure.get(PDFName.of('Alt'));
+      expect(alt).toBeInstanceOf(PDFHexString);
+      expect((alt as PDFHexString).decodeText()).toBe(ALT);
+      expect(pdf.number(figure, 'K')).toBe(1);
+
+      // The content stream: the picture inside the figure's marked content.
+      const content = pdf.content(0);
+      const marked = content.match(/\/Figure << \/MCID (\d+) >> BDC\n([\s\S]*?)\nEMC/);
+      expect(marked?.[1]).toBe('1');
+      expect(marked?.[2]).toMatch(/\/\w+ Do/);
+
+      // The parent tree maps MCID 1 back to the figure.
+      const nums = root
+        .lookup(PDFName.of('ParentTree'), PDFDict)
+        .lookup(PDFName.of('Nums'), PDFArray);
+      const mapped = nums.lookup(1, PDFArray);
+      expect(mapped.size()).toBe(2);
+      expect(mapped.lookup(1, PDFDict)).toBe(figure);
+    });
+
+    it('leaves a picture without alt text an artifact', async () => {
+      const { pdf } = await write(withAlt());
+      const content = pdf.content(0);
+      expect(content.match(/\/Figure << /g)).toHaveLength(1);
+      const artifacts = [...content.matchAll(/\/Artifact BMC\n([\s\S]*?)\nEMC/g)].map((m) => m[1]!);
+      expect(artifacts).toHaveLength(1);
+      expect(artifacts[0]).toMatch(/\/\w+ Do/); // the logo
+      const { kids } = sectionKids(pdf);
+      expect(kids.filter((kid) => pdf.name(kid, 'S') === 'Figure')).toHaveLength(1);
+    });
+  });
+
+  describe('PDF/UA identification', () => {
+    const xmpOf = (pdf: Awaited<ReturnType<typeof write>>['pdf']) => {
+      const stream = pdf.doc.catalog.lookup(PDFName.of('Metadata'));
+      if (!(stream instanceof PDFRawStream)) throw new Error('no metadata stream');
+      expect(pdf.name(stream.dict, 'Type')).toBe('Metadata');
+      expect(pdf.name(stream.dict, 'Subtype')).toBe('XML');
+      // Uncompressed: a validator reads it as it is.
+      expect(stream.dict.get(PDFName.of('Filter'))).toBeUndefined();
+      expect(pdf.number(stream.dict, 'Length')).toBe(stream.contents.length);
+      return new TextDecoder().decode(stream.contents);
+    };
+
+    it('writes an XMP stream with pdfuaid:part and the title as dc:title', async () => {
+      const title = 'Plakat <Grün> & "Klar"';
+      const { pdf } = await write(scene(), { title, lang: 'de-DE' });
+      const xmp = xmpOf(pdf);
+      expect(xmp).toContain('<pdfuaid:part>1</pdfuaid:part>');
+      expect(xmp).toContain('xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/"');
+      const dcTitle = xmp.match(/<dc:title>[\s\S]*?<rdf:li xml:lang="x-default">([^<]*)<\/rdf:li>/);
+      expect(dcTitle?.[1]).toBe('Plakat &lt;Grün&gt; &amp; &quot;Klar&quot;');
+      // The same title as the info dictionary's /Title.
+      expect(pdf.doc.getTitle()).toBe(title);
+      const catalog = pdf.doc.catalog;
+      expect(
+        catalog.lookup(PDFName.of('MarkInfo'), PDFDict).get(PDFName.of('Marked'))?.toString()
+      ).toBe('true');
+      expect(
+        catalog
+          .lookup(PDFName.of('ViewerPreferences'), PDFDict)
+          .get(PDFName.of('DisplayDocTitle'))
+          ?.toString()
+      ).toBe('true');
+    });
+
+    it('claims no PDF/UA without a title', async () => {
+      const { pdf } = await write(scene());
+      expect(pdf.doc.catalog.get(PDFName.of('Metadata'))).toBeUndefined();
+    });
+
+    it('stays deterministic', async () => {
+      const a = await write(scene(), { title: 'Plakat' });
+      const b = await write(scene(), { title: 'Plakat' });
+      expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true);
+    });
   });
 });

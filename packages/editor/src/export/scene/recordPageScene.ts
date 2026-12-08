@@ -35,6 +35,8 @@ export interface RecordPageOptions {
   size?: { width: number; height: number };
   /** Labels per canvasItemId, from layerLabel(); missing → null. */
   labels?: ReadonlyMap<string, string>;
+  /** Alt texts of pictures per canvasItemId, from pictureAlt(); missing → none (decorative). */
+  alts?: ReadonlyMap<string, string>;
   /** Draw no page background (SVG transparent export). */
   transparent?: boolean;
 }
@@ -50,6 +52,7 @@ interface PageContext {
   measure: CanvasRenderingContext2D;
   report: ExportReport;
   labels: ReadonlyMap<string, string> | undefined;
+  alts: ReadonlyMap<string, string> | undefined;
 }
 
 export function recordPageScene(stage: Konva.Stage, options: RecordPageOptions): RecordedScene {
@@ -79,6 +82,7 @@ export function recordPageScene(stage: Konva.Stage, options: RecordPageOptions):
           measure,
           report,
           labels: options.labels,
+          alts: options.alts,
         };
         for (const node of pageNodes(layer)) {
           const item = recordItem(node, page);
@@ -110,7 +114,13 @@ function recordItem(node: Konva.Node, page: PageContext): SceneItem | null {
 
   const ops = recordOps(node, page, elementId);
   if (ops.length === 0) return null;
-  return { elementId, label: (elementId && page.labels?.get(elementId)) || null, ops };
+  const alt = elementId ? page.alts?.get(elementId)?.trim() : '';
+  return {
+    elementId,
+    label: (elementId && page.labels?.get(elementId)) || null,
+    ...(alt ? { alt } : {}),
+    ops,
+  };
 }
 
 function recordOps(node: Konva.Node, page: PageContext, elementId: string | null): SceneOp[] {

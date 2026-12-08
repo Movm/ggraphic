@@ -92,10 +92,17 @@ describe('recordPageScene', () => {
     const scene = recordPageScene(stage, {
       page: 1,
       labels: new Map([['a', 'Fläche: Eins']]),
+      alts: new Map([
+        ['b', ' Ein rotes Feld '],
+        ['a', '   '],
+      ]),
     });
 
     expect(scene.items.map((i) => i.elementId)).toEqual([null, 'a', 'b']);
     expect(scene.items.map((i) => i.label)).toEqual([null, 'Fläche: Eins', null]);
+    // Trimmed; blank is no alt text at all.
+    expect(scene.items.map((i) => i.alt)).toEqual([undefined, undefined, 'Ein rotes Feld']);
+    expect('alt' in scene.items[1]!).toBe(false);
     // One path op per rect: nothing came from the Transformer's anchors.
     expect(scene.items.map((i) => i.ops.map((op) => op.kind))).toEqual([
       ['path'],

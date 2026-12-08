@@ -89,6 +89,11 @@ export interface UserImageInstance {
   cornerRadius?: CornerRadius;
   /** Side of the square cut from the top-right corner, a share of the canvas width; wins over `mask`. */
   notch?: number;
+  /**
+   * Alt text: what the picture shows, for a screen reader. With it the picture is content (a
+   * `/Figure` in a tagged PDF); without it, decoration.
+   */
+  alt?: string;
   /** Stock credit (Unsplash): the photo is hotlinked, so the credit travels with it. */
   attribution?: ImageAttribution;
 }
