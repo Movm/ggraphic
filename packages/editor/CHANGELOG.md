@@ -1,5 +1,22 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.29
+
+### Minor Changes
+
+- 2f76011: A picture's alt text is now page state the editor keeps on its own (#258):
+
+  - Every `altKey` a page's image elements name is persisted and synced like the page's other keys: the page emits it, the shell mints its writer from the page's config (`pagePersistedStateKeysOf` / `hostEmittedStateKeysOf` in `collab/pageElementStateKeys`), and the editor reads it back after `createInitialState` when the config leaves it out (`carryPictureAlts`). A host no longer needs to carry it in `createInitialState` or exempt it from its writer checks.
+  - A local edit that changes the value under an element's `srcKey` blanks its `altKey` value, and one that changes an own image's `src` drops its `alt`, unless the same edit sets the text too. A `blob:` preview turning into its uploaded URL keeps the text. This covers every edit on the page (host actions, AI ops, drag and drop), so a host need not clear the text in each photo action.
+  - The context toolbar shows „Bildbeschreibung“ for an own image with a source and for a template picture whose element names an `altKey` and shows a photo: a labelled field with the hint that empty means decoration. It writes through the new page door `handleImageAltChange(id, alt)` (`GenericCanvasRef`, the toolbar handlers). With text, the tagged PDF writes the picture as a `/Figure` with that `/Alt`.
+
+  Additive: documents without alt text load unchanged.
+
+### Patch Changes
+
+- f26a77b: Vector PDF: text that no embedded font can draw (a font that did not load, a bitmap-only font, or one whose licence allows outlines only) keeps its words. The picture or outlines are wrapped in a `/Span` with the run's `/ActualText`, and the item's `/P` structure element carries all of its text as `/ActualText`. Before, such a PDF claimed PDF/UA-1 and passed veraPDF while a screen reader found no text in it.
+- a196b68: Vector PDF: an element drawn from the stage as one picture, because an image of it could not be read, keeps its words. Its raster op carries the element's lines of text (`text`), and the PDF writes the picture as a `/P` with that text as `/ActualText`, as for text no font can draw. Before, the picture was an `/Artifact`, so a screen reader and text extraction found none of the element's text while the file still claimed PDF/UA-1. A picture without text stays an artifact, or a `/Figure` with its alt text.
+
 ## 0.1.0-alpha.28
 
 ### Patch Changes
