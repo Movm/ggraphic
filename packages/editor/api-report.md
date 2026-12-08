@@ -375,6 +375,7 @@ interface GenericCanvasRef {  // from packages/editor/src/components/GenericCanv
   handleOutlineChange?: ((id: string, patch: { stroke?: string; strokeWidth?: number; }) => void) | undefined
   handleBlurChange?: ((id: string, blur: number) => void) | undefined
   handleImageLookChange?: ((id: string, look: ImageLookId) => void) | undefined
+  handleImageAltChange?: ((id: string, alt: string) => void) | undefined
   handleCropImage?: (() => void) | undefined
   handleCancelCrop?: (() => void) | undefined
   handleFinishCrop?: (() => void) | undefined
@@ -690,6 +691,7 @@ interface ImageBackgroundState {  // from packages/editor/src/configs/factory/ba
 interface ImageElementConfig<TState = Record<string, unknown>> extends BaseElementConfig<TState> {  // from packages/editor/src/configs/types.ts (type-only export)
   type: "image"
   srcKey?: string | undefined
+  altKey?: string | undefined
   src?: SourceValue<TState> | undefined
   width: PositionValue<TState>
   height: PositionValue<TState>
@@ -1084,6 +1086,7 @@ interface UserImageInstance {  // from packages/core/src/model/userImage.ts (typ
   mask?: "kreis" | undefined
   cornerRadius?: CornerRadius | undefined
   notch?: number | undefined
+  alt?: string | undefined
   attribution?: ImageAttribution | undefined
 }
 interface UserImagePlacement extends ElementPlacement {  // from packages/editor/src/utils/userImageUtils.ts (type-only export)
@@ -1218,6 +1221,8 @@ interface PdfExportOptions {  // from packages/editor/src/export/vectorExport.ts
   pageCount: number
   writeTimeoutMs?: number | undefined
   islandTimeoutMs?: number | undefined
+  lang?: string | undefined
+  title?: string | undefined
 }
 function pngFromDataUrl(dataUrl: string) => Uint8Array | null  // from packages/editor/src/export/scene/imageBytes.ts
 const PPTX_MIME_TYPE: "application/vnd.openxmlformats-officedocument.presentationml.presentation"  // from packages/editor/src/export/pptx/writePptx.ts
@@ -1255,6 +1260,7 @@ interface RecordPageOptions {  // from packages/editor/src/export/scene/recordPa
   page: number
   size?: { width: number; height: number; } | undefined
   labels?: ReadonlyMap<string, string> | undefined
+  alts?: ReadonlyMap<string, string> | undefined
   transparent?: boolean | undefined
 }
 function recordPageScene(stage: Konva.Stage, options: RecordPageOptions) => RecordedScene  // from packages/editor/src/export/scene/recordPageScene.ts
@@ -1274,6 +1280,7 @@ type SceneImageSource = { kind: "svg"; markup: string; width: number; height: nu
 interface SceneItem {  // from packages/editor/src/export/scene/types.ts (type-only export)
   elementId: string | null
   label: string | null
+  alt?: string | undefined
   ops: SceneOp[]
 }
 type SceneOp = (OpBase & { kind: "path"; mode: "fill" | "stroke"; commands: PathCommand[]; rule: CanvasFillRule; paint: Paint; stroke: StrokeStyle | null; }) | (OpBase & { kind: "text"; mode: "fill" | "stroke"; text: string; xs: number[]; y: number; font: FontSpec; paint: Paint; stroke: StrokeStyle | null; }) | (OpBase & { kind: "image"; image: SceneImageRef; sx: number; sy: number; sw: number; sh… [685 chars, sha256 48c6431af5]  // from packages/editor/src/export/scene/types.ts (type-only export)
@@ -1316,6 +1323,7 @@ interface WritePdfOptions {  // from packages/editor/src/export/pdf/writePdf.ts 
   brandPalette?: readonly string[] | undefined
   fonts: ReadonlyMap<string, FontFileSet>
   title?: string | undefined
+  lang?: string | undefined
   rasterize: RasterizeOps
   rasterPixelRatio: number
   defaultFont?: FontSpec | undefined
@@ -1543,7 +1551,7 @@ interface HostMessages {  // from packages/editor/src/i18n/messages.ts (type-onl
 function messageLocale() => MessageLocale  // from packages/editor/src/i18n/catalogue.ts
 type MessageLocale = "de" | "en"  // from packages/editor/src/i18n/messages.ts (type-only export)
 function messages() => Messages  // from packages/editor/src/i18n/catalogue.ts
-type Messages = { common: { addShape: (name: string) => string; insertNamed: (name: string) => string; enterField: (label: string) => string; colorHex: (hex: string) => string; close: string; undo: string; text: string; element: string; image: string; ownColor: string; editText: string; anonymous: string; page: (n: number) => string; elements: (n: number) => string; }; commands: { copy: string; cu… [19548 chars, sha256 fcd52ed7e1]  // from packages/editor/src/i18n/messages.ts (type-only export)
+type Messages = { common: { addShape: (name: string) => string; insertNamed: (name: string) => string; enterField: (label: string) => string; colorHex: (hex: string) => string; close: string; undo: string; text: string; element: string; image: string; ownColor: string; editText: string; anonymous: string; page: (n: number) => string; elements: (n: number) => string; }; commands: { copy: string; cu… [19588 chars, sha256 f993d42690]  // from packages/editor/src/i18n/messages.ts (type-only export)
 function registerHostMessages(texts: { de: HostMessages; } & Partial<Record<MessageLocale, HostMessages>>) => void  // from packages/editor/src/i18n/catalogue.ts
 function registerMessages(source: MessageLocale | CoreMessages) => void  // from packages/editor/src/i18n/catalogue.ts
 function useMessages() => Messages  // from packages/editor/src/i18n/messages.ts
@@ -1607,7 +1615,7 @@ const TRANSHUMANS: SvgDef[]  // from packages/editor/src/utils/illustrations/tra
 
 ## `@ggraphic/editor/internal/*`
 
-Unstable channel, not expanded; 537 compiled files.
+Unstable channel, not expanded; 539 compiled files.
 
 ## `@ggraphic/editor/kinds`
 

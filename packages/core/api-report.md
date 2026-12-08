@@ -620,6 +620,7 @@ interface UserImageInstance {  // from packages/core/src/model/userImage.ts (typ
   mask?: "kreis" | undefined
   cornerRadius?: CornerRadius | undefined
   notch?: number | undefined
+  alt?: string | undefined
   attribution?: ImageAttribution | undefined
 }
 function withBinding(bind: Bindings | undefined, field: string, binding: Binding) => Bindings  // from packages/core/src/brand/bindings.ts
