@@ -35,7 +35,7 @@ import { provideCoreSidebar } from '../../sidebar/coreSidebar.js';
 import { CORE_SIDEBAR_PARTS } from '../../sidebar/coreSidebarParts.js';
 import { DocumentAudienceContext } from '../../sidebar/sections/assets/assetAudience.js';
 import { usePreloadSections } from '../../sidebar/sections/usePreloadSections.js';
-import { pagePersistedStateKeys } from '../../collab/pageElementStateKeys.js';
+import { pagePersistedStateKeysOf } from '../../collab/pageElementStateKeys.js';
 import { serializeDeck } from '../../collab/pagesDoc.js';
 import { createPageSyncedCallbacks } from '../../collab/wrapCallbacksWithPageSync.js';
 import { CanvasTextEditorProvider } from '../CanvasTextOverlay.js';
@@ -154,6 +154,7 @@ import type {
   CanvasSpecEditBridge,
 } from '../../CanvasEditorProvider.js';
 import type { ToolbarStateReport } from '../GenericCanvas.js';
+import type { FullCanvasConfig } from '../../configs/types.js';
 import type { ExportOptions } from '../../types/editorTypes.js';
 import type { LayerSelectionChange } from '../../utils/layerSelection.js';
 
@@ -312,15 +313,17 @@ function CanvasEditorInner({
   const pageCallbacksCacheRef = useRef(
     new Map<string, { configId: string; wrapped: Record<string, (val: unknown) => void> }>()
   );
+  // The page's own config names the alt-text keys of its pictures (`altKey`), so the writers
+  // are minted from it.
   const getCallbacksForPage = useCallback(
-    (pageId: string, configId: string) => {
+    (pageId: string, configId: string, config: FullCanvasConfig) => {
       const cache = pageCallbacksCacheRef.current;
       const cached = cache.get(pageId);
       if (cached?.configId === configId) return cached.wrapped;
       const wrapped = createPageSyncedCallbacks(
         () => callbacksRef.current,
         (partial) => updatePageStateRef.current(pageId, partial),
-        [...pageCallbackKeys(configId), ...pagePersistedStateKeys()]
+        [...pageCallbackKeys(configId), ...pagePersistedStateKeysOf(config.elements)]
       );
       cache.set(pageId, { configId, wrapped });
       return wrapped;
@@ -1956,7 +1959,7 @@ function CanvasEditorInner({
                           }
                           onExport={handleExport}
                           onCancel={onCancel}
-                          callbacks={getCallbacksForPage(page.id, page.configId)}
+                          callbacks={getCallbacksForPage(page.id, page.configId, config)}
                           multiPageExport={index === 0 ? multiPageExportProps : undefined}
                           onStateChange={handlePageStateChange}
                           onObservedState={

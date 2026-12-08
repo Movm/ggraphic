@@ -39,6 +39,7 @@ import {
   FloatingPositionControl,
   type PositionCommandId,
 } from './modules/FloatingPositionControl.js';
+import { FloatingImageAltControl } from './modules/FloatingImageAltControl.js';
 import { FloatingImageLookControl } from './modules/FloatingImageLookControl.js';
 import { FloatingTextAlignControl } from './modules/FloatingTextAlignControl.js';
 
@@ -83,6 +84,8 @@ export interface ContextControlsProps {
     handleBlurChange?: (id: string, blur: number) => void;
     /** Look of the selected image: one choice, one history entry. */
     handleImageLookChange?: (id: string, look: ImageLookId) => void;
+    /** The alt text of the selected picture („Bildbeschreibung“); blank makes it decoration. */
+    handleImageAltChange?: (id: string, alt: string) => void;
     /** Ausschnitt mode for a framed photo: the photo moves inside its frame. */
     handleCropImage?: () => void;
     /** Im Zuschneide-Modus: zurück zum Stand beim Betreten bzw. übernehmen. */
@@ -537,6 +540,26 @@ export function ContextControls({
         <CropIcon />
         {isCropping ? t.topBar.done : t.topBar.cropAction}
       </button>
+    );
+  }
+
+  // Own images once uploaded, template pictures that name an `altKey` and show a photo.
+  const altPicture =
+    activeFloatingModule &&
+    ((type === 'user-image' &&
+      typeof activeFloatingModule.data.src === 'string' &&
+      activeFloatingModule.data.src !== '') ||
+      (type === 'image' && activeFloatingModule.data.altEditable));
+  if (altPicture && handlers.handleImageAltChange) {
+    const { handleImageAltChange } = handlers;
+    const { id, alt } = activeFloatingModule.data;
+    groups.push(
+      <FloatingImageAltControl
+        // Per picture: the field's draft belongs to the picture it was opened on.
+        key={`image-alt-${id}`}
+        alt={typeof alt === 'string' ? alt : ''}
+        onAltChange={(next) => handleImageAltChange(id, next)}
+      />
     );
   }
 

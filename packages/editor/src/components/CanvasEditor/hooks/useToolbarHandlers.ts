@@ -88,6 +88,7 @@ export function useToolbarHandlers({
       handleBlurChange: (id: string, blur: number) => page()?.handleBlurChange?.(id, blur),
       handleImageLookChange: (id: string, look: ImageLookId) =>
         page()?.handleImageLookChange?.(id, look),
+      handleImageAltChange: (id: string, alt: string) => page()?.handleImageAltChange?.(id, alt),
       handleCropImage: () => page()?.handleCropImage?.(),
       handleCancelCrop: () => page()?.handleCancelCrop?.(),
       handleFinishCrop: () => page()?.handleFinishCrop?.(),

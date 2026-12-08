@@ -994,6 +994,8 @@ export const de = {
     imageLookBw: 'Schwarzweiß',
     imageLookDuotone: 'Duoton',
     imageLookDarken: 'Abdunkeln',
+    imageAlt: 'Bildbeschreibung',
+    imageAltHint: 'Leer lassen, wenn das Bild nur schmückt.',
     straighten: 'Begradigen in Grad',
     expandWithAi: 'Foto per KI auf das Format des Rahmens erweitern',
     autoCrop: 'Ausschnitt automatisch wählen',

@@ -23,11 +23,12 @@ import { extractInheritablePageState, type PageInheritance } from '../configs/pa
 import { messages } from '../i18n/catalogue.js';
 import { getTemplate, type TemplateId } from '../templates/registry.js';
 
-import { hostEmittedStateKeys } from '../collab/pageElementStateKeys.js';
+import { hostEmittedStateKeysOf } from '../collab/pageElementStateKeys.js';
+import { carryPictureAlts } from '../utils/pictureAltState.js';
 import { useYjsPages, type NormalizeEcho, type YjsPagesApi } from '../collab/useYjsPages.js';
 import { loadCanvasConfig } from '../configs/configLoader.js';
 
-import type { HeterogeneousPage, FullCanvasConfig } from '../configs/types.js';
+import type { CanvasElementConfig, HeterogeneousPage, FullCanvasConfig } from '../configs/types.js';
 
 /** Pre-populated page definition for initializing multi-page with content */
 export interface InitialPageDef<TId extends string = TemplateId> {
@@ -235,9 +236,13 @@ export function usePageManager<TId extends string = TemplateId>({
   const normalizeEcho = useCallback<NormalizeEcho>((configId, state) => {
     const config = configCacheRef.current.get(configId as TId);
     if (!config) return null;
-    const rebuilt = config.createInitialState(state) as Record<string, unknown>;
+    const elements = config.elements as readonly CanvasElementConfig[];
+    const rebuilt = carryPictureAlts(elements, state, config.createInitialState(state)) as Record<
+      string,
+      unknown
+    >;
     return Object.fromEntries(
-      hostEmittedStateKeys()
+      hostEmittedStateKeysOf(elements)
         .filter((key) => Object.hasOwn(rebuilt, key))
         .map((key) => [key, rebuilt[key]])
     );

@@ -84,6 +84,13 @@ export interface FloatingModuleState {
     canCrop?: boolean;
     /** Stock credit of a placed (hotlinked) Unsplash photo. */
     attribution?: StockImageAttribution;
+    /**
+     * The picture's alt text (own image: `UserImageInstance.alt`; template picture: the value under
+     * its `altKey`). Blank: the picture is decoration.
+     */
+    alt?: string;
+    /** A template picture with an `altKey` and a source: its alt text can be written here. */
+    altEditable?: boolean;
     [key: string]: unknown;
   };
 }
@@ -111,6 +118,21 @@ function getStateProperty<T>(state: unknown, key: string | undefined): T | undef
 function templateText(state: unknown, textKey: string): string {
   const value = getStateProperty<unknown>(state, textKey);
   return typeof value === 'string' ? value : '';
+}
+
+/**
+ * The alt text of a template picture that names an `altKey`, for the field „Bildbeschreibung“.
+ * A picture without a source shows nothing, so there is nothing to describe.
+ */
+function templatePictureAlt(
+  element: { altKey?: string; srcKey?: string; src?: unknown },
+  state: unknown
+): { alt: string; altEditable: true } | Record<string, never> {
+  if (!element.altKey) return {};
+  const src = element.srcKey ? getStateProperty<unknown>(state, element.srcKey) : element.src;
+  if (!src) return {};
+  const alt = getStateProperty<unknown>(state, element.altKey);
+  return { alt: typeof alt === 'string' ? alt : '', altEditable: true };
 }
 
 /**
@@ -344,6 +366,7 @@ export function floatingModuleFor<
         // und nicht der Profilbild-Avatar (`transparentImage`).
         isPhoto: imageElement.srcKey === 'currentImageSrc',
         canCrop: canCropBackgroundPhoto(imageElement),
+        ...templatePictureAlt(imageElement, state),
       },
     };
   }

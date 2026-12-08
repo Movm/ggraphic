@@ -972,6 +972,8 @@ export const en: Messages = {
     imageLookBw: 'Black & white',
     imageLookDuotone: 'Duotone',
     imageLookDarken: 'Darken',
+    imageAlt: 'Image description',
+    imageAltHint: 'Leave empty if the image is only decorative.',
     straighten: 'Straighten in degrees',
     expandWithAi: 'Expand the photo to the frame format with AI',
     autoCrop: 'Choose crop automatically',

@@ -80,6 +80,11 @@ import {
 } from '../utils/captureStage.js';
 import { MAX_ICON_SELECTIONS, selectedCatalogIconIds } from '../utils/iconInstances.js';
 import { layerLabel, pageLayerLabels, pictureAlt, stageSummary } from '../utils/layerLabels.js';
+import {
+  carryPictureAlts,
+  clearReplacedPictureAlts,
+  pictureAltKeys,
+} from '../utils/pictureAltState.js';
 
 import { CanvasScene } from './CanvasScene.js';
 import { useCanvasSceneModel } from './useCanvasSceneModel.js';
@@ -383,6 +388,8 @@ export interface GenericCanvasRef {
   handleOutlineChange?: (id: string, patch: { stroke?: string; strokeWidth?: number }) => void;
   handleBlurChange?: (id: string, blur: number) => void;
   handleImageLookChange?: (id: string, look: ImageLookId) => void;
+  /** The alt text of a picture („Bildbeschreibung“); blank makes it decoration. */
+  handleImageAltChange?: (id: string, alt: string) => void;
   handleCropImage?: () => void;
   /** Zuschneide-Modus: zurück zum Stand beim Betreten bzw. mit dem aktuellen Stand beenden. */
   handleCancelCrop?: () => void;
@@ -452,7 +459,17 @@ function GenericCanvasWithRef<
   // Track config ID to detect actual config changes (not just reference changes)
   const configIdRef = useRef(config.id);
 
-  const [state, setStateRaw] = useState<TState>(() => config.createInitialState(initialProps));
+  // The config's own read-back, plus the alt texts it does not know of (`carryPictureAlts`).
+  const initialStateOf = useCallback(
+    (props: Record<string, unknown>): TState =>
+      carryPictureAlts(
+        config.elements as readonly CanvasElementConfig[],
+        props,
+        config.createInitialState(props)
+      ),
+    [config]
+  );
+  const [state, setStateRaw] = useState<TState>(() => initialStateOf(initialProps));
   // The text edit in progress as it will look once committed (`TextPreview.overrides`). Kept apart
   // from `state` on purpose: `state` reaches the page document, the history and the auto-save on
   // every change, and a draft is none of their business until it is committed.
@@ -463,15 +480,21 @@ function GenericCanvasWithRef<
   useEffect(() => {
     if (configIdRef.current !== config.id) {
       configIdRef.current = config.id;
-      setStateRaw(config.createInitialState(initialProps));
+      setStateRaw(initialStateOf(initialProps));
     }
-  }, [config, initialProps]);
+  }, [config, initialProps, initialStateOf]);
 
   // Push background-image fields and free-element collections back to the host.
   // The config stores change both only in local component state (unlike text
   // fields, which sync through their own callbacks), so without this the chosen
   // background image and every added element is lost on reload (#3416).
-  useEmitHostStateChanges(state as Record<string, unknown>, callbacks, hostEmittedStateKeys());
+  // The alt texts of the page's pictures ride along: their keys are the host's (`altKey`).
+  const baseEmittedKeys = hostEmittedStateKeys();
+  const emittedKeys = useMemo(() => {
+    const alts = pictureAltKeys(config.elements as readonly CanvasElementConfig[]);
+    return alts.length ? [...baseEmittedKeys, ...alts] : baseEmittedKeys;
+  }, [baseEmittedKeys, config.elements]);
+  useEmitHostStateChanges(state as Record<string, unknown>, callbacks, emittedKeys);
 
   const fontFamilies = useMemo(() => canvasFontFamilies(config), [config]);
 
@@ -487,14 +510,22 @@ function GenericCanvasWithRef<
       : null
   );
 
-  const setStateWrapper = useCallback((partial: Partial<TState> | ((prev: TState) => TState)) => {
-    setStateRaw((prev) => {
-      if (typeof partial === 'function') {
-        return partial(prev);
-      }
-      return { ...prev, ...partial };
-    });
-  }, []);
+  // An edit on this page that replaces a picture drops its alt text (`clearReplacedPictureAlts`):
+  // the setters every edit goes through, the actions' included, apply it. A remote state and a
+  // restored history entry are taken as they are.
+  const setStateWrapper = useCallback(
+    (partial: Partial<TState> | ((prev: TState) => TState)) => {
+      setStateRaw((prev) => {
+        const next = typeof partial === 'function' ? partial(prev) : { ...prev, ...partial };
+        return clearReplacedPictureAlts(
+          config.elements as readonly CanvasElementConfig[],
+          prev,
+          next
+        );
+      });
+    },
+    [config]
+  );
 
   // The setter the element actions get: whatever an action inserts is drawn on top of the page,
   // regardless of its kind, and selected once committed (#162). The canvas commands (paste,
@@ -503,7 +534,11 @@ function GenericCanvasWithRef<
   const setActionState = useCallback(
     (partial: Partial<TState> | ((prev: TState) => TState)) => {
       setStateRaw((prev) => {
-        const next = typeof partial === 'function' ? partial(prev) : { ...prev, ...partial };
+        const next = clearReplacedPictureAlts(
+          config.elements as readonly CanvasElementConfig[],
+          prev,
+          typeof partial === 'function' ? partial(prev) : { ...prev, ...partial }
+        );
         const inserted = insertedItemIds(config, prev, next);
         if (inserted.length > 0) insertedRef.current = inserted;
         return withInsertsOnTop(config, prev, next);
@@ -539,14 +574,14 @@ function GenericCanvasWithRef<
       store
         .getState()
         .rebaseHistory(
-          config.createInitialState({ ...committed, ...base }) as TState,
-          config.createInitialState({ ...committed, ...partial }) as TState,
+          initialStateOf({ ...committed, ...base }),
+          initialStateOf({ ...committed, ...partial }),
           own
         );
-      setStateRaw((prev) => config.createInitialState({ ...prev, ...partial }) as TState);
+      setStateRaw((prev) => initialStateOf({ ...prev, ...partial }));
       setRemoteStateCount((n) => n + 1);
     },
-    [store, config]
+    [store, initialStateOf]
   );
 
   // Measured fits need the brand fonts, so normalization waits for them. The
@@ -582,7 +617,7 @@ function GenericCanvasWithRef<
       // it shifted. Only host-emitted keys are dropped: useEmitHostStateChanges
       // reports their removal to the page document, whereas any other deleted
       // key would never reach it and canvas and document would diverge.
-      const emitted = new Set(hostEmittedStateKeys());
+      const emitted = new Set(emittedKeys);
       setStateRaw((p) => {
         const next: Record<string, unknown> = { ...p, ...restoredState };
         for (const key of Object.keys(p)) {
@@ -597,7 +632,7 @@ function GenericCanvasWithRef<
         callback?.(restoredState[key]);
       }
     },
-    [callbacks]
+    [callbacks, emittedKeys]
   );
 
   const {
@@ -1146,6 +1181,7 @@ function GenericCanvasWithRef<
       handleOutlineChange: (id, patch) => bridgeRef.current?.handleOutlineChange(id, patch),
       handleBlurChange: (id, blur) => bridgeRef.current?.handleBlurChange(id, blur),
       handleImageLookChange: (id, look) => bridgeRef.current?.handleImageLookChange(id, look),
+      handleImageAltChange: (id, alt) => bridgeRef.current?.handleImageAltChange(id, alt),
       handleCropImage: () => bridgeRef.current?.handleCropImage(),
       handleCancelCrop: cropSession.cancel,
       handleFinishCrop: cropSession.finish,
