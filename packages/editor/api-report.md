@@ -1283,7 +1283,7 @@ interface SceneItem {  // from packages/editor/src/export/scene/types.ts (type-o
   alt?: string | undefined
   ops: SceneOp[]
 }
-type SceneOp = (OpBase & { kind: "path"; mode: "fill" | "stroke"; commands: PathCommand[]; rule: CanvasFillRule; paint: Paint; stroke: StrokeStyle | null; }) | (OpBase & { kind: "text"; mode: "fill" | "stroke"; text: string; xs: number[]; y: number; font: FontSpec; paint: Paint; stroke: StrokeStyle | null; }) | (OpBase & { kind: "image"; image: SceneImageRef; sx: number; sy: number; sw: number; sh… [685 chars, sha256 48c6431af5]  // from packages/editor/src/export/scene/types.ts (type-only export)
+type SceneOp = (OpBase & { kind: "path"; mode: "fill" | "stroke"; commands: PathCommand[]; rule: CanvasFillRule; paint: Paint; stroke: StrokeStyle | null; }) | (OpBase & { kind: "text"; mode: "fill" | "stroke"; text: string; xs: number[]; y: number; font: FontSpec; paint: Paint; stroke: StrokeStyle | null; }) | (OpBase & { kind: "image"; image: SceneImageRef; sx: number; sy: number; sw: number; sh… [702 chars, sha256 c70707b4f3]  // from packages/editor/src/export/scene/types.ts (type-only export)
 interface Shadow {  // from packages/editor/src/export/scene/types.ts (type-only export)
   hex: string
   alpha: number

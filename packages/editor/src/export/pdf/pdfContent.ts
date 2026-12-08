@@ -249,8 +249,12 @@ export class ContentWriter {
         return this.marked('artifact', () => this.image(op));
       case 'group':
         return this.group(op);
-      case 'raster':
-        return this.marked('artifact', () => this.raster(op));
+      case 'raster': {
+        const lines = op.text ?? [];
+        return lines.length > 0
+          ? this.marked('text', () => this.rasterText(op, lines))
+          : this.marked('artifact', () => this.raster(op));
+      }
     }
   }
 
@@ -746,6 +750,19 @@ export class ContentWriter {
       return;
     }
     await this.group(group);
+  }
+
+  /**
+   * An island that shows text (an element drawn from the stage because a picture of it could not
+   * be read): a paragraph, not an artifact, its picture in a `/Span` with the words as
+   * `/ActualText`, which the `/P` structure element then carries too, as for a run no font can draw.
+   */
+  private async rasterText(op: RasterOp, lines: readonly string[]): Promise<void> {
+    const words = lines.map((line) => line.replaceAll('\u00ad', '')).join(' ');
+    if (!(await this.actualText(words, () => this.raster(op)))) return;
+    if (this.env.tags && !this.plain) {
+      for (const line of lines) this.env.tags.noteText(line, true);
+    }
   }
 
   private async raster(op: RasterOp): Promise<void> {

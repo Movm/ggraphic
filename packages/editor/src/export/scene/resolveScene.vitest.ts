@@ -703,6 +703,102 @@ describe('resolveScene: unreadable images', () => {
     expect(scene.report.missingElements).toEqual([]);
   });
 
+  describe('the text of an element drawn from the stage', () => {
+    const textLine = (
+      text: string,
+      over: Partial<Extract<SceneOp, { kind: 'text' }>> = {}
+    ): SceneOp => ({
+      ...base,
+      kind: 'text',
+      mode: 'fill',
+      text,
+      xs: [...text].map((_, at) => at * 6),
+      y: 30,
+      font: { family: 'Sans', weight: 400, style: 'normal', size: 12 },
+      paint: { type: 'solid', hex: '#000000', alpha: 1 },
+      stroke: null,
+      ...over,
+    });
+    const box = { x: 12, y: 14, width: 44, height: 24 };
+    const drawn = () => {
+      const deps = unreadable();
+      deps.rasterizeElement.mockResolvedValue({ png: RESULT_PNG, box });
+      return deps;
+    };
+
+    it('keeps the lines of an element with an unreadable image on its island', async () => {
+      // A template group: a photo, a headline of two lines inside a group, a caption.
+      const scene = await resolveScene(
+        sceneOf(
+          item(
+            'a',
+            imageOp(img('https://cdn.example/x.png')),
+            {
+              ...base,
+              kind: 'group',
+              ops: [textLine('Radwege für'), textLine('alle jet\u00adzt')],
+            },
+            textLine('Bildunterschrift')
+          )
+        ),
+        drawn()
+      );
+
+      expect(scene.items[0]!.ops).toEqual([
+        {
+          ...base,
+          kind: 'raster',
+          png: RESULT_PNG,
+          ...box,
+          reason: 'image-unreadable',
+          source: null,
+          text: ['Radwege für', 'alle jet\u00adzt', 'Bildunterschrift'],
+        },
+      ]);
+    });
+
+    it('keeps the words of text filled with an unreadable picture', async () => {
+      const element = img('https://cdn.example/x.png') as unknown as CanvasImageSource;
+      const paint = {
+        type: 'pattern',
+        image: { kind: 'element', element, ...SIZE },
+        repeat: 'repeat',
+        matrix: IDENTITY,
+      } as const;
+
+      const scene = await resolveScene(sceneOf(item('a', textLine('Klima', { paint }))), drawn());
+
+      const [op] = scene.items[0]!.ops;
+      expect(op).toMatchObject({ kind: 'raster', reason: 'image-unreadable', text: ['Klima'] });
+    });
+
+    it('reads an outlined line once: its stroke repeats the fill', async () => {
+      const scene = await resolveScene(
+        sceneOf(
+          item(
+            'a',
+            imageOp(img('https://cdn.example/x.png')),
+            textLine('Titel'),
+            textLine('Titel', { mode: 'stroke' }),
+            textLine('Titel', { y: 50 })
+          )
+        ),
+        drawn()
+      );
+
+      expect(scene.items[0]!.ops[0]).toMatchObject({ text: ['Titel', 'Titel'] });
+    });
+
+    it('gives an island of a picture alone, or of blank text, no text', async () => {
+      const scene = await resolveScene(
+        sceneOf(item('a', imageOp(img('https://cdn.example/x.png')), textLine(' \u200b'))),
+        drawn()
+      );
+
+      expect(scene.items[0]!.ops[0]).not.toHaveProperty('text');
+    });
+  });
+
   it('has no stage to ask for an element without an id', async () => {
     const deps = unreadable();
 

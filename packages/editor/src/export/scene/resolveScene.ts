@@ -11,7 +11,8 @@
  *   is drawn with a style sheet, say, which the sanitiser strips), is drawn from the stage
  *   instead, as a raster of its whole element. If that fails too the op is removed and the
  *   element is listed in `report.missingElements`: an export may lose a picture, it may not lose
- *   it silently.
+ *   it silently. The island keeps the element's lines of text (`text`), which the pixels no
+ *   longer carry.
  *
  * Items are resolved one after the other, so the report lists things in the order of the page.
  */
@@ -66,6 +67,7 @@ export interface ResolveDeps extends ImageByteDeps {
 
 type ElementRef = Extract<SceneImageRef, { kind: 'element' }>;
 type RasterOp = Extract<SceneOp, { kind: 'raster' }>;
+type TextOp = Extract<SceneOp, { kind: 'text' }>;
 
 interface Resolution {
   deps: ResolveDeps;
@@ -115,7 +117,10 @@ async function resolveItem(item: SceneItem, resolution: Resolution): Promise<Sce
         reason: state.stageFallback,
       });
       // It shows the whole element, so the ops that did resolve would draw it a second time.
-      return { ...item, ops: [island] };
+      // The recorded ops, not the resolved ones: text filled with the unreadable picture is gone
+      // from those.
+      const text = textLines(item.ops);
+      return { ...item, ops: [text.length > 0 ? { ...island, text } : island] };
     }
     state.missing = true;
   }
@@ -127,6 +132,32 @@ async function resolveItem(item: SceneItem, resolution: Resolution): Promise<Sce
     });
   }
   return ops.length > 0 ? { ...item, ops } : null;
+}
+
+/** Nothing to read in a line of these. */
+const BLANK = /^[\p{Cc}\p{Cf}\p{Zs}]*$/u;
+
+/**
+ * The lines of text `ops` draw, in draw order. A stroke right after a fill of the same line is
+ * its outline (Konva draws an outlined text twice), not a second line.
+ */
+function textLines(ops: readonly SceneOp[], lines: string[] = [], last: { op?: TextOp } = {}) {
+  for (const op of ops) {
+    if (op.kind === 'group') textLines(op.ops, lines, last);
+    else if (op.kind === 'raster') {
+      if (op.text) lines.push(...op.text);
+      else if (op.source) textLines(op.source, lines, last);
+    } else if (op.kind === 'text' && !BLANK.test(op.text)) {
+      const outline =
+        op.mode === 'stroke' &&
+        last.op?.mode === 'fill' &&
+        last.op.text === op.text &&
+        last.op.y === op.y;
+      if (!outline) lines.push(op.text);
+      last.op = op;
+    }
+  }
+  return lines;
 }
 
 /** The element as the stage draws it: the last resort for a picture nothing else can read. */

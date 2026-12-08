@@ -146,6 +146,12 @@ export type SceneOp =
       reason: RasterReason;
       source: SceneOp[] | null;
       /**
+       * The lines of text the island shows as pixels, in draw order: set by `resolveScene` when it
+       * draws a whole element with text from the stage. A tagged PDF gives them back as
+       * `/ActualText`, so the words are not a picture only. Absent on an island without text.
+       */
+      text?: string[];
+      /**
        * Recorded form only: an opaque handle to what drew the island (the Konva node), for the
        * rasteriser of an island whose item has no `elementId` to look the node up by. Never
        * inspected here; `resolveScene` strips it, so no writer sees it.
