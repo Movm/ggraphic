@@ -294,3 +294,149 @@ describe('writePptx raster requests', () => {
     expect(skipped).toEqual(['1:star']);
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Accessibility: decoration is declared, text stays text, no made-up descriptions
+
+describe('writePptx accessibility', () => {
+  const DECORATIVE = 'adec:decorative';
+  const box = { x: 100, y: 100, width: 400, height: 200 };
+  const placed = { box, rotation: 0, opacity: 1 };
+
+  const modelOf = (...slides: PptxDeckModel['slides'][number]['items'][]): PptxDeckModel => ({
+    page: { width: 1920, height: 1080 },
+    slides: slides.map((items) => ({
+      background: { color: null },
+      items,
+      notes: null,
+      unknownKeys: [],
+    })),
+  });
+
+  const shape = (id: string): PptxDeckModel['slides'][number]['items'][number] => ({
+    kind: 'shape',
+    id,
+    shape: 'rect',
+    fill: '#f5822a',
+    rectRadius: null,
+    shadow: null,
+    ...placed,
+  });
+
+  const textItem = (id: string): PptxDeckModel['slides'][number]['items'][number] => ({
+    kind: 'text',
+    id,
+    paragraphs: [
+      {
+        bullet: null,
+        runs: [
+          {
+            text: 'Echter Text',
+            bold: false,
+            italic: false,
+            underline: false,
+            color: '#000000',
+            highlight: null,
+            fontFace: null,
+          },
+        ],
+      },
+    ],
+    fontFace: 'Arial',
+    fontSize: 40,
+    color: '#000000',
+    bold: false,
+    italic: false,
+    letterSpacing: 0,
+    strikethrough: false,
+    align: 'left',
+    valign: 'top',
+    lineHeight: 1.2,
+    outline: null,
+    shadow: null,
+    ...placed,
+  });
+
+  const picture = (id: string): PptxDeckModel['slides'][number]['items'][number] => ({
+    kind: 'image',
+    id,
+    src: 'photo.png',
+    fit: 'stretch',
+    rounding: false,
+    ...placed,
+  });
+
+  const raster = (
+    elementId: string,
+    reason: PptxRasterRequest['reason']
+  ): PptxDeckModel['slides'][number]['items'][number] => ({
+    kind: 'raster',
+    elementId,
+    box,
+    rotation: 0,
+    reason,
+    boxExact: true,
+  });
+
+  async function slidesOf(deck: PptxDeckModel): Promise<string[]> {
+    const { blob } = await writePptx(deck, {
+      rasterize: async () => ({ dataUrl: PNG_DATA_URL, box }),
+      loadImage: async () => ({ dataUrl: PNG_DATA_URL, width: 1, height: 1 }),
+    });
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+    return deck.slides.map((_, at) => strFromU8(files[`ppt/slides/slide${at + 1}.xml`]!));
+  }
+
+  /** The `p:cNvPr` element of the object with this name. */
+  const propsOf = (xml: string, name: string) =>
+    new RegExp(`<p:cNvPr[^>]*name="${name}"[^>]*>[\\s\\S]*?</p:cNvPr>`).exec(xml)?.[0] ?? '';
+
+  it('declares shapes, pictures and shape-like rasters decorative, with the Office extension', async () => {
+    const [xml] = await slidesOf(
+      modelOf([shape('box'), picture('photo'), raster('star', 'shape-path'), raster('ico', 'icon')])
+    );
+    for (const name of ['box', 'photo', 'star', 'ico']) {
+      const props = propsOf(xml!, name);
+      expect(props, name).toContain(
+        '<a:ext uri="{C183D7F6-B498-43B3-948B-1728B52AA6E4}"><adec:decorative xmlns:adec="http://schemas.microsoft.com/office/drawing/2017/decorative" val="1"/></a:ext>'
+      );
+      expect(props, name).toContain('<a:extLst>');
+    }
+    expect(xml!.match(new RegExp(`<${DECORATIVE}`, 'g'))).toHaveLength(4);
+  });
+
+  it('writes no description at all: pptxgenjs would put the file name there', async () => {
+    const [xml] = await slidesOf(modelOf([picture('photo'), raster('star', 'shape-path')]));
+    expect(xml).not.toContain('descr=');
+    expect(xml).not.toContain('preencoded');
+  });
+
+  it('keeps text a text box with its words and leaves it, charts and unknown rasters unmarked', async () => {
+    const [xml] = await slidesOf(
+      modelOf([
+        textItem('words'),
+        raster('gradient', 'text-gradient'),
+        raster('mystery', 'unknown'),
+        raster('chart', 'chart-unmapped'),
+      ])
+    );
+    expect(xml).toContain('Echter Text');
+    expect(propsOf(xml!, 'words')).not.toContain(DECORATIVE);
+    expect(propsOf(xml!, 'gradient')).not.toContain(DECORATIVE);
+    expect(propsOf(xml!, 'mystery')).not.toContain(DECORATIVE);
+    expect(propsOf(xml!, 'chart')).not.toContain(DECORATIVE);
+    expect(xml).not.toContain(DECORATIVE);
+  });
+
+  it('marks per slide, and finds names that need XML escaping', async () => {
+    const [first, second] = await slidesOf(
+      modelOf([shape('a&b<c>"d'), textItem('t')], [textItem('a&b<c>"d'), shape('other')])
+    );
+    expect(first!.match(new RegExp(`<${DECORATIVE}`, 'g'))).toHaveLength(1);
+    expect(propsOf(first!, 't')).not.toContain(DECORATIVE);
+    // On the second slide the same name belongs to the text box: not decoration there.
+    expect(second!.match(new RegExp(`<${DECORATIVE}`, 'g'))).toHaveLength(1);
+    expect(propsOf(second!, 'other')).toContain(DECORATIVE);
+    expect(second).not.toMatch(/name="a&amp;b&lt;c&gt;&quot;d"[^>]*>\s*<a:extLst/);
+  });
+});

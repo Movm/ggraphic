@@ -218,15 +218,69 @@ export function dropRepeatedParagraphProps(xml: string): string {
   });
 }
 
-const SLIDE_XML = /^ppt\/slides\/slide\d+\.xml$/;
+const SLIDE_XML = /^ppt\/slides\/slide(\d+)\.xml$/;
 
-function repairSlides(data: ArrayBuffer): Uint8Array {
+/**
+ * The Office extension that tells a screen reader an object is decoration. Written instead of an
+ * alt text: the model has none, and a made-up one is worse than a declared absence.
+ */
+const DECORATIVE_EXT =
+  '<a:extLst><a:ext uri="{C183D7F6-B498-43B3-948B-1728B52AA6E4}">' +
+  '<adec:decorative xmlns:adec="http://schemas.microsoft.com/office/drawing/2017/decorative" val="1"/>' +
+  '</a:ext></a:extLst>';
+
+const unescapeXml = (value: string) =>
+  value
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+
+/**
+ * Marks the shapes and pictures whose names are in `decorative` as decoration, and takes the file
+ * name pptxgenjs writes as `descr` of every picture (`preencoded.png`) away: it would be read out
+ * as the picture's description. The objects are found by `name`, which is the element id.
+ */
+export function markDecorative(xml: string, decorative: ReadonlySet<string>): string {
+  return xml
+    .replace(/<p:nvPicPr><p:cNvPr\b[^>]*>/g, (open) => open.replace(/ descr="[^"]*"/, ''))
+    .replace(
+      /<p:cNvPr\b([^>]*?)(\/>|>([\s\S]*?)<\/p:cNvPr>)/g,
+      (whole, attrs: string, _end, inner) => {
+        const name = /\bname="([^"]*)"/.exec(attrs)?.[1];
+        if (name === undefined || !decorative.has(unescapeXml(name))) return whole;
+        const head = attrs.replace(/\/$/, '');
+        return `<p:cNvPr${head}>${(inner as string | undefined) ?? ''}${DECORATIVE_EXT}</p:cNvPr>`;
+      }
+    );
+}
+
+function repairSlides(data: ArrayBuffer, decorative: readonly ReadonlySet<string>[]): Uint8Array {
   const files = unzipSync(new Uint8Array(data));
   for (const [path, bytes] of Object.entries(files)) {
-    if (SLIDE_XML.test(path)) files[path] = strToU8(dropRepeatedParagraphProps(strFromU8(bytes)));
+    const slide = SLIDE_XML.exec(path);
+    if (!slide) continue;
+    const names = decorative[Number(slide[1]) - 1] ?? new Set<string>();
+    files[path] = strToU8(markDecorative(dropRepeatedParagraphProps(strFromU8(bytes)), names));
   }
   return zipSync(files);
 }
+
+/**
+ * Rasters that stand in for a shape, a picture or an icon: decoration. What may be text, a chart
+ * or something the kind does not tell stays unmarked, so a screen reader meets it.
+ */
+const DECORATIVE_RASTER: ReadonlySet<PptxRasterRequest['reason']> = new Set([
+  'background-adjusted',
+  'shape-path',
+  'shape-styled',
+  'shape-flipped',
+  'image-adjusted',
+  'icon',
+  'illustration',
+  'frame',
+]);
 
 export async function writePptx(
   model: PptxDeckModel,
@@ -250,6 +304,7 @@ export async function writePptx(
 
   const rasterInto = async (slide: Slide, request: PptxRasterRequest, slideIndex: number) => {
     // Erst als SVG: dieselbe Box wie beim PNG, nur das Bildformat ist ein anderes.
+    if (DECORATIVE_RASTER.has(request.reason)) decorative[slideIndex]?.add(request.elementId);
     const vector = await vectorOf(request, slideIndex);
     if (vector) {
       addRaster(
@@ -266,8 +321,12 @@ export async function writePptx(
     else skipped.push(`${slideIndex + 1}:${request.elementId}`);
   };
 
+  /** Per slide, the element ids that are decoration. */
+  const decorative: Set<string>[] = [];
   for (const [slideIndex, slideModel] of model.slides.entries()) {
     const slide = pres.addSlide();
+    const decor = new Set<string>();
+    decorative.push(decor);
     const background = parseColor(slideModel.background.color);
     if (background) slide.background = { color: background.hex };
 
@@ -275,14 +334,17 @@ export async function writePptx(
       switch (item.kind) {
         case 'shape':
           addShape(slide, item, units);
+          decor.add(item.id);
           break;
         case 'text':
           slide.addText(textRuns(item, units), textBoxOptions(item, units));
           break;
         case 'image': {
           const image = await deps.loadImage(item.src);
-          if (image) addImage(slide, item, image, units);
-          else await rasterInto(slide, asRaster(item), slideIndex);
+          if (image) {
+            addImage(slide, item, image, units);
+            decor.add(item.id);
+          } else await rasterInto(slide, asRaster(item), slideIndex);
           break;
         }
         case 'chart':
@@ -303,5 +365,8 @@ export async function writePptx(
     console.warn(`[writePptx] ${skipped.length} Element(e) ohne Knoten übersprungen:`, skipped);
   }
   const data = (await pres.write({ outputType: 'arraybuffer' })) as ArrayBuffer;
-  return { blob: new Blob([repairSlides(data) as BlobPart], { type: PPTX_MIME_TYPE }), skipped };
+  return {
+    blob: new Blob([repairSlides(data, decorative) as BlobPart], { type: PPTX_MIME_TYPE }),
+    skipped,
+  };
 }

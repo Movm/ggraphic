@@ -14,6 +14,11 @@
  *   which covers trim + bleed, is placed on the bleed box and clipped to it, the boxes are set,
  *   and `cropMarkLines` are drawn in 100 % K.
  *
+ * Tagged: text is marked content (`/P << /MCID n >> BDC`) with one `/P` structure element per
+ * element of the scene, in draw order, under one `/Sect` per page and one `/Document`; everything
+ * else (paths, pictures, shadows, crop marks) is an `/Artifact`, which a screen reader skips.
+ * Images carry no alt text: the scene has none to give.
+ *
  * Colours: a solid paint (and a gradient of which every stop) in a colour of `options.cmyk` is
  * written as DeviceCMYK with the brand's exact values; everything else is RGB.
  */
@@ -22,11 +27,12 @@ import { cropMarkLines, MARK_STROKE_PT, pdfPageGeometry, type SizeMm } from '../
 import { emptyReport, mergeReports } from '../scene/types.js';
 import { SLIDE_PDF_PAGE_PT } from '../slidesPdf.js';
 import { mostUsedFont, svgDefaultsFor } from '../svg/svgImageScene.js';
-import { ContentWriter, type PageEnv, type RasterizeOps } from './pdfContent.js';
+import { ContentWriter, PageTags, type PageEnv, type RasterizeOps } from './pdfContent.js';
 import { fontkitForPdf } from './pdfFontkit.js';
 import { matrixOperands, normalHex, num } from './pdfGeometry.js';
 import { PageResources, PdfAssets, type Ink } from './pdfResources.js';
 
+import type { PDFArray, PDFRef } from 'pdf-lib';
 import type { FontFileSet } from '../fonts/fontFiles.js';
 import type { BoxPt } from '../printPdf.js';
 import type { ExportReport, ExportScene, FontSpec, Matrix } from '../scene/types.js';
@@ -45,6 +51,11 @@ export interface WritePdfOptions {
   /** The files of every face the scenes draw text in, by `${family}|${weight}|${style}`. */
   fonts: ReadonlyMap<string, FontFileSet>;
   title?: string;
+  /**
+   * The language of the text (BCP 47, e.g. `de-DE`), written as the catalog's `/Lang`. Left out
+   * when not given: the package knows no default language.
+   */
+  lang?: string;
   /** Draws ops (page px, each with its own state) in a box of the page; see `rebaseOps`. */
   rasterize: RasterizeOps;
   /** Pixels of a raster island per page px. */
@@ -67,6 +78,12 @@ export async function writePdf(
   const doc = await lib.PDFDocument.create({ updateMetadata: false });
   doc.registerFontkit(fontkitForPdf(await loadFontkit()));
   if (options.title) doc.setTitle(options.title);
+  const { context } = doc;
+  const root = context.nextRef();
+  const documentRef = context.nextRef();
+  const sections: PDFRef[] = [];
+  /** `ParentTree`: per page (its `/StructParents`), the `/P` of each MCID. */
+  const parents: (PDFRef | PDFArray)[] = [];
 
   const assets = new PdfAssets(lib, doc, inksOf(options.cmyk));
   const svgDefaults = svgDefaultsFor(options.fonts, options.defaultFont ?? mostUsedFont(pages));
@@ -87,23 +104,30 @@ export async function writePdf(
       pixelRatio: options.rasterPixelRatio,
       svgDefaults,
       elementId: null,
+      tags: new PageTags(),
     };
     const layout = layoutOf(scene, options);
     const content = new ContentWriter(env, layout.matrix);
     if (layout.print) {
       // Crop marks outside the bleed box, then the scene inside it: art that hangs out of the
       // canvas must not reach the margin the marks stand in.
+      content.raw('/Artifact << /Type /Pagination >> BDC');
       content.raw('q');
       for (const line of layout.print.marks) content.raw(line);
       content.raw('Q');
+      content.raw('EMC');
       content.raw('q');
       content.raw(layout.print.clip);
     }
     // Content is page px with y down; one transform puts it on the page.
     content.raw(`${matrixOperands(layout.matrix)} cm`);
+    // One paragraph per item that drew text: its MCIDs, in the order the text was drawn.
+    const itemMcids: number[][] = [];
     for (const item of scene.items) {
       env.elementId = item.elementId;
       await content.ops(item.ops);
+      const mcids = env.tags!.take();
+      if (mcids.length > 0) itemMcids.push(mcids);
     }
     if (layout.print) content.raw('Q');
 
@@ -113,6 +137,30 @@ export async function writePdf(
       page.setBleedBox(bleedBox.x, bleedBox.y, bleedBox.width, bleedBox.height);
       page.setTrimBox(trimBox.x, trimBox.y, trimBox.width, trimBox.height);
     }
+    // Structure: `/Sect` for the page, a `/P` for each paragraph; the parent tree maps an MCID of
+    // the page back to its `/P`.
+    const section = context.nextRef();
+    const paragraphs = itemMcids.map((mcids) =>
+      context.register(
+        context.obj({
+          Type: 'StructElem',
+          S: 'P',
+          P: section,
+          Pg: page.ref,
+          K: mcids.length === 1 ? mcids[0]! : mcids,
+        })
+      )
+    );
+    context.assign(
+      section,
+      context.obj({ Type: 'StructElem', S: 'Sect', P: documentRef, Pg: page.ref, K: paragraphs })
+    );
+    sections.push(section);
+    const byMcid: PDFRef[] = [];
+    itemMcids.forEach((mcids, at) => mcids.forEach((mcid) => (byMcid[mcid] = paragraphs[at]!)));
+    parents.push(context.obj(byMcid));
+    page.node.set(lib.PDFName.of('StructParents'), lib.PDFNumber.of(index));
+    page.node.set(lib.PDFName.of('Tabs'), lib.PDFName.of('S'));
     page.node.set(lib.PDFName.of('Resources'), resources.ref);
     page.node.set(
       lib.PDFName.of('Contents'),
@@ -131,6 +179,29 @@ export async function writePdf(
     rgbBrandColors: [...assets.rgbHexes].filter((hex) => palette.has(hex)),
   });
   report.rgbBrandColors.sort();
+
+  const parentTree = context.register(
+    context.obj({ Nums: parents.flatMap((entry, key) => [key, entry]) })
+  );
+  context.assign(
+    documentRef,
+    context.obj({ Type: 'StructElem', S: 'Document', P: root, K: sections })
+  );
+  context.assign(
+    root,
+    context.obj({
+      Type: 'StructTreeRoot',
+      K: documentRef,
+      ParentTree: parentTree,
+      ParentTreeNextKey: pages.length,
+    })
+  );
+  doc.catalog.set(lib.PDFName.of('StructTreeRoot'), root);
+  doc.catalog.set(lib.PDFName.of('MarkInfo'), context.obj({ Marked: true }));
+  if (options.lang) doc.catalog.set(lib.PDFName.of('Lang'), lib.PDFString.of(options.lang));
+  if (options.title) {
+    doc.catalog.set(lib.PDFName.of('ViewerPreferences'), context.obj({ DisplayDocTitle: true }));
+  }
 
   // Object streams would hide the dictionaries from anyone who looks into the file.
   return { bytes: await doc.save({ useObjectStreams: false }), report };

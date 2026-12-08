@@ -926,7 +926,7 @@ describe('groups', () => {
     const clip: ClipPath = { matrix: IDENTITY, commands: rect(0, 0, 30, 30), rule: 'nonzero' };
     const group = { ...two(1), clips: [clip] };
     const content = (await write(sceneOf(item('g', null, group)))).pdf.content(0);
-    expect(content).toContain('q\n0 0 m 30 0 l 30 30 l 0 30 l h W n\nq\n');
+    expect(content).toContain('q\n0 0 m 30 0 l 30 30 l 0 30 l h W n\n/Artifact BMC\nq\n');
     expect(content.match(/W n/g)).toHaveLength(1);
   });
 });

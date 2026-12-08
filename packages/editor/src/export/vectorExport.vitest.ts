@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { brandDefault, type BrandPack } from '@ggraphic/core';
 import { unzipSync } from 'fflate';
+import { PDFName } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type CanvasFormat, type PrintCanvasFormat } from '../formats/index.js';
@@ -454,6 +455,17 @@ describe('exportPagesPdf', () => {
     ]);
     expect(rasterFallback).not.toHaveBeenCalled();
     expect(report.fallback).toBeNull();
+  });
+
+  it('hands the document language and title on to the tagged pdf', async () => {
+    const { deps } = pdfSetup([pageOf([['a', [text('Eins')]]])]);
+    const { blob } = await exportPagesPdf(
+      pdfOptions({ lang: 'de-AT', title: 'Plakat zur Wahl' }),
+      deps
+    );
+    const { doc } = await inspectPdf(new Uint8Array(await blob.arrayBuffer()));
+    expect(doc.catalog.get(PDFName.of('Lang'))?.toString()).toBe('(de-AT)');
+    expect(doc.getTitle()).toBe('Plakat zur Wahl');
   });
 
   it('digital pages are 1 pt to the px, slides are SLIDE_PDF_PAGE_PT', async () => {
