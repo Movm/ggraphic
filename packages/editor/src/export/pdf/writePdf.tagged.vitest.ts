@@ -223,6 +223,96 @@ describe('tagged PDF', () => {
     expect(section.lookup(PDFName.of('K'), PDFArray).size()).toBe(0);
   });
 
+  describe('text drawn as a picture', () => {
+    // The ActualText of every `/Span << /ActualText <hex> >> BDC` in the content, decoded.
+    const actualTexts = (content: string) =>
+      [...content.matchAll(/\/Span << \/ActualText <([0-9A-Fa-f]+)> >> BDC\n([\s\S]*?)\nEMC/g)].map(
+        (m) => ({ text: PDFHexString.of(m[1]!).decodeText(), body: m[2]! })
+      );
+
+    it('gives text whose font is unavailable its words back as /ActualText', async () => {
+      const words = 'Radwege für (alle) \\ jetzt';
+      const { pdf, report } = await write(sceneOf(item('h', null, text(words))), {
+        fonts: new Map(),
+        title: 'Plakat',
+      });
+      expect(report.rasterIslands).toEqual([
+        { page: 1, elementId: 'h', reason: 'font-unavailable' },
+      ]);
+      const content = pdf.content(0);
+      // The picture of the text, inside the paragraph, carries the text itself.
+      const spans = actualTexts(content);
+      expect(spans.map((span) => span.text)).toEqual([words]);
+      expect(spans[0]!.body).toMatch(/\/\w+ Do/);
+      // Nested in the paragraph's marked content, so the /P structure element owns the words.
+      expect(content.indexOf('/P << /MCID 0 >> BDC')).toBeGreaterThanOrEqual(0);
+      expect(content.indexOf('/P << /MCID 0 >> BDC')).toBeLessThan(content.indexOf('/ActualText'));
+      expect(content).not.toContain('/Artifact');
+    });
+
+    // The /ActualText of each structure element of the first page, null where it has none.
+    const structureTexts = (pdf: Awaited<ReturnType<typeof write>>['pdf']) => {
+      const kids = pdf.doc.catalog
+        .lookup(PDFName.of('StructTreeRoot'), PDFDict)
+        .lookup(PDFName.of('K'), PDFDict)
+        .lookup(PDFName.of('K'), PDFArray)
+        .lookup(0, PDFDict)
+        .lookup(PDFName.of('K'), PDFArray);
+      return Array.from({ length: kids.size() }, (_, at) => {
+        const value = kids.lookup(at, PDFDict).get(PDFName.of('ActualText'));
+        return value instanceof PDFHexString ? value.decodeText() : (value ?? null);
+      });
+    };
+
+    it('gives the paragraph all of its words as /ActualText, its lines a space apart', async () => {
+      const lines: SceneOp = {
+        ...base(),
+        kind: 'group',
+        ops: [text('Radwege für', 60), text('alle jet\u00adzt', 100)],
+      };
+      const { pdf } = await write(
+        sceneOf(item('h', null, lines), item('body', null, text('Fliesstext', 200))),
+        { fonts: new Map() }
+      );
+      expect(structureTexts(pdf)).toEqual(['Radwege für alle jetzt', 'Fliesstext']);
+    });
+
+    it('puts /ActualText on the missing run alone, next to the real text', async () => {
+      const { pdf } = await write(
+        sceneOf(item('m', null, text('AĀB')), item('ok', null, text('Klar', 200)))
+      );
+      const spans = actualTexts(pdf.content(0));
+      expect(spans.map((span) => span.text)).toEqual(['Ā']);
+      // The paragraph with the picture reads as a whole; one of real text needs no /ActualText.
+      expect(structureTexts(pdf)).toEqual(['AĀB', null]);
+    });
+
+    it('gives text drawn as outlines its words back as /ActualText', async () => {
+      const [file] = fonts.get(FACE_KEY)!.files;
+      const outlined = { ...file!, embeddable: 'outlines-only' as const };
+      const set = fonts.get(FACE_KEY)!;
+      const { pdf } = await write(sceneOf(item('o', null, text('So'))), {
+        fonts: new Map([[FACE_KEY, { ...set, files: [outlined], fileFor: () => outlined }]]),
+      });
+      const spans = actualTexts(pdf.content(0));
+      expect(spans.map((span) => span.text)).toEqual(['So']);
+      expect(spans[0]!.body).toMatch(/\nf$/m);
+      expect(structureTexts(pdf)).toEqual(['So']);
+    });
+
+    it('writes no empty span when the picture cannot be made', async () => {
+      const raster = napiRasterize({ returns: 'null' });
+      const result = await writePdf([sceneOf(item('n', null, text('Hallo')))], {
+        mode: 'digital',
+        fonts: new Map(),
+        rasterize: raster.rasterize,
+        rasterPixelRatio: 2,
+      });
+      const pdf = await inspectPdf(result.bytes);
+      expect(pdf.content(0)).not.toContain('/ActualText');
+    });
+  });
+
   describe('pictures with alt text', () => {
     const ALT = 'Grüne (Kandidatin) vor dem Rathaus \\ Plakat';
     const withAlt = () =>

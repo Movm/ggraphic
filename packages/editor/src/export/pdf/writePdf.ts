@@ -18,7 +18,11 @@
  * element of the scene, in draw order, under one `/Sect` per page and one `/Document`. An item with
  * alt text (`SceneItem.alt`, a picture) is one `/Figure << /MCID n >> BDC` with a `/Figure`
  * structure element that carries the text as `/Alt`. Everything else (paths, pictures without alt
- * text, shadows, crop marks) is an `/Artifact`, which a screen reader skips.
+ * text, shadows, crop marks) is an `/Artifact`, which a screen reader skips. Text no embedded font
+ * can draw (a font that did not load, one whose licence allows outlines only) is a picture or
+ * outlines inside its `/P`, wrapped in a `/Span` with the run's `/ActualText`; the `/P` then also
+ * carries all of its text as `/ActualText`, so the PDF/UA claim holds for the words, not only for
+ * the tags.
  *
  * PDF/UA: with a title, the catalog gets an XMP metadata stream that names the file PDF/UA-1
  * (`pdfuaid:part`) and repeats the title as `dc:title`, next to `/MarkInfo` and `DisplayDocTitle`.
@@ -128,13 +132,13 @@ export async function writePdf(
     content.raw(`${matrixOperands(layout.matrix)} cm`);
     // One structure element per item that drew marked content: a paragraph for text, its MCIDs in
     // the order the text was drawn; a figure for a picture with alt text, one MCID.
-    const tagged: { alt: string | null; mcids: number[] }[] = [];
+    const tagged: { alt: string | null; actualText: string | null; mcids: number[] }[] = [];
     for (const item of scene.items) {
       env.elementId = item.elementId;
       if (item.alt) await content.figure(item.ops);
       else await content.ops(item.ops);
-      const mcids = env.tags!.take();
-      if (mcids.length > 0) tagged.push({ alt: item.alt || null, mcids });
+      const { mcids, actualText } = env.tags!.take();
+      if (mcids.length > 0) tagged.push({ alt: item.alt || null, actualText, mcids });
     }
     if (layout.print) content.raw('Q');
 
@@ -147,7 +151,7 @@ export async function writePdf(
     // Structure: `/Sect` for the page, a `/P` or `/Figure` for each tagged item; the parent tree
     // maps an MCID of the page back to its element.
     const section = context.nextRef();
-    const elements = tagged.map(({ alt, mcids }) => {
+    const elements = tagged.map(({ alt, actualText, mcids }) => {
       const element = context.obj({
         Type: 'StructElem',
         S: alt === null ? 'P' : 'Figure',
@@ -157,6 +161,10 @@ export async function writePdf(
       });
       // UTF-16BE with a BOM, in hex: any text (umlauts, parentheses, backslashes) as it is.
       if (alt !== null) element.set(lib.PDFName.of('Alt'), lib.PDFHexString.fromText(alt));
+      // Text drawn as a picture or outlines: the paragraph's words, read in place of its content.
+      else if (actualText !== null) {
+        element.set(lib.PDFName.of('ActualText'), lib.PDFHexString.fromText(actualText));
+      }
       return context.register(element);
     });
     context.assign(
