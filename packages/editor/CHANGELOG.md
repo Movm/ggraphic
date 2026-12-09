@@ -1,5 +1,18 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.31
+
+### Minor Changes
+
+- 431f926: Board PDF export is vector and tagged (#277). `BoardChromeApi.exportPdf` takes `lang` and `title` next to `padding` and goes through `exportPagesPdf` (mode `digital`): the PDF carries `/Lang`, `/Title`, a structure tree in reading order, and the texts of sticky notes, section titles, connector labels and text elements as real text. `BoardSurface` gains `fontFamily` (the family the board's own texts are drawn in; default `sans-serif`, `BOARD_DEFAULT_FONT_FAMILY`) and `exportFonts` (a `CanvasExportFontService` for the PDF's font files). A board whose family has no file that may be embedded, which includes the default, still exports the picture PDF as before; so does any board the vector writer cannot handle. `exportBoardPdf` takes `BoardPdfOptions` (`lang`, `title`, `fontFamily`, `fontDeps`, `labels`, `alts`, all optional); `BoardToolContext` gains `fontFamily`, which the text tool gives new texts; kinds read it with `useBoardFontFamily()`. The raster islands of the vector PDF are drawn under the export camera, not the person's current one.
+- 5e52d94: Add "Seitenelemente" / "Page elements": a sidebar list of every element on the active page in reading order — the order the tagged PDF uses (`export/pdf/readingOrder.ts`), not the stacking order of "Ebenen". Each entry names the kind with its text or alt text, its rough position on the page ("oben links" / "top left") and whether it is a background or locked; a picture that can carry alt text and has none says so. It is the same listbox as the layer list, so selection runs both ways with the canvas, the arrow keys move within it, Enter/F2 edit a text, and Delete and undo go through the page keyboard and its live-region announcements. Open it from its sidebar tab (desktop) or with Alt+Shift+E from anywhere outside a text field; focus moves into the list. `ToolbarStateReport` gains `pageElements`, `CoreSidebarTabId` gains `'page-elements'`.
+- ff5f6db: Give every page of a multi-page design its own alt text in the share panels (WCAG 1.1.1). The description page of the top-bar share and the sidebar share show one labelled field per page („Bildbeschreibung (Alt-Text), Seite N“), each prefilled from its page's text, with one „Bildbeschreibung im Beitragstext mitschicken“ checkbox. The copied post text and „Alle Seiten teilen“ carry each page's alt text under its page number; „Senden“ and „Diese Seite teilen“ carry the alt text of the page on screen. The host passes the pages through the new `getSharePages` prop (the editor shell does). Breaking for direct store users: `shareAltText` is now `shareAltTexts`, keyed by page id, and `setShareAltText` takes the page key.
+
+### Patch Changes
+
+- f395857: Tagged PDF export puts the structure elements of a page in reading order instead of drawing order: top to bottom, and column by column where a vertical gap splits the page into columns (a headline over the columns is read first, in its own band). The content stream, the MCIDs and the artifacts are unchanged; only the order of the `/P` and `/Figure` elements under each `/Sect` follows the layout, so a screen reader no longer reads text in stacking order.
+- c74cef4: SVG export carries its text for assistive technology: the root is a `graphics-document` named by the document title (`<title>`, new `title` option on `writeSvg` and `exportPagesSvg`), an element whose text is drawn as glyph outlines or as a raster island with `text` is `role="img"` with its words as `aria-label`, a picture with alt text is `role="img"` with the alt text, live `<text>` is left as it is, and decoration (shapes, pictures without alt text) is `aria-hidden`. The drawing does not change.
+
 ## 0.1.0-alpha.30
 
 ### Patch Changes
