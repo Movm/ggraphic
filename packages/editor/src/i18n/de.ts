@@ -144,6 +144,14 @@ export const de = {
     stageEmpty: (prefix: string) => `${prefix}: leer`,
     stageMore: (text: string, rest: number) => `${text} und ${rest} weitere`,
     stageCanvas: 'Zeichenfläche',
+    /** Die ungefähre Lage auf der Seite, aus einem Raster von drei mal drei Feldern. */
+    position: (row: 'top' | 'middle' | 'bottom', column: 'left' | 'center' | 'right') =>
+      row === 'middle' && column === 'center'
+        ? 'Mitte'
+        : `${{ top: 'oben', middle: 'Mitte', bottom: 'unten' }[row]} ${{ left: 'links', center: 'Mitte', right: 'rechts' }[column]}`,
+    backgroundMark: (label: string) => `${label}, Hintergrund`,
+    noAlt: (label: string) => `${label}, ohne Alternativtext`,
+    placed: (label: string, where: string) => `${label}, ${where}`,
   },
 
   textFormat: {
@@ -564,6 +572,12 @@ export const de = {
       title: 'Ebenen',
       tabAriaLabel: 'Ebenen: alle Elemente der Seite',
       hint: 'Oben steht das vorderste Element.',
+      empty: 'Auf dieser Seite liegen keine Elemente.',
+    },
+    pageElements: {
+      title: 'Seitenelemente',
+      tabAriaLabel: 'Seitenelemente: alles auf der Seite in Lesereihenfolge (Alt+Umschalt+E)',
+      hint: 'In Lesereihenfolge, wie das barrierefreie PDF sie liest: oben links beginnend, Spalte für Spalte.',
       empty: 'Auf dieser Seite liegen keine Elemente.',
     },
     assetLibrary: {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { PiStack } from 'react-icons/pi';
+import { PiListNumbers, PiStack } from 'react-icons/pi';
 
 import { messages } from '../../i18n/catalogue.js';
 
@@ -26,7 +26,31 @@ export const layersTab: SidebarTab = {
   },
 };
 
-/** Als letzter Bereich: mobil der sechste Platz der festen Leiste. */
-export function withLayersTab(tabs: readonly SidebarTab[]): SidebarTab[] {
-  return [...tabs, layersTab];
+/**
+ * „Seitenelemente": dieselben Elemente in Lesereihenfolge, mit Lage und
+ * Alt-Text (`utils/pageElements.ts`) — die Seite, wie ein Screenreader sie
+ * liest. Auch über Alt+Umschalt+E erreichbar.
+ */
+export const pageElementsTab: SidebarTab = {
+  id: 'page-elements',
+  icon: PiListNumbers,
+  get label() {
+    return messages().sidebar.pageElements.title;
+  },
+  get ariaLabel() {
+    return messages().sidebar.pageElements.tabAriaLabel;
+  },
+};
+
+/**
+ * Als letzte Bereiche. Mobil hat die feste Leiste sechs Plätze, die Ebenen
+ * nehmen den letzten; die Seitenelemente öffnet dort nur das Kürzel.
+ */
+export function withLayersTab(tabs: readonly SidebarTab[], mobile = false): SidebarTab[] {
+  return mobile ? [...tabs, layersTab] : [...tabs, layersTab, pageElementsTab];
+}
+
+/** Alt+Umschalt+E öffnet die Seitenelemente. `code`, weil Alt auf dem Mac ein Zeichen daraus macht. */
+export function isPageElementsShortcut(e: KeyboardEvent): boolean {
+  return e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyE';
 }
