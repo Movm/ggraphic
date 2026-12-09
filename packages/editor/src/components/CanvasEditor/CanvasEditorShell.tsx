@@ -755,6 +755,7 @@ function CanvasEditorInner({
           text,
           transparent,
           filenameBase: printPdfFilename(title, filenamePrefix).replace(/\.pdf$/, ''),
+          ...(documentTitle ? { title: documentTitle } : {}),
         },
         vectorDeps(format, brand)
       );

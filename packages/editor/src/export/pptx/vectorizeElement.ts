@@ -24,7 +24,7 @@
 import { itemBounds } from '../scene/itemBounds.js';
 import { rebaseOps } from '../scene/rebaseOps.js';
 import { resolveScene } from '../scene/resolveScene.js';
-import { textLines } from '../scene/textLines.js';
+import { spokenText, textLines } from '../scene/textLines.js';
 import { emptyReport, type ExportScene, type SceneItem, type SceneOp } from '../scene/types.js';
 import { formatNumber } from '../svg/xml.js';
 import { writeSvg } from '../svg/writeSvg.js';
@@ -79,11 +79,7 @@ export type Describe = (request: PptxRasterRequest, slideIndex: number) => Promi
 
 /** A scene item's words, as a tagged PDF's `/ActualText`: lines joined by a space, no soft hyphens. */
 function wordsOf(item: SceneItem): string | null {
-  const words = textLines(item.ops)
-    .map((line) => line.replaceAll('\u00ad', ''))
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const words = spokenText(textLines(item.ops));
   if (words !== '') return words;
   return item.alt?.trim() || null;
 }

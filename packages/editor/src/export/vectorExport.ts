@@ -50,6 +50,8 @@ export interface VectorExportOptions {
   transparent: boolean;
   /** The file name without its extension. */
   filenameBase: string;
+  /** The document title: each SVG's `<title>`, which names it for assistive technology. */
+  title?: string;
 }
 
 export interface VectorExportResult {
@@ -75,7 +77,13 @@ export async function exportPagesSvg(
     const scene = await resolveScene(recorded, { ...deps.resolveDeps(index), page });
     const fonts = options.text === 'outlines' ? await fontsOf(scene, fontDeps) : new Map();
     // The scene's report is the one the writer adds to (a run no font covers).
-    const svg = writeSvg(scene, { text: options.text, fonts, report: scene.report, page });
+    const svg = writeSvg(scene, {
+      text: options.text,
+      fonts,
+      report: scene.report,
+      page,
+      ...(options.title && { title: options.title }),
+    });
     report = mergeReports(report, scene.report);
     files.push({ name: `${options.filenameBase}-${page}.svg`, svg });
   }

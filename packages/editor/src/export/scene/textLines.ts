@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The lines of text a list of ops shows, for an island that draws them as pixels: the raster op
- * keeps them as `text`, and a tagged PDF gives them back as `/ActualText`.
+ * keeps them as `text`, and a tagged PDF gives them back as `/ActualText`. `spokenText` makes one
+ * string of them, as a PPTX picture's `descr` and an SVG export's `aria-label` carry it.
  */
 import type { SceneOp } from './types.js';
 
@@ -55,4 +56,16 @@ export function textLines(
   };
   visit(ops);
   return lines;
+}
+
+/**
+ * Lines as a reader speaks them: soft hyphens dropped (they are not drawn), lines a space apart,
+ * white space collapsed. Empty when there is nothing to read.
+ */
+export function spokenText(lines: readonly string[]): string {
+  return lines
+    .map((line) => line.replaceAll('\u00ad', ''))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }

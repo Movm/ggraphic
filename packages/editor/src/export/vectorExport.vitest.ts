@@ -155,6 +155,17 @@ describe('exportPagesSvg', () => {
     expect(svg).toContain('data-element-id="title"');
   });
 
+  it('names the svg by the document title', async () => {
+    const { deps } = depsFor({ scenes: [scene([square])] });
+
+    const titled = await read(
+      (await exportPagesSvg([0], { ...OPTIONS, title: 'Plakat für & mit <uns>' }, deps)).blob
+    );
+    expect(titled).toContain('<title>Plakat für &amp; mit &lt;uns&gt;</title>');
+    const untitled = await read((await exportPagesSvg([0], OPTIONS, deps)).blob);
+    expect(untitled).not.toMatch(/^<svg [^>]*>\n {2}<title>/);
+  });
+
   it('two pages give a zip with <base>-1.svg and <base>-2.svg', async () => {
     const { deps } = depsFor({ scenes: [scene([square]), scene([square])] });
 

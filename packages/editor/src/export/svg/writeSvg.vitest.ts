@@ -1147,3 +1147,148 @@ describe('characters XML forbids', () => {
     expect(root.querySelector('title')!.textContent).toBe('Größe → 😀\nzwei');
   });
 });
+
+describe('accessibility', () => {
+  const raster = (text?: string[]): SceneOp => ({
+    ...base(),
+    kind: 'raster',
+    png: PNG,
+    x: 0,
+    y: 0,
+    width: 30,
+    height: 40,
+    reason: 'filter',
+    source: null,
+    ...(text && { text }),
+  });
+  const picture = (): SceneOp => ({
+    ...base(),
+    kind: 'image',
+    image: bitmap(),
+    sx: 0,
+    sy: 0,
+    sw: 8,
+    sh: 8,
+    dx: 0,
+    dy: 0,
+    dw: 8,
+    dh: 8,
+  });
+  const a11yOf = (g: Element) => ({
+    role: g.getAttribute('role'),
+    label: g.getAttribute('aria-label'),
+    hidden: g.getAttribute('aria-hidden'),
+  });
+
+  it('the root is a graphics document named by the document title, escaped', () => {
+    const title = 'Grüße „aus“ <Wien> & "Graz"';
+    const root = parse(run(sceneOf(), { title }).svg);
+    expect(root.getAttribute('role')).toBe('graphics-document document');
+    const first = root.firstElementChild!;
+    expect(first.localName).toBe('title');
+    expect(first.textContent).toBe(title);
+
+    const untitled = parse(run(sceneOf()).svg);
+    expect(untitled.getAttribute('role')).toBe('graphics-document document');
+    expect(untitled.querySelector(':scope > title')).toBeNull();
+  });
+
+  it('outline mode labels an element of outlined text with its words, read once', () => {
+    const lines = [
+      textOp('Klima\u00adschutz'),
+      textOp('Klima\u00adschutz', {
+        mode: 'stroke',
+        stroke: { width: 2, cap: 'butt', join: 'miter', miterLimit: 10, dash: [], dashOffset: 0 },
+      }),
+      textOp('für „alle“ & <mehr>', { y: 140 }),
+    ];
+    const root = parse(run(sceneOf(item('t', 'Text: Klimaschutz', ...lines))).svg);
+    expect(root.querySelectorAll('g[id] path').length).toBeGreaterThan(0);
+    const [g] = itemGroups(root);
+    expect(a11yOf(g!)).toEqual({
+      role: 'img',
+      label: 'Klimaschutz für „alle“ & <mehr>',
+      hidden: null,
+    });
+  });
+
+  it('a run no font covers is live text, but the element still reads as one label', () => {
+    const op = textOp('Hi →→ ok', { xs: [0, 10, 20, 30, 40, 50, 60, 70] });
+    const [g] = itemGroups(parse(run(sceneOf(item('mg', null, op))).svg));
+    expect(a11yOf(g!)).toEqual({ role: 'img', label: 'Hi →→ ok', hidden: null });
+  });
+
+  it('text a font cannot draw at all stays live text, without a role or a second label', () => {
+    const [g] = itemGroups(
+      parse(run(sceneOf(item('nf', null, textOp('Hi'))), { fonts: new Map() }).svg)
+    );
+    expect(g!.querySelector('text')?.textContent).toBe('Hi');
+    expect(a11yOf(g!)).toEqual({ role: null, label: null, hidden: null });
+  });
+
+  it('editable mode keeps live text as it is: no role, no label', () => {
+    const [g] = itemGroups(
+      parse(run(sceneOf(item('t', 'Text', textOp('Hallo'))), { text: 'editable' }).svg)
+    );
+    expect(g!.querySelector('text')?.textContent).toBe('Hallo');
+    expect(a11yOf(g!)).toEqual({ role: null, label: null, hidden: null });
+  });
+
+  it('a raster island with text is labelled with its lines, in both modes', () => {
+    for (const text of ['outlines', 'editable'] as const) {
+      const scene = sceneOf(item('r', null, raster(['Erste Zei\u00adle', 'zweite Zeile'])));
+      const [g] = itemGroups(parse(run(scene, { text }).svg));
+      expect(a11yOf(g!)).toEqual({
+        role: 'img',
+        label: 'Erste Zeile zweite Zeile',
+        hidden: null,
+      });
+    }
+  });
+
+  it('an outlined svg picture with text is labelled with its labels', () => {
+    const chart = readFileSync(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), '__fixtures__', 'barChart.svg'),
+      'utf8'
+    );
+    const op = svgImage(chart, {
+      image: { kind: 'svg', markup: chart, width: 480, height: 320 },
+      sw: 480,
+      sh: 320,
+      dx: 0,
+      dy: 0,
+      dw: 240,
+      dh: 160,
+    });
+    const chartFonts = new Map([
+      ['Chart Brand Sans|400|normal', fonts.get('Instrument Sans|400|normal')!],
+    ]);
+    const [g] = itemGroups(parse(run(sceneOf(item('c', 'Chart', op)), { fonts: chartFonts }).svg));
+    expect(g!.getAttribute('role')).toBe('img');
+    expect(g!.getAttribute('aria-label')).toBe('A B C D 0 20 40 60 80');
+  });
+
+  it('a picture with alt text is an image named by it; one without is hidden', () => {
+    const scene = sceneOf(
+      { ...item('p', 'Bild', picture()), alt: '  Kundgebung vor dem "Rathaus" & mehr ' },
+      item('d', 'Bild', picture())
+    );
+    const [named, decorative] = itemGroups(parse(run(scene).svg));
+    expect(a11yOf(named!)).toEqual({
+      role: 'img',
+      label: 'Kundgebung vor dem "Rathaus" & mehr',
+      hidden: null,
+    });
+    expect(a11yOf(decorative!)).toEqual({ role: null, label: null, hidden: 'true' });
+  });
+
+  it('shapes and rasters without text are decoration, hidden from assistive technology', () => {
+    const scene = sceneOf(
+      item(null, null, fill(rect(0, 0, 400, 300), solid('#ffffff'))),
+      item('r', null, raster())
+    );
+    for (const g of itemGroups(parse(run(scene).svg))) {
+      expect(a11yOf(g)).toEqual({ role: null, label: null, hidden: 'true' });
+    }
+  });
+});
