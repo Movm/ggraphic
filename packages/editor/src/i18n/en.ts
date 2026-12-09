@@ -194,6 +194,30 @@ export const en: Messages = {
     pageFile: 'page',
   },
 
+  resize: {
+    title: 'Resize',
+    dialogLabel: 'Resize design',
+    searchLabel: 'Search formats',
+    searchPlaceholder: 'Search formats',
+    recommended: 'Recommended',
+    formatList: 'Formats',
+    current: 'Current',
+    unavailable: 'Not available for this design',
+    pxSize: (w: number, h: number) => `${w} × ${h} px`,
+    results: (n: number) => (n === 1 ? '1 format found' : `${n} formats found`),
+    noResults: 'No format found',
+    pages: 'Pages for the copy',
+    allPages: (n: number) => `All pages (${n})`,
+    page: (n: number) => `Page ${n}`,
+    copy: 'Copy & resize',
+    inPlace: 'Resize this design',
+    inPlaceHint: 'The design and all its pages take the new size.',
+    resized: 'Size changed',
+    copied: 'Copy created',
+    failed: 'The size could not be changed.',
+    notSaved: 'The new size could not be saved.',
+  },
+
   formats: {
     names: {
       'post-portrait': 'Post 4:5',

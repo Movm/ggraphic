@@ -30,6 +30,8 @@ interface ToolbarProps {
   shareProps?: ShareDropdownProps;
   /** Host-supplied content rendered at the very left of the bar (in-flow). */
   chromeLeft?: React.ReactNode;
+  /** „Größe ändern“: the button (after `chromeLeft`), or with a host-drawn bar the anchored popover. */
+  resize?: React.ReactNode;
   /** Host-supplied content rendered absolute-centered inside the bar (e.g. doc title, sync badge). */
   chromeCenter?: React.ReactNode;
   /** Host-supplied content rendered in the right cluster, before the ShareDropdown (e.g. presence, people-share). */
@@ -50,6 +52,7 @@ export const Toolbar = memo(
     handlers,
     shareProps,
     chromeLeft,
+    resize,
     chromeCenter,
     chromeRight,
     suggestionInBar,
@@ -65,9 +68,10 @@ export const Toolbar = memo(
               <FloatingAiSuggestionBanner onUndo={handlers.undo} onUndoPages={handlers.undoPages} />
             </TopBar>
           )}
-          {shareProps && (
+          {(shareProps || resize) && (
             <div className="relative h-0">
-              <ShareDropdown {...shareProps} hostControl={hostShare} />
+              {shareProps && <ShareDropdown {...shareProps} hostControl={hostShare} />}
+              {resize}
             </div>
           )}
         </>
@@ -96,6 +100,7 @@ export const Toolbar = memo(
       return (
         <TopBar visible={true}>
           {chromeLeft}
+          {resize}
           {centerSlot}
           {suggestionInBar && (
             <FloatingAiSuggestionBanner onUndo={handlers.undo} onUndoPages={handlers.undoPages} />
@@ -108,6 +113,7 @@ export const Toolbar = memo(
     return (
       <TopBar visible={true}>
         {chromeLeft}
+        {resize}
         {centerSlot}
         {/* Desktop shows the save state in the tab rail; mobile has no rail. */}
         <div className="canvas-mobile:hidden">

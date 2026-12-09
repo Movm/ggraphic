@@ -207,6 +207,30 @@ export const de = {
     pageFile: 'seite',
   },
 
+  resize: {
+    title: 'Größe ändern',
+    dialogLabel: 'Größe des Designs ändern',
+    searchLabel: 'Formate durchsuchen',
+    searchPlaceholder: 'Format suchen',
+    recommended: 'Empfohlen',
+    formatList: 'Formate',
+    current: 'Aktuell',
+    unavailable: 'Für dieses Design nicht verfügbar',
+    pxSize: (w: number, h: number) => `${w} × ${h} px`,
+    results: (n: number) => (n === 1 ? '1 Format gefunden' : `${n} Formate gefunden`),
+    noResults: 'Kein Format gefunden',
+    pages: 'Seiten für die Kopie',
+    allPages: (n: number) => `Alle Seiten (${n})`,
+    page: (n: number) => `Seite ${n}`,
+    copy: 'Kopieren & Größe ändern',
+    inPlace: 'Die Größe dieses Designs anpassen',
+    inPlaceHint: 'Das Design und alle seine Seiten bekommen die neue Größe.',
+    resized: 'Größe angepasst',
+    copied: 'Kopie erstellt',
+    failed: 'Die Größe konnte nicht geändert werden.',
+    notSaved: 'Die neue Größe konnte nicht gespeichert werden.',
+  },
+
   formats: {
     names: {
       'post-portrait': 'Beitrag 4:5',

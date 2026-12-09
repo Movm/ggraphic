@@ -467,6 +467,47 @@ export interface CanvasFeedbackService {
  * Without it page ops leave every page's state as it is: a composed page
  * number or swipe arrow stays what it was.
  */
+/** One page as the resize service sees it: id, template and canvas state. */
+export interface CanvasResizePage {
+  id: string;
+  configId: string;
+  state: Record<string, unknown>;
+}
+
+/**
+ * Größe ändern (Resize). The editor lays a design out for another canvas size by itself
+ * (`resizePageState`) and sets the document's format; what stays with the host is storage and
+ * policy. Without this service the editor offers no Resize button.
+ */
+export interface CanvasResizeService {
+  /**
+   * „Kopieren & Größe ändern“: the host stores a copy of the design as `formatId`, with `pages` as
+   * given (already laid out for it), and decides about title and navigation. `true` once the copy
+   * exists; the open design is not changed.
+   */
+  copy(formatId: string, pages: readonly CanvasResizePage[]): Promise<boolean>;
+  /**
+   * After „Die Größe dieses Designs anpassen“: the host stores the document's new format (the page
+   * states reach it through the document as usual). A rejection shows a notice; the resize stays.
+   */
+  persistFormat?(formatId: string): Promise<void>;
+  /**
+   * Better pages than the generic scaling for pages the host composes itself (a generated deck): the
+   * given pages laid out for `formatId`, same ids, or `null` to keep the generic result. Used for
+   * the copy and for the resize in place.
+   */
+  recompose?(
+    pages: readonly CanvasResizePage[],
+    formatId: string
+  ): Promise<readonly CanvasResizePage[] | null>;
+  /**
+   * The host's rule for which targets a design may take (e.g. digital to print). `false`, or a
+   * `reason` shown beside the greyed-out format, blocks it; without the hook every format of the
+   * document's category is offered.
+   */
+  canResizeTo?(fromFormatId: string, toFormatId: string): boolean | { reason: string };
+}
+
 export interface CanvasCarouselService {
   /** Rewrites the chrome of the pages document; called inside the page op's transaction. */
   refreshChrome: (doc: Doc) => void;

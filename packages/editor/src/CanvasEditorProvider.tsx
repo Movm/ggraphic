@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 
 import type {
   CanvasCarouselService,
+  CanvasResizeService,
   CanvasExportFontService,
   CanvasIconSearchService,
   CanvasFeedbackService,
@@ -243,6 +244,9 @@ export interface CanvasEditorServices extends CanvasEditorHostServices {
    * When omitted, page ops leave the chrome as it is.
    */
   carousel?: CanvasCarouselService;
+
+  /** Größe ändern: storage and policy of a resize (`CanvasResizeService`). Without it, no Resize button. */
+  resize?: CanvasResizeService;
 
   /**
    * The text budget of a template element. While a text is selected, the editor
