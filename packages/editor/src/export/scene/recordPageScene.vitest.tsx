@@ -529,6 +529,54 @@ describe('recordPageScene', () => {
     ]);
   });
 
+  describe('the text of an island', () => {
+    const label = (text: string, y = 0) =>
+      new Konva.Text({ text, y, fontSize: 12, fontFamily: 'sans-serif', fill: '#000000' });
+
+    it('keeps the lines of a node cached with filters, which it records nothing of', () => {
+      const { stage, item } = buildPage();
+      const group = item('a', label('Radwege für'), label('alle', 20));
+      group.cache();
+      group.filters([Konva.Filters.Blur]);
+
+      const scene = recordPageScene(stage, { page: 1 });
+
+      const island = only(ops(scene, 'a'), 'raster');
+      expect(island).toMatchObject({ reason: 'filter', text: ['Radwege für', 'alle'] });
+      // Reading the text left the cache and the report as they were.
+      expect(group.isCached()).toBe(true);
+      expect(scene.report.unknownCalls).toEqual([]);
+    });
+
+    it('keeps the lines of a node with an unknown call', () => {
+      const { stage, item } = buildPage();
+      const custom = new Konva.Shape({
+        sceneFunc(ctx) {
+          ctx._context.getImageData(0, 0, 1, 1);
+        },
+      });
+      item('a', custom, label('Klima'));
+
+      const scene = recordPageScene(stage, { page: 1 });
+
+      expect(only(ops(scene, 'a'), 'raster')).toMatchObject({
+        reason: 'unsupported-call',
+        text: ['Klima'],
+      });
+    });
+
+    it('gives an island without text none', () => {
+      const { stage, item } = buildPage();
+      const group = item('a', rect({ x: 5, y: 7, width: 20, height: 10 }));
+      group.cache();
+      group.filters([Konva.Filters.Grayscale]);
+
+      const scene = recordPageScene(stage, { page: 1 });
+
+      expect(only(ops(scene, 'a'), 'raster')).not.toHaveProperty('text');
+    });
+  });
+
   it('skips the page background when transparent', () => {
     const { stage, pageRoot, item } = buildPage();
     const background = rect({ name: 'canvas-background', x: 0, y: 0, width: 100, height: 75 });

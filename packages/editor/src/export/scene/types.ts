@@ -146,9 +146,11 @@ export type SceneOp =
       reason: RasterReason;
       source: SceneOp[] | null;
       /**
-       * The lines of text the island shows as pixels, in draw order: set by `resolveScene` when it
-       * draws a whole element with text from the stage. A tagged PDF gives them back as
-       * `/ActualText`, so the words are not a picture only. Absent on an island without text.
+       * The lines of text the island shows as pixels, in draw order: set by `recordPageScene` for
+       * an element it cannot record (a filter, an unknown call), and by `resolveScene` when it
+       * draws a whole element with text from the stage, a foreign SVG's `<text>` included. A
+       * tagged PDF gives them back as `/ActualText`, so the words are not a picture only. Absent
+       * on an island without text.
        */
       text?: string[];
       /**

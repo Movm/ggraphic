@@ -26,8 +26,10 @@ import {
   FIXTURE_FACE,
   item,
   rect,
+  GRADIENT_ICON,
   sceneOf,
   solid,
+  svgImage,
   textOp,
 } from '../scene/__fixtures__/exportSceneFixture.js';
 import { inspectPdf } from './__fixtures__/inspectPdf.js';
@@ -389,6 +391,152 @@ describe('tagged PDF', () => {
       expect(pdf.name(figure!, 'S')).toBe('Figure');
       expect(hexText(figure!, 'Alt')).toBe('Rathaus');
       expect(pdf.content(0)).not.toContain('/Artifact');
+    });
+  });
+
+  describe('text inside an SVG picture', () => {
+    // A chart-like picture: a title and a description no one sees, text that is hidden, a line
+    // set in two runs, and two lines of one `<text>` placed by their own `x`/`y`.
+    const CHART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><title>Titel</title><desc>Beschreibung</desc><rect width="24" height="24" fill="#cccccc"/><text x="2" y="8" font-size="4">Ja <tspan font-weight="700">62</tspan> %</text><text x="2" y="12" display="none">versteckt</text><g style="display:none"><text x="2" y="12">auch weg</text></g><text font-size="4"><tspan x="2" y="16">Zeile</tspan><tspan x="2" y="20">zwei</tspan></text></svg>`;
+    const WORDS = 'Ja 62 % Zeile zwei';
+
+    const kids = (pdf: Awaited<ReturnType<typeof write>>['pdf']) => {
+      const array = pdf.doc.catalog
+        .lookup(PDFName.of('StructTreeRoot'), PDFDict)
+        .lookup(PDFName.of('K'), PDFDict)
+        .lookup(PDFName.of('K'), PDFArray)
+        .lookup(0, PDFDict)
+        .lookup(PDFName.of('K'), PDFArray);
+      return Array.from({ length: array.size() }, (_, at) => array.lookup(at, PDFDict));
+    };
+    const actualText = (dict: PDFDict) => {
+      const value = dict.get(PDFName.of('ActualText'));
+      return value instanceof PDFHexString ? value.decodeText() : null;
+    };
+    // The words of the span the picture is drawn in, right inside the paragraph's marked content.
+    const spanText = (content: string) => {
+      const marked = content.match(
+        /\/P << \/MCID 0 >> BDC\n\/Span << \/ActualText <([0-9A-Fa-f]+)> >> BDC\n/
+      );
+      return marked ? PDFHexString.of(marked[1]!).decodeText() : null;
+    };
+
+    it('reads the visible text of an SVG drawn as shapes as a /P with /ActualText', async () => {
+      const { pdf } = await write(sceneOf(item('chart', null, svgImage(CHART))));
+      const [paragraph, ...rest] = kids(pdf);
+      expect(rest).toEqual([]);
+      expect(pdf.name(paragraph!, 'S')).toBe('P');
+      expect(actualText(paragraph!)).toBe(WORDS);
+      expect(spanText(pdf.content(0))).toBe(WORDS);
+      expect(pdf.content(0)).not.toContain('/Artifact');
+    });
+
+    it('reads the text of an SVG the PDF can only draw as a picture', async () => {
+      const filtered = CHART.replace(
+        '<rect',
+        '<filter id="f"><feGaussianBlur stdDeviation="1"/></filter><rect filter="url(#f)"'
+      );
+      const { pdf, report } = await write(sceneOf(item('chart', null, svgImage(filtered))));
+      expect(report.rasterIslands).toEqual([
+        { page: 1, elementId: 'chart', reason: 'svg-unsupported' },
+      ]);
+      const [paragraph] = kids(pdf);
+      expect(actualText(paragraph!)).toBe(WORDS);
+      expect(spanText(pdf.content(0))).toBe(WORDS);
+    });
+
+    it('leaves an SVG without text an artifact', async () => {
+      const { pdf } = await write(sceneOf(item('icon', null, svgImage(GRADIENT_ICON))));
+      expect(kids(pdf)).toEqual([]);
+      expect(pdf.content(0)).not.toContain('/ActualText');
+    });
+
+    describe('a foreign SVG, which the stage draws', () => {
+      const element = { src: 'https://cdn.example/chart.svg' } as unknown as CanvasImageSource;
+      const foreign = (): SceneOp => ({
+        ...(svgImage(CHART) as Extract<SceneOp, { kind: 'image' }>),
+        image: { kind: 'element', element, width: 24, height: 24 },
+      });
+      const fromStage = async (...items: SceneItem[]) =>
+        resolveScene(sceneOf(...items), {
+          page: 1,
+          fetchBytes: async () => ({
+            bytes: new TextEncoder().encode(CHART),
+            mime: 'image/svg+xml',
+          }),
+          reencode: async () => null,
+          rasterizeElement: async () => ({ png, box: { x: 10, y: 20, width: 48, height: 48 } }),
+          rasterizeNode: async () => null,
+          rasterizeOps: async () => png,
+          rasterPixelRatio: 2,
+        });
+
+      it('keeps the words of an element with a foreign SVG on its island', async () => {
+        const scene = await fromStage(item('chart', null, foreign(), text('Quelle', 200)));
+        expect(scene.items[0]!.ops).toEqual([
+          expect.objectContaining({
+            kind: 'raster',
+            reason: 'svg-unsupported',
+            text: ['Ja 62 %', 'Zeile zwei', 'Quelle'],
+          }),
+        ]);
+        const { pdf } = await write(scene);
+        const [paragraph] = kids(pdf);
+        expect(actualText(paragraph!)).toBe(`${WORDS} Quelle`);
+        expect(spanText(pdf.content(0))).toBe(`${WORDS} Quelle`);
+      });
+
+      it('keeps the words of a foreign SVG of an item without an id', async () => {
+        const scene = await fromStage(item(null, null, foreign()));
+        expect(scene.items[0]!.ops).toEqual([
+          expect.objectContaining({
+            kind: 'raster',
+            reason: 'svg-unsupported',
+            text: ['Ja 62 %', 'Zeile zwei'],
+          }),
+        ]);
+        const { pdf } = await write(scene);
+        expect(actualText(kids(pdf)[0]!)).toBe(WORDS);
+      });
+    });
+  });
+
+  describe('outlined text', () => {
+    it('reads a line drawn as fill and outline once: the outline is an artifact', async () => {
+      const line = text('Titel', 60);
+      const { pdf } = await write(
+        sceneOf(item('h', null, line, { ...line, mode: 'stroke', stroke: null }))
+      );
+      const content = pdf.content(0);
+      expect(content.match(/\/P << \/MCID \d+ >> BDC/g)).toHaveLength(1);
+      const artifacts = [...content.matchAll(/\/Artifact BMC\n([\s\S]*?)\nEMC/g)].map((m) => m[1]!);
+      expect(artifacts).toHaveLength(1);
+      expect(artifacts[0]).toContain('1 Tr');
+      const section = pdf.doc.catalog
+        .lookup(PDFName.of('StructTreeRoot'), PDFDict)
+        .lookup(PDFName.of('K'), PDFDict)
+        .lookup(PDFName.of('K'), PDFArray)
+        .lookup(0, PDFDict)
+        .lookup(PDFName.of('K'), PDFArray);
+      expect(section.size()).toBe(1);
+      expect(pdf.number(section.lookup(0, PDFDict), 'K')).toBe(0);
+    });
+
+    it('reads the outline of a line drawn as a picture once in its /ActualText', async () => {
+      const line = text('Titel', 60);
+      const { pdf } = await write(
+        sceneOf(item('h', null, line, { ...line, mode: 'stroke', stroke: null })),
+        { fonts: new Map() }
+      );
+      const element = pdf.doc.catalog
+        .lookup(PDFName.of('StructTreeRoot'), PDFDict)
+        .lookup(PDFName.of('K'), PDFDict)
+        .lookup(PDFName.of('K'), PDFArray)
+        .lookup(0, PDFDict)
+        .lookup(PDFName.of('K'), PDFArray)
+        .lookup(0, PDFDict);
+      const value = element.get(PDFName.of('ActualText'));
+      expect(value instanceof PDFHexString ? value.decodeText() : null).toBe('Titel');
     });
   });
 

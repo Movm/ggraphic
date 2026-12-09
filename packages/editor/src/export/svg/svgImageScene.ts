@@ -33,6 +33,17 @@ export function svgHasText(markup: string): boolean {
 }
 
 /**
+ * The visible text of an SVG, one entry per `<text>` element in document order (`svgToScene`'s
+ * `text`): what a picture of it shows as pixels only. Parsing runs no script and loads nothing
+ * (`DOMParser`), so it is safe on markup no one has sanitised; without a DOM there is none.
+ */
+export function svgText(markup: string, size: { width: number; height: number }): string[] {
+  if (!svgHasText(markup)) return [];
+  const font: FontSpec = { family: 'sans-serif', weight: 400, style: 'normal', size: 16 };
+  return svgToScene(markup, { matrix: IDENTITY, ...size }, { font }).text;
+}
+
+/**
  * The picture of `op` as the ops `svgToScene` makes of it, in one group. `outerClips` are the
  * clips the group stands in: the image op's own for a writer that opens the group like any other
  * op (the PDF writer), none for one that has put them around the op already (the SVG writer). The
@@ -47,7 +58,7 @@ export function svgImageGroup(
   source: SvgSource,
   defaults: SvgToSceneDefaults,
   outerClips: readonly ClipPath[]
-): { group: GroupOp; unsupported: string[] } {
+): { group: GroupOp; unsupported: string[]; text: string[] } {
   const kx = op.dw / op.sw;
   const ky = op.dh / op.sh;
   // The picture at its natural size, stretched onto the destination rect; a crop is a clip.
@@ -58,7 +69,7 @@ export function svgImageGroup(
       multiply([kx, 0, 0, ky, 0, 0], [1, 0, 0, 1, -op.sx, -op.sy])
     )
   );
-  const { ops, unsupported } = svgToScene(
+  const { ops, unsupported, text } = svgToScene(
     source.markup,
     { matrix, width: source.width, height: source.height },
     defaults
@@ -89,6 +100,7 @@ export function svgImageGroup(
       ops,
     },
     unsupported,
+    text,
   };
 }
 

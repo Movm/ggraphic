@@ -12,11 +12,13 @@
  *   other SVG is a trust boundary and goes through `sanitizeSvg` before it is inlined anywhere.
  *   The sanitiser also strips what an SVG may be drawn with (`<style>`, `class`, `<text>` …), so
  *   a foreign SVG that uses any of it is not inlined at all: it is `svg-unsupported`, and the
- *   caller draws it from the stage.
+ *   caller draws it from the stage. The outcome keeps what its `<text>` elements say (`text`).
  *
  * Every function answers a failure rather than throwing; the caller decides what that costs.
  */
 import { sanitizeSvg } from '@ggraphic/schema';
+
+import { svgText } from '../svg/svgImageScene.js';
 
 import type { SceneImageSource } from './types.js';
 
@@ -39,10 +41,13 @@ export interface ImageByteDeps {
   } | null>;
 }
 
-/** A source, or why there is none: unreadable, or an SVG that cannot be inlined faithfully. */
+/**
+ * A source, or why there is none: unreadable, or an SVG that cannot be inlined faithfully. `text`:
+ * the visible text of such an SVG, which the picture the stage draws of it shows as pixels only.
+ */
 export type SourceOutcome =
   | { ok: true; source: SceneImageSource }
-  | { ok: false; reason: 'image-unreadable' | 'svg-unsupported' };
+  | { ok: false; reason: 'image-unreadable' | 'svg-unsupported'; text?: string[] };
 
 const UNREADABLE: SourceOutcome = { ok: false, reason: 'image-unreadable' };
 const UNSUPPORTED: SourceOutcome = { ok: false, reason: 'svg-unsupported' };
@@ -330,9 +335,10 @@ const LOST_BY_SANITISING =
 
 /** An SVG that is not ours: sanitised, or `svg-unsupported` when sanitising would change it. */
 function foreignSvg(markup: string, size: ImageSize): SourceOutcome {
-  if (LOST_BY_SANITISING.test(markup)) return UNSUPPORTED;
-  const clean = sanitizeSvg(markup);
-  return clean === null ? UNSUPPORTED : { ok: true, source: svg(clean, size) };
+  const clean = LOST_BY_SANITISING.test(markup) ? null : sanitizeSvg(markup);
+  if (clean !== null) return { ok: true, source: svg(clean, size) };
+  const text = svgText(markup, size);
+  return text.length > 0 ? { ok: false, reason: 'svg-unsupported', text } : UNSUPPORTED;
 }
 
 /** Whether fetched bytes are SVG text: by what the server said, or by how the text starts. */

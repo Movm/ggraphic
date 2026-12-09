@@ -26,6 +26,7 @@ import {
 import { itemBounds } from './itemBounds.js';
 import { IDENTITY } from './matrix.js';
 import { fitPixelRatio } from './rasterLimit.js';
+import { textLines } from './textLines.js';
 import { isTrustedSvgImage } from './trustedSvgImages.js';
 import {
   emptyReport,
@@ -67,7 +68,7 @@ export interface ResolveDeps extends ImageByteDeps {
 
 type ElementRef = Extract<SceneImageRef, { kind: 'element' }>;
 type RasterOp = Extract<SceneOp, { kind: 'raster' }>;
-type TextOp = Extract<SceneOp, { kind: 'text' }>;
+type ImageOp = Extract<SceneOp, { kind: 'image' }>;
 
 interface Resolution {
   deps: ResolveDeps;
@@ -86,6 +87,8 @@ interface ItemState {
   stageFallback: Extract<RasterReason, 'image-unreadable' | 'svg-unsupported'> | null;
   /** Something is gone for good: report the element. */
   missing: boolean;
+  /** The text of the pictures dropped for the stage to draw: a foreign SVG with `<text>`. */
+  imageText: Map<ImageOp, readonly string[]>;
 }
 
 export async function resolveScene(
@@ -105,7 +108,12 @@ export async function resolveScene(
 }
 
 async function resolveItem(item: SceneItem, resolution: Resolution): Promise<SceneItem | null> {
-  const state: ItemState = { elementId: item.elementId, stageFallback: null, missing: false };
+  const state: ItemState = {
+    elementId: item.elementId,
+    stageFallback: null,
+    missing: false,
+    imageText: new Map(),
+  };
   const ops = await resolveOps(item.ops, resolution, state);
 
   if (state.stageFallback) {
@@ -118,8 +126,8 @@ async function resolveItem(item: SceneItem, resolution: Resolution): Promise<Sce
       });
       // It shows the whole element, so the ops that did resolve would draw it a second time.
       // The recorded ops, not the resolved ones: text filled with the unreadable picture is gone
-      // from those.
-      const text = textLines(item.ops);
+      // from those, and so is a foreign SVG, whose text the outcome kept.
+      const text = textLines(item.ops, (op) => state.imageText.get(op));
       return { ...item, ops: [text.length > 0 ? { ...island, text } : island] };
     }
     state.missing = true;
@@ -132,32 +140,6 @@ async function resolveItem(item: SceneItem, resolution: Resolution): Promise<Sce
     });
   }
   return ops.length > 0 ? { ...item, ops } : null;
-}
-
-/** Nothing to read in a line of these. */
-const BLANK = /^[\p{Cc}\p{Cf}\p{Zs}]*$/u;
-
-/**
- * The lines of text `ops` draw, in draw order. A stroke right after a fill of the same line is
- * its outline (Konva draws an outlined text twice), not a second line.
- */
-function textLines(ops: readonly SceneOp[], lines: string[] = [], last: { op?: TextOp } = {}) {
-  for (const op of ops) {
-    if (op.kind === 'group') textLines(op.ops, lines, last);
-    else if (op.kind === 'raster') {
-      if (op.text) lines.push(...op.text);
-      else if (op.source) textLines(op.source, lines, last);
-    } else if (op.kind === 'text' && !BLANK.test(op.text)) {
-      const outline =
-        op.mode === 'stroke' &&
-        last.op?.mode === 'fill' &&
-        last.op.text === op.text &&
-        last.op.y === op.y;
-      if (!outline) lines.push(op.text);
-      last.op = op;
-    }
-  }
-  return lines;
 }
 
 /** The element as the stage draws it: the last resort for a picture nothing else can read. */
@@ -240,7 +222,8 @@ async function resolveImage(
   const outcome = await resolveRef(ref, resolution);
   if (!outcome.ok) {
     // An item without an id (a page background) has no stage element to draw: raster the op.
-    if (state.elementId === null) return rasterizedImage(op, outcome.reason, resolution, state);
+    if (state.elementId === null) return rasterizedImage(op, outcome, resolution, state);
+    if (outcome.text) state.imageText.set(op, outcome.text);
     state.stageFallback ??= outcome.reason;
     return null;
   }
@@ -276,7 +259,7 @@ async function resolveImage(
 /** An image nothing can embed, drawn by the browser from the op itself: an island of its box. */
 async function rasterizedImage(
   op: Extract<SceneOp, { kind: 'image' }>,
-  reason: Extract<RasterReason, 'image-unreadable' | 'svg-unsupported'>,
+  { reason, text }: Extract<SourceOutcome, { ok: false }>,
   resolution: Resolution,
   state: ItemState
 ): Promise<SceneOp | null> {
@@ -299,6 +282,7 @@ async function rasterizedImage(
       height: bounds.y1 - bounds.y0,
       reason,
       source: [op],
+      ...(text && { text }),
     },
     resolution,
     state

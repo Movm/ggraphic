@@ -23,7 +23,9 @@
  * outlines inside its `/P`, wrapped in a `/Span` with the run's `/ActualText`; the `/P` then also
  * carries all of its text as `/ActualText`, so the PDF/UA claim holds for the words, not only for
  * the tags. The same holds for an element drawn from the stage as one picture because an image of
- * it could not be read: with text, its island is a `/P` with the element's words as `/ActualText`.
+ * it could not be read, for any raster island whose op carries `text`, and for an SVG picture with
+ * `<text>` in it (a chart): a `/P` with the words as `/ActualText`. The outline of a line drawn as
+ * fill and stroke is an `/Artifact`, so the line is read once.
  *
  * PDF/UA: with a title, the catalog gets an XMP metadata stream that names the file PDF/UA-1
  * (`pdfuaid:part`) and repeats the title as `dc:title`, next to `/MarkInfo` and `DisplayDocTitle`.
