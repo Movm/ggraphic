@@ -8,6 +8,7 @@ import {
   pictureAlt,
   sameLayerEntries,
   stageSummary,
+  templatePictureAlts,
 } from './layerLabels.js';
 
 import {
@@ -211,5 +212,18 @@ describe('pictureAlt', () => {
     ['Text', element({ id: 'headline', type: 'text', textKey: 'headline' }), state, null],
   ])('%s', (_, value, values, expected) => {
     expect(pictureAlt(value, values)).toBe(expected);
+  });
+});
+
+describe('templatePictureAlts', () => {
+  it("gives each template picture's alt text by element id, and leaves out the rest", () => {
+    const elements = [
+      { id: 'background-image', type: 'image', srcKey: 'src', altKey: 'photoAlt' },
+      { id: 'logo', type: 'image', src: 'l.svg' },
+      { id: 'headline', type: 'text', textKey: 'headline' },
+    ] as unknown as CanvasElementConfig[];
+    expect(templatePictureAlts(elements, { photoAlt: ' Ein Park ', headline: 'Hallo' })).toEqual(
+      new Map([['background-image', 'Ein Park']])
+    );
   });
 });

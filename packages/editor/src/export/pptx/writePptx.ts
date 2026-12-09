@@ -20,6 +20,7 @@ import {
   type PptxUnits,
 } from './pptxUnits.js';
 import { svgDataUrl } from './svgPicture.js';
+import { escapeXml } from '../svg/xml.js';
 import { shadowProps, textBoxOptions, textRuns } from './writeText.js';
 
 import type {
@@ -65,6 +66,11 @@ export interface WritePptxDeps {
    * Gefragt wird zuerst; ohne diese Abhängigkeit bleibt es bei PNG.
    */
   vectorize?: (request: PptxRasterRequest, slideIndex: number) => Promise<PptxVectorImage | null>;
+  /**
+   * The words a raster shows, read from the stage, for a raster whose model has none (`alt`): an
+   * asset, a chart or a host kind with text. `null` (or an error): nothing to read out.
+   */
+  describe?: (request: PptxRasterRequest, slideIndex: number) => Promise<string | null>;
   /** `null`: Quelle nicht ladbar — das Bild wird dann gerastert. */
   loadImage: (src: string) => Promise<PptxLoadedImage | null>;
   onProgress?: (done: number, total: number) => void;
@@ -199,6 +205,7 @@ const asRaster = (item: PptxImageItem | PptxChartItem): PptxRasterRequest => ({
   rotation: item.rotation,
   reason: item.kind === 'image' ? 'image-adjusted' : 'chart-unmapped',
   boxExact: true,
+  ...(item.kind === 'image' && item.alt ? { alt: item.alt } : {}),
 });
 
 /**
@@ -222,7 +229,7 @@ const SLIDE_XML = /^ppt\/slides\/slide(\d+)\.xml$/;
 
 /**
  * The Office extension that tells a screen reader an object is decoration. Written instead of an
- * alt text: the model has none, and a made-up one is worse than a declared absence.
+ * alt text where the model has none: a made-up one is worse than a declared absence.
  */
 const DECORATIVE_EXT =
   '<a:extLst><a:ext uri="{C183D7F6-B498-43B3-948B-1728B52AA6E4}">' +
@@ -237,32 +244,65 @@ const unescapeXml = (value: string) =>
     .replace(/&apos;|&#39;/g, "'")
     .replace(/&amp;/g, '&');
 
+/** Per slide, by element id: what a screen reader meets on its objects. */
+interface SlideAccessibility {
+  /** Objects that are decoration. */
+  decorative: Set<string>;
+  /** Pictures that stand in for text or carry alt text: their `descr`. */
+  descriptions: Map<string, string>;
+}
+
+/** A `descr` value: escaped, line breaks kept as character references (an attribute folds them). */
+const descrAttribute = (text: string) =>
+  escapeXml(text)
+    .replace(/\r\n|\r|\n/g, '&#10;')
+    .replace(/\t/g, '&#9;');
+
 /**
- * Marks the shapes and pictures whose names are in `decorative` as decoration, and takes the file
- * name pptxgenjs writes as `descr` of every picture (`preencoded.png`) away: it would be read out
- * as the picture's description. The objects are found by `name`, which is the element id.
+ * Takes the file name pptxgenjs writes as `descr` of every picture (`preencoded.png`) away: it
+ * would be read out as the picture's description. Then writes the `descr` of the objects in
+ * `descriptions` and marks those in `decorative` as decoration. The objects are found by `name`,
+ * which is the element id.
  */
-export function markDecorative(xml: string, decorative: ReadonlySet<string>): string {
+export function markDecorative(
+  xml: string,
+  decorative: ReadonlySet<string>,
+  descriptions: ReadonlyMap<string, string> = new Map()
+): string {
   return xml
     .replace(/<p:nvPicPr><p:cNvPr\b[^>]*>/g, (open) => open.replace(/ descr="[^"]*"/, ''))
     .replace(
       /<p:cNvPr\b([^>]*?)(\/>|>([\s\S]*?)<\/p:cNvPr>)/g,
       (whole, attrs: string, _end, inner) => {
-        const name = /\bname="([^"]*)"/.exec(attrs)?.[1];
-        if (name === undefined || !decorative.has(unescapeXml(name))) return whole;
+        const raw = /\bname="([^"]*)"/.exec(attrs)?.[1];
+        if (raw === undefined) return whole;
+        const name = unescapeXml(raw);
+        const descr = descriptions.get(name);
         const head = attrs.replace(/\/$/, '');
-        return `<p:cNvPr${head}>${(inner as string | undefined) ?? ''}${DECORATIVE_EXT}</p:cNvPr>`;
+        const body = (inner as string | undefined) ?? '';
+        if (descr !== undefined) {
+          const rest = head.replace(/ descr="[^"]*"/, '');
+          return `<p:cNvPr${rest} descr="${descrAttribute(descr)}">${body}</p:cNvPr>`;
+        }
+        if (!decorative.has(name)) return whole;
+        return `<p:cNvPr${head}>${body}${DECORATIVE_EXT}</p:cNvPr>`;
       }
     );
 }
 
-function repairSlides(data: ArrayBuffer, decorative: readonly ReadonlySet<string>[]): Uint8Array {
+function repairSlides(data: ArrayBuffer, slides: readonly SlideAccessibility[]): Uint8Array {
   const files = unzipSync(new Uint8Array(data));
   for (const [path, bytes] of Object.entries(files)) {
     const slide = SLIDE_XML.exec(path);
     if (!slide) continue;
-    const names = decorative[Number(slide[1]) - 1] ?? new Set<string>();
-    files[path] = strToU8(markDecorative(dropRepeatedParagraphProps(strFromU8(bytes)), names));
+    const marks = slides[Number(slide[1]) - 1];
+    files[path] = strToU8(
+      markDecorative(
+        dropRepeatedParagraphProps(strFromU8(bytes)),
+        marks?.decorative ?? new Set(),
+        marks?.descriptions
+      )
+    );
   }
   return zipSync(files);
 }
@@ -302,9 +342,25 @@ export async function writePptx(
     }
   };
 
+  const describeOf = async (request: PptxRasterRequest, slideIndex: number) => {
+    if (request.alt) return request.alt;
+    if (!deps.describe) return null;
+    try {
+      const words = (await deps.describe(request, slideIndex))?.trim();
+      return words ? words : null;
+    } catch {
+      return null;
+    }
+  };
+
   const rasterInto = async (slide: Slide, request: PptxRasterRequest, slideIndex: number) => {
+    // A picture that shows words or has alt text reads them out; the rest of the shape-like
+    // rasters are decoration.
+    const marks = accessibility[slideIndex]!;
+    const descr = await describeOf(request, slideIndex);
+    if (descr) marks.descriptions.set(request.elementId, descr);
+    else if (DECORATIVE_RASTER.has(request.reason)) marks.decorative.add(request.elementId);
     // Erst als SVG: dieselbe Box wie beim PNG, nur das Bildformat ist ein anderes.
-    if (DECORATIVE_RASTER.has(request.reason)) decorative[slideIndex]?.add(request.elementId);
     const vector = await vectorOf(request, slideIndex);
     if (vector) {
       addRaster(
@@ -321,12 +377,12 @@ export async function writePptx(
     else skipped.push(`${slideIndex + 1}:${request.elementId}`);
   };
 
-  /** Per slide, the element ids that are decoration. */
-  const decorative: Set<string>[] = [];
+  const accessibility: SlideAccessibility[] = [];
   for (const [slideIndex, slideModel] of model.slides.entries()) {
     const slide = pres.addSlide();
-    const decor = new Set<string>();
-    decorative.push(decor);
+    const marks: SlideAccessibility = { decorative: new Set(), descriptions: new Map() };
+    accessibility.push(marks);
+    const decor = marks.decorative;
     const background = parseColor(slideModel.background.color);
     if (background) slide.background = { color: background.hex };
 
@@ -343,7 +399,8 @@ export async function writePptx(
           const image = await deps.loadImage(item.src);
           if (image) {
             addImage(slide, item, image, units);
-            decor.add(item.id);
+            if (item.alt) marks.descriptions.set(item.id, item.alt);
+            else decor.add(item.id);
           } else await rasterInto(slide, asRaster(item), slideIndex);
           break;
         }
@@ -366,7 +423,7 @@ export async function writePptx(
   }
   const data = (await pres.write({ outputType: 'arraybuffer' })) as ArrayBuffer;
   return {
-    blob: new Blob([repairSlides(data, decorative) as BlobPart], { type: PPTX_MIME_TYPE }),
+    blob: new Blob([repairSlides(data, accessibility) as BlobPart], { type: PPTX_MIME_TYPE }),
     skipped,
   };
 }

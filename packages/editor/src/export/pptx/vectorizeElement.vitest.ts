@@ -18,7 +18,7 @@ import {
 } from '../scene/__fixtures__/exportSceneFixture.js';
 import { emptyReport, type RecordedScene, type SceneItem, type SceneOp } from '../scene/types.js';
 import { isWellFormedSvg } from './svgPicture.js';
-import { createVectorizer } from './vectorizeElement.js';
+import { createPptxSceneReader, createVectorizer } from './vectorizeElement.js';
 import { writeSvg } from '../svg/writeSvg.js';
 
 import type { PptxRasterRequest } from './types.js';
@@ -82,7 +82,14 @@ function setup(
     fontDeps: { brandFaces: [{ family: 'Instrument Sans', src: 'latin.woff2' }], fetchBytes },
     ...over,
   };
-  return { vectorize: createVectorizer(deps, { canPreview }), recordPage, fetchBytes };
+  const reader = createPptxSceneReader(deps, { canPreview });
+  return {
+    vectorize: createVectorizer(deps, { canPreview }),
+    describe: reader.describe,
+    reader,
+    recordPage,
+    fetchBytes,
+  };
 }
 
 const raster: SceneOp = {
@@ -382,5 +389,38 @@ describe('svgPicture', () => {
     expect(isWellFormedSvg('<svg xmlns="http://www.w3.org/2000/svg"><g></svg>')).toBe(false);
     expect(isWellFormedSvg('<html xmlns="http://www.w3.org/1999/xhtml"/>')).toBe(false);
     expect(isWellFormedSvg('')).toBe(false);
+  });
+});
+
+describe('createPptxSceneReader describe (#269)', () => {
+  it('reads out the lines of text an element draws, joined by a space, soft hyphens dropped', async () => {
+    const { describe: describeOf } = setup([
+      sceneOfItems(
+        item('sticker', null, textOp('Mehr Bus\u00adlinien'), textOp('für alle', { y: 140 }))
+      ),
+    ]);
+    expect(await describeOf(request('sticker'), 0)).toBe('Mehr Buslinien für alle');
+  });
+
+  it("gives a picture's alt text when it shows no words, and null for decoration", async () => {
+    const { describe: describeOf } = setup([
+      sceneOfItems(
+        { ...item('photo', null, fill(rect(0, 0, 40, 30), red)), alt: 'Ein Park' },
+        item('star', null, fill(rect(0, 0, 40, 30), red))
+      ),
+    ]);
+    expect(await describeOf(request('photo'), 0)).toBe('Ein Park');
+    expect(await describeOf(request('star'), 0)).toBeNull();
+    expect(await describeOf(request('missing'), 0)).toBeNull();
+  });
+
+  it('records a slide once for describing and vectorizing its elements', async () => {
+    const { reader, recordPage } = setup([
+      sceneOfItems(item('a', null, textOp('Hallo')), item('b', null, fill(rect(0, 0, 4, 4), red))),
+    ]);
+    await reader.describe(request('a'), 0);
+    await reader.vectorize(request('b'), 0);
+    await reader.describe(request('b'), 0);
+    expect(recordPage).toHaveBeenCalledTimes(1);
   });
 });
