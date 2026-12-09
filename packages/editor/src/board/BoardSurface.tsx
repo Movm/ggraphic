@@ -43,6 +43,7 @@ import {
 import { BOARD_DETAIL_ZOOM, BoardDetailContext, type BoardDetail } from './detail.js';
 import { BoardAccessPanel } from './BoardAccessPanel.js';
 import { BOARD_COLORS } from './boardColors.js';
+import { BOARD_DEFAULT_FONT_FAMILY, BoardFontContext } from './boardFont.js';
 import { contentBounds, stateItemBounds } from './contentBounds.js';
 import { boardElementEntries, boardElementLabel } from './elementList.js';
 import { connectorBetween, isConnectorTarget } from './kinds/connector.js';
@@ -83,7 +84,7 @@ import {
   useCanvasStore,
   useCanvasStoreSelector,
 } from '../stores/CanvasStoreProvider.js';
-import { EXPORT_HIDDEN_NAME } from '../utils/captureStage.js';
+import { EXPORT_HIDDEN_NAME, PAGE_ROOT_NAME } from '../utils/captureStage.js';
 import { ensureFontsReady } from '../utils/ensureFontsReady.js';
 import { PendingImagesContext, type ImageLoads } from '../utils/pendingImages.js';
 import { withInsertsOnTop } from '../utils/canvasLayerManager.js';
@@ -92,13 +93,14 @@ import { CANVAS_ITEM_NAME } from '../utils/deepSelect.js';
 import { ELEMENT_KINDS, findKindItem, hostElementKind, kindList } from '../utils/elementKinds.js';
 import { openTextEditor } from '../utils/textEditorOpeners.js';
 import { applyLayerSelection, type LayerSelectionChange } from '../utils/layerSelection.js';
-import { layerLabel, type LayerEntry } from '../utils/layerLabels.js';
+import { layerLabel, pictureAlt, type LayerEntry } from '../utils/layerLabels.js';
 import type { SelectionGeometry } from '../utils/canvasCommands.js';
 import type { CanvasItem } from '../utils/canvasLayerManager.js';
 
 import type { BaseCanvasState } from '../configs/factory/baseTypes.js';
 import type { AnyCanvasConfig } from '../configs/types.js';
 import type { OptionalCanvasActions } from '../hooks/useCanvasElementHandlers.js';
+import type { CanvasExportFontService } from '../hostServices.js';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type Konva from 'konva';
 import type * as Y from 'yjs';
@@ -138,8 +140,14 @@ export interface BoardChromeApi {
    * (then it exports what is drawn and logs a warning). Exports queue: they never overlap.
    */
   exportPng(opts?: { pixelRatio?: number; padding?: number }): Promise<Blob | null>;
-  /** The whole content as a one-page PDF (default padding 48); `null` for an empty board. */
-  exportPdf(opts?: { padding?: number }): Promise<Blob | null>;
+  /**
+   * The whole content as a one-page PDF (default padding 48); `null` for an empty board. Vector
+   * and tagged (`/Lang` from `lang`, `/Title` from `title`, a structure tree, the texts as text)
+   * when `fontFamily` has a file `exportFonts` (or a page `@font-face`) can supply; otherwise,
+   * and when the vector PDF cannot be made, a picture of the board as before. Queues like
+   * `exportPng`.
+   */
+  exportPdf(opts?: { padding?: number; lang?: string; title?: string }): Promise<Blob | null>;
 }
 
 export interface BoardSurfaceProps {
@@ -158,6 +166,17 @@ export interface BoardSurfaceProps {
   announce?: Announce;
   /** The host draws the toolbar and the zoom controls. */
   renderChrome(api: BoardChromeApi): ReactNode;
+  /**
+   * The family the board's own texts are drawn in (sticky notes, section titles, connector
+   * labels, new texts). The host loads it for the screen. Default `sans-serif`, which a PDF cannot
+   * embed: the board's PDF is then a picture.
+   */
+  fontFamily?: string;
+  /**
+   * The host's font files for the PDF export, asked first for `fontFamily` (TTF, OTF, WOFF or
+   * WOFF2). Without it the export looks in the page's `@font-face` rules.
+   */
+  exportFonts?: CanvasExportFontService | null;
 }
 
 const FALLBACK_SIZE = { width: 800, height: 600 };
@@ -272,6 +291,8 @@ interface BoardPageProps {
   readOnly: boolean;
   label: string;
   renderChrome: BoardSurfaceProps['renderChrome'];
+  fontFamily: string;
+  exportFonts: CanvasExportFontService | null;
 }
 
 /** How far an arrow key moves the selection is the editor's (1, with Shift 10); see `useCanvasKeyboardHandlers`. */
@@ -287,6 +308,8 @@ function BoardPage({
   readOnly,
   label,
   renderChrome,
+  fontFamily,
+  exportFonts,
 }: BoardPageProps) {
   type State = Record<string, unknown> & Partial<BaseCanvasState>;
   const store = useCanvasStore();
@@ -529,6 +552,7 @@ function BoardPage({
   const toolContext = (): BoardToolContext => ({
     camera: cameraRef.current,
     readOnly,
+    fontFamily,
     addElement: <K extends keyof BoardElementData>(
       kind: K,
       data: Omit<BoardElementData[K], 'id'>
@@ -863,12 +887,25 @@ function BoardPage({
         })
       ),
     exportPdf: (opts) =>
-      runExport((stage, exportOptions) =>
-        exportBoardPdf(stage, committedStateRef.current, {
+      runExport((stage, exportOptions) => {
+        const state = committedStateRef.current;
+        const items = model.sortedRenderList;
+        return exportBoardPdf(stage, state, {
           ...exportOptions,
           padding: opts?.padding ?? EXPORT_PADDING,
-        })
-      ),
+          ...(opts?.lang && { lang: opts.lang }),
+          ...(opts?.title && { title: opts.title }),
+          fontFamily,
+          fontDeps: exportFonts ? { host: exportFonts } : {},
+          labels: new Map(items.map((item) => [item.id, layerLabel(item, state)])),
+          alts: new Map(
+            items.flatMap((item) => {
+              const alt = pictureAlt(item, state);
+              return alt === null ? [] : [[item.id, alt] as const];
+            })
+          ),
+        });
+      }),
   };
 
   return (
@@ -914,18 +951,21 @@ function BoardPage({
           listening
         >
           <DotGrid camera={camera} size={size} host={containerRef} />
+          {/* Also the page root: the vector export records each element under it as an item. */}
           <Group
-            name={BOARD_CAMERA_NAME}
+            name={`${BOARD_CAMERA_NAME} ${PAGE_ROOT_NAME}`}
             x={-camera.x * camera.zoom}
             y={-camera.y * camera.zoom}
             scaleX={camera.zoom}
             scaleY={camera.zoom}
           >
             <BoardDetailContext.Provider value={detail}>
-              <CanvasScene
-                model={model}
-                visibleRect={exporting ? null : visibleWorldRect(camera, size)}
-              />
+              <BoardFontContext.Provider value={fontFamily}>
+                <CanvasScene
+                  model={model}
+                  visibleRect={exporting ? null : visibleWorldRect(camera, size)}
+                />
+              </BoardFontContext.Provider>
             </BoardDetailContext.Provider>
             {preview}
           </Group>
@@ -978,6 +1018,8 @@ export function BoardSurface({
   label,
   announce,
   renderChrome,
+  fontFamily = BOARD_DEFAULT_FONT_FAMILY,
+  exportFonts = null,
 }: BoardSurfaceProps) {
   const lastAnnouncedAt = useRef(0);
   const announcer = useMemo(
@@ -1031,6 +1073,8 @@ export function BoardSurface({
               readOnly={readOnly || pagesApi.readOnly}
               label={label}
               renderChrome={renderChrome}
+              fontFamily={fontFamily}
+              exportFonts={exportFonts}
             />
           </CanvasStoreProvider>
         ) : null}

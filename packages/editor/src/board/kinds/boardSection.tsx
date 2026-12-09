@@ -32,6 +32,7 @@ import { Group, Rect, Text, Transformer } from 'react-konva';
 import { PiSelectionPlus } from 'react-icons/pi';
 
 import { BOARD_COLORS } from '../boardColors.js';
+import { useBoardFontFamily } from '../boardFont.js';
 import { kindActionArgs } from '../kindActions.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool, type BoardTool } from '../tools.js';
 import { fillOf, type StickyColorId } from './stickyNote.js';
@@ -79,7 +80,6 @@ const DRAG_THRESHOLD = 8;
 const TITLE_HEIGHT = 56;
 const TITLE_PADDING = 16;
 const TITLE_FONT_SIZE = 28;
-const FONT_FAMILY = 'sans-serif';
 const DEFAULT_COLOR: StickyColorId = 'white';
 /** Kinds a section never carries: other sections, and connectors (they follow their ends). */
 const NOT_CARRIED = new Set(['boardSection', 'connector']);
@@ -155,6 +155,7 @@ function BoardSectionNode({
   onGeometry,
 }: NodeProps) {
   const locked = useIsItemLocked();
+  const fontFamily = useBoardFontFamily();
   const groupRef = useRef<Konva.Group>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const [editing, setEditing] = useState(false);
@@ -188,7 +189,7 @@ function BoardSectionNode({
     area.setAttribute('aria-label', messages().common.editText);
     Object.assign(area.style, {
       position: 'absolute',
-      fontFamily: FONT_FAMILY,
+      fontFamily,
       fontWeight: 'bold',
       color: BOARD_COLORS.stickyText,
       background: fill,
@@ -235,7 +236,7 @@ function BoardSectionNode({
         area.blur();
       }
     });
-  }, [section.title, section.width, fill, locked, onChange]);
+  }, [section.title, section.width, fill, fontFamily, locked, onChange]);
 
   useTextEditorOpener(section.id, edit);
 
@@ -321,7 +322,7 @@ function BoardSectionNode({
           text={section.title}
           fontSize={TITLE_FONT_SIZE}
           fontStyle="bold"
-          fontFamily={FONT_FAMILY}
+          fontFamily={fontFamily}
           fill={BOARD_COLORS.stickyText}
           ellipsis
           wrap="none"

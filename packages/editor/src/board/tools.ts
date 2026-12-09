@@ -63,6 +63,8 @@ export interface BoardPointerEvent {
 export interface BoardToolContext {
   camera: Camera;
   readOnly: boolean;
+  /** The family the board draws its texts in (`BoardSurfaceProps.fontFamily`); a new text takes it. */
+  fontFamily: string;
   /** Adds an element of a registered kind; returns its new id. A no-op returning '' when read-only. */
   addElement<K extends keyof BoardElementData>(
     kind: K,

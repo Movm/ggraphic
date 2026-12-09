@@ -17,6 +17,7 @@ import { PiNote } from 'react-icons/pi';
 import { v4 as uuid } from 'uuid';
 
 import { BOARD_COLORS } from '../boardColors.js';
+import { useBoardFontFamily } from '../boardFont.js';
 import { useBoardDetail } from '../detail.js';
 import { kindActionArgs } from '../kindActions.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool, type BoardTool } from '../tools.js';
@@ -68,7 +69,6 @@ const NOTE_SIZE = 200;
 const MIN_SIDE = 80;
 const PADDING = 16;
 const FONT_SIZE = 24;
-const FONT_FAMILY = 'sans-serif';
 const DEFAULT_COLOR: StickyColorId = 'yellow';
 
 /** A new note with the default look, centred on (`x`, `y`). */
@@ -138,6 +138,7 @@ interface NodeProps {
 function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: NodeProps) {
   const locked = useIsItemLocked();
   const detail = useBoardDetail();
+  const fontFamily = useBoardFontFamily();
   const groupRef = useRef<Konva.Group>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const [editing, setEditing] = useState(false);
@@ -170,7 +171,7 @@ function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: Node
     area.setAttribute('aria-label', messages().common.editText);
     Object.assign(area.style, {
       position: 'absolute',
-      fontFamily: FONT_FAMILY,
+      fontFamily,
       color: BOARD_COLORS.stickyText,
       background: fill,
       border: 'none',
@@ -216,7 +217,7 @@ function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: Node
         area.blur();
       }
     });
-  }, [note.text, note.width, note.height, fill, locked, onChange]);
+  }, [note.text, note.width, note.height, fill, fontFamily, locked, onChange]);
 
   useTextEditorOpener(note.id, edit);
 
@@ -264,7 +265,7 @@ function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: Node
             padding={PADDING}
             text={note.text}
             fontSize={FONT_SIZE}
-            fontFamily={FONT_FAMILY}
+            fontFamily={fontFamily}
             fill={BOARD_COLORS.stickyText}
             ellipsis
             listening={false}
