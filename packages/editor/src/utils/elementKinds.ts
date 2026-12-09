@@ -18,6 +18,7 @@ import type {
 } from '../hooks/useCanvasElementHandlers.js';
 import type { FloatingModuleState } from '../hooks/useFloatingModuleState.js';
 import type { Rect } from './coverFit.js';
+import type { ResizeScale } from '../resize/resizePageState.js';
 
 /** The element kinds a canvas holds beside the config's own elements, the host's included. */
 export type ElementKindName = Exclude<CanvasItem['type'], 'element'>;
@@ -172,6 +173,12 @@ export interface ElementKindRegistration<K extends HostElementKindName = HostEle
     fields: readonly (keyof CanvasAiCleanPatch)[];
     patch(patch: Partial<CanvasAiCleanPatch>, data: HostElementData<K>): KindPatch;
   };
+  /**
+   * The instance laid out for another canvas size (Größe ändern, `resizePageState`): `scale`
+   * says how the design maps onto the new canvas. Without it `scaleHostInstance` applies: x and y
+   * move, and width, height, fontSize, strokeWidth and cornerRadius grow with the design.
+   */
+  scale?(data: HostElementData<K>, scale: ResizeScale): HostElementData<K>;
   /** The kind on a PPTX slide; without it the list counts as an unknown key. */
   pptx?(data: HostElementData<K>, page: PptxBox): PptxItem | PptxItem[];
   /** Page-state keys the kind's templates keep beside the list; the page persists them. */

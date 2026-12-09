@@ -341,6 +341,11 @@ const DEVELOPER_ERRORS = [
   /^exportPagesPdf: the print mode needs /,
   /^the PDF writer did not finish within /,
   /^a cubic outline cannot be written as a TrueType glyph$/,
+  // Größe ändern: a format the host never registered, a canvas size that is no number and a resize
+  // the document did not take are wiring mistakes; the person is told by `resize.failed`.
+  /^Unknown canvas format /,
+  /^Cannot resize between canvas sizes /,
+  /^resize not applied$/,
 ];
 
 const isEditorUiFile = (rel: string) => !ALLOWED_FILES.some((re) => re.test(rel));

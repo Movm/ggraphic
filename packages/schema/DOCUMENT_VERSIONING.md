@@ -678,6 +678,26 @@ Not introduced: `meta.stateFormat`. The codec's names (`@ggraphic/core/ydoc`,
 `readStateKey`, `readState`, `writeStateKeys`) are public API under semver,
 not stored data.
 
+## Document format (`meta.format`)
+
+A document can carry its own canvas format: `meta.format`, a canvas format id such as `slide-16-9`.
+It is **additive and not versioned**: no `schemaVersion` bump, no migration step, no stamp. A client
+that does not know the key never reads it; one that does reads it as follows.
+
+- **Absent** (every document written so far): the format the host opens the document with applies,
+  as before.
+- **Present and registered**: it wins over the host's format. The page manager derives the format
+  the pages are laid out on from it, so every peer follows a change live (`useDocumentFormat`,
+  `observeDocumentFormat`). A value that is not a registered format id is ignored (the host's
+  applies), because its coordinates would fit no known size.
+- **Written** only by "Größe ändern" in place (`replaceDeck` with `format`): the resized page
+  states and the key go into ONE transaction under the tracked local origin, so one Undo brings
+  back both (`meta` is in the page undo manager's scope; every other writer of `meta`, seed, stamps
+  and lifts, runs under an untracked origin). The host persists the format itself
+  (`CanvasResizeService.persistFormat`) when it stores it outside the document.
+- A server-side writer that creates a document for a known format may set the key; it must not
+  rewrite it for a document that already has one.
+
 ## Deliberately left out
 
 - **Server-side writers and readers** (the reference host's sync-server

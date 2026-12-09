@@ -23,6 +23,13 @@ export const YDOC_KEYS = {
    * `CANVAS_DOCUMENT_VERSION`); absent = 1. Only ever raised.
    */
   schemaVersion: 'schemaVersion',
+  /**
+   * The document's format id in `meta` (a canvas format such as `post-portrait`); absent: the
+   * format the host opens the document with. Additive, no version bump: a client that does not
+   * know the key ignores it. Written by "Größe ändern" together with the resized pages, in one
+   * transaction.
+   */
+  format: 'format',
   /** Prefix of a host kind's version in `meta`: `kindVersion:<stateKey>`; absent = 1. */
   kindVersionPrefix: 'kindVersion:',
 

@@ -137,6 +137,13 @@ export interface CanvasEditorHostChrome {
   /** The share menu, opened from the host's bar and anchored at the top right. */
   shareOpen: boolean;
   onShareOpenChange: (open: boolean) => void;
+  /**
+   * „Größe ändern“ (when the host has a `resize` service): the popover opened from the host's bar
+   * and anchored at the top right, like the share menu. Without these the editor offers no Resize
+   * entry in a host-drawn bar.
+   */
+  resizeOpen?: boolean;
+  onResizeOpenChange?: (open: boolean) => void;
 }
 
 /** What `exportApiRef` exposes to the host. */

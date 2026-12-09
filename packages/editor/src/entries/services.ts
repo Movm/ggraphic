@@ -8,6 +8,8 @@ export {
 export {
   browserFileDelivery,
   type CanvasCarouselService,
+  type CanvasResizePage,
+  type CanvasResizeService,
   type CanvasExportFontService,
   type CanvasFeedbackService,
   type CanvasImageUrlService,

@@ -114,6 +114,7 @@ import { SelectionPill } from '../SelectionPill.js';
 import { PageThumbnailStrip, type PagePickerSlot } from '../PageThumbnailStrip.js';
 import { SlideNotesPanel } from '../SlideNotesPanel.js';
 import { AddPageButton } from '../AddPageButton.js';
+import { ResizePopover } from '../TopBar/ResizePopover.js';
 import { Toolbar } from '../Toolbar.js';
 import { hasObjectActions } from '../TopBar/ContextControls.js';
 import { ContextToolbar } from '../TopBar/ContextToolbar.js';
@@ -209,7 +210,7 @@ export function CanvasEditorShell(props: CanvasEditorProps) {
 
 function CanvasEditorInner({
   initialConfigId,
-  formatId,
+  formatId: hostFormatId,
   documentTitle,
   initialProps,
   onExport,
@@ -269,9 +270,11 @@ function CanvasEditorInner({
     pageOpStamps,
     isPreview,
     schemaRefusal,
+    formatId,
+    resizeDesign,
   } = usePageManager<string>({
     initialConfigId,
-    formatId,
+    formatId: hostFormatId,
     initialProps,
     maxPages,
     // Persisted page JSON: `parseInitialPages` only checks that `configId` is
@@ -1666,7 +1669,25 @@ function CanvasEditorInner({
   // chrome slots (title, sync indicator, presence). This keeps host chrome
   // visible during the pre-sync "Synchronisiere..." phase in collab mode,
   // when toolbarState is still null.
-  const showToolbar = toolbarState !== null || chromeLeft || chromeCenter || chromeRight;
+  // „Größe ändern“ needs the host's service, a document it may write, and (with a host-drawn bar)
+  // the host's open/close control.
+  const resizeService = services.resize;
+  const hostResize =
+    hostChrome?.onResizeOpenChange !== undefined
+      ? { open: hostChrome.resizeOpen ?? false, onOpenChange: hostChrome.onResizeOpenChange }
+      : undefined;
+  const resizeNode =
+    resizeService && resizeDesign && !readOnly && !isPreview && (!hostChrome || hostResize) ? (
+      <ResizePopover
+        formatId={formatId ?? DEFAULT_FORMAT_ID}
+        pages={pages}
+        service={resizeService}
+        resizeInPlace={resizeDesign}
+        {...(hostResize ? { hostControl: hostResize } : {})}
+      />
+    ) : null;
+  const showToolbar =
+    toolbarState !== null || chromeLeft || chromeCenter || chromeRight || resizeNode;
   const toolbarElement = showToolbar ? (
     <Toolbar
       canUndo={canUndo}
@@ -1674,6 +1695,7 @@ function CanvasEditorInner({
       handlers={toolbarHandlers}
       shareProps={toolbarState && showShare ? toolbarShareProps : undefined}
       chromeLeft={chromeLeft}
+      resize={resizeNode}
       chromeCenter={chromeCenter}
       chromeRight={chromeRight}
       suggestionInBar={isMobileWeb}
