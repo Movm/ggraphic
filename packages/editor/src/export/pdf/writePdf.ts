@@ -15,7 +15,9 @@
  *   and `cropMarkLines` are drawn in 100 % K.
  *
  * Tagged: text is marked content (`/P << /MCID n >> BDC`) with one `/P` structure element per
- * element of the scene, in draw order, under one `/Sect` per page and one `/Document`. An item with
+ * element of the scene under one `/Sect` per page and one `/Document`. The content stream keeps
+ * the drawing order; the structure elements of a page are in reading order (`readingOrder`: top
+ * to bottom, column by column), which is the order a screen reader follows. An item with
  * alt text (`SceneItem.alt`, a picture) is one `/Figure << /MCID n >> BDC` with a `/Figure`
  * structure element that carries the text as `/Alt`. Everything else (paths, pictures without alt
  * text, shadows, crop marks) is an `/Artifact`, which a screen reader skips. Text no embedded font
@@ -36,13 +38,15 @@
  */
 import { loadFontkit } from '../fonts/glyphs.js';
 import { cropMarkLines, MARK_STROKE_PT, pdfPageGeometry, type SizeMm } from '../printPdf.js';
+import { itemBounds } from '../scene/itemBounds.js';
 import { emptyReport, mergeReports } from '../scene/types.js';
 import { SLIDE_PDF_PAGE_PT } from '../slidesPdf.js';
 import { mostUsedFont, svgDefaultsFor } from '../svg/svgImageScene.js';
 import { ContentWriter, PageTags, type PageEnv, type RasterizeOps } from './pdfContent.js';
 import { fontkitForPdf } from './pdfFontkit.js';
-import { matrixOperands, normalHex, num } from './pdfGeometry.js';
+import { matrixOperands, normalHex, num, type Rect } from './pdfGeometry.js';
 import { PageResources, PdfAssets, type Ink } from './pdfResources.js';
+import { readingOrder } from './readingOrder.js';
 
 import type { PDFArray, PDFRef } from 'pdf-lib';
 import type { FontFileSet } from '../fonts/fontFiles.js';
@@ -135,13 +139,20 @@ export async function writePdf(
     content.raw(`${matrixOperands(layout.matrix)} cm`);
     // One structure element per item that drew marked content: a paragraph for text, its MCIDs in
     // the order the text was drawn; a figure for a picture with alt text, one MCID.
-    const tagged: { alt: string | null; actualText: string | null; mcids: number[] }[] = [];
+    const tagged: {
+      alt: string | null;
+      actualText: string | null;
+      mcids: number[];
+      box: Rect | null;
+    }[] = [];
     for (const item of scene.items) {
       env.elementId = item.elementId;
       if (item.alt) await content.figure(item.ops);
       else await content.ops(item.ops);
       const { mcids, actualText } = env.tags!.take();
-      if (mcids.length > 0) tagged.push({ alt: item.alt || null, actualText, mcids });
+      if (mcids.length > 0) {
+        tagged.push({ alt: item.alt || null, actualText, mcids, box: itemBounds(item) });
+      }
     }
     if (layout.print) content.raw('Q');
 
@@ -154,7 +165,9 @@ export async function writePdf(
     // Structure: `/Sect` for the page, a `/P` or `/Figure` for each tagged item; the parent tree
     // maps an MCID of the page back to its element.
     const section = context.nextRef();
-    const elements = tagged.map(({ alt, actualText, mcids }) => {
+    // In reading order, not drawing order: the MCIDs stay where they were drawn.
+    const read = readingOrder(tagged.map(({ box }) => box)).map((at) => tagged[at]!);
+    const elements = read.map(({ alt, actualText, mcids }) => {
       const element = context.obj({
         Type: 'StructElem',
         S: alt === null ? 'P' : 'Figure',
@@ -176,7 +189,7 @@ export async function writePdf(
     );
     sections.push(section);
     const byMcid: PDFRef[] = [];
-    tagged.forEach(({ mcids }, at) => mcids.forEach((mcid) => (byMcid[mcid] = elements[at]!)));
+    read.forEach(({ mcids }, at) => mcids.forEach((mcid) => (byMcid[mcid] = elements[at]!)));
     parents.push(context.obj(byMcid));
     page.node.set(lib.PDFName.of('StructParents'), lib.PDFNumber.of(index));
     page.node.set(lib.PDFName.of('Tabs'), lib.PDFName.of('S'));

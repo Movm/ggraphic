@@ -176,6 +176,45 @@ describe('tagged PDF', () => {
     expect(pdf.content(1)).toContain('/P << /MCID 0 >> BDC');
   });
 
+  it('orders the structure by reading order, column by column, not by drawing order', async () => {
+    const at = (value: string, x: number, y: number): SceneOp =>
+      textOp(value, { ...base({ matrix: [1, 0, 0, 1, x, 0] }), y });
+    // Drawn: the right column, then the left, the headline last. The lines of both columns are
+    // level with each other, so reading by rows alone would read them across.
+    const { pdf } = await write(
+      sceneOf(
+        item('bg', null, fill(rect(0, 0, 400, 300), solid('#eeeeee'))),
+        item('right-1', null, at('Ba', 200, 150)),
+        item('right-2', null, at('Bb', 200, 240)),
+        item('left-1', null, at('Aa', 0, 150)),
+        item('left-2', null, at('Ab', 0, 240)),
+        item('headline', null, at('Kopfzeile', 0, 70))
+      )
+    );
+    const root = pdf.doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
+    const section = root
+      .lookup(PDFName.of('K'), PDFDict)
+      .lookup(PDFName.of('K'), PDFArray)
+      .lookup(0, PDFDict);
+    const kids = section.lookup(PDFName.of('K'), PDFArray);
+    const paragraphs = Array.from({ length: kids.size() }, (_, i) => kids.lookup(i, PDFDict));
+    // MCIDs follow the drawing (Ba 0, Bb 1, Aa 2, Ab 3, headline 4); the structure is read
+    // headline, left column, right column.
+    expect(paragraphs.map((p) => pdf.number(p, 'K'))).toEqual([4, 2, 3, 0, 1]);
+    const content = pdf.content(0);
+    expect([...content.matchAll(/\/P << \/MCID (\d+) >> BDC/g)].map((m) => Number(m[1]))).toEqual([
+      0, 1, 2, 3, 4,
+    ]);
+    // The parent tree still maps each MCID to the element that holds it.
+    const mapped = root
+      .lookup(PDFName.of('ParentTree'), PDFDict)
+      .lookup(PDFName.of('Nums'), PDFArray)
+      .lookup(1, PDFArray);
+    for (const paragraph of paragraphs) {
+      expect(mapped.lookup(pdf.number(paragraph, 'K')!, PDFDict)).toBe(paragraph);
+    }
+  });
+
   it('marks the crop marks as a pagination artifact, and keeps the scene inside its clip', async () => {
     const { pdf } = await write(scene(), {
       mode: 'print',
