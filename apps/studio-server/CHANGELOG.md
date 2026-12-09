@@ -1,5 +1,12 @@
 # @ggraphic/studio-server
 
+## 0.1.0-alpha.32
+
+### Patch Changes
+
+- Updated dependencies [3dfcbbe]
+  - @ggraphic/core@0.1.0-alpha.9
+
 ## 0.1.0-alpha.31
 
 ## 0.1.0-alpha.30
