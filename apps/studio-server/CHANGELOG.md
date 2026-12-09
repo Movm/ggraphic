@@ -1,5 +1,7 @@
 # @ggraphic/studio-server
 
+## 0.1.0-alpha.33
+
 ## 0.1.0-alpha.32
 
 ### Patch Changes
