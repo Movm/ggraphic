@@ -23,3 +23,10 @@ export { fittedFontSize } from '../page/fitting.js';
 export { withHuggedPlates, HUG_ADAPTER } from '../page/hug.js';
 export { rememberLogoSize, logoSizeOf, measureLogo } from '../page/logoSize.js';
 export { type TextPreview } from '../hooks/useCanvasElementHandlers.js';
+export {
+  resizePageState,
+  resizeScale,
+  scaleHostInstance,
+  type ResizeScale,
+  type ResizeSize,
+} from '../resize/resizePageState.js';
