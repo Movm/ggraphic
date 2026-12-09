@@ -1,5 +1,13 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.30
+
+### Patch Changes
+
+- 7471b9f: Pin that undo and redo of a photo swap keep each alt text on its own photo: a history entry is the committed state, never the snapshot an action hands `saveToHistory`, so a host's hand-built snapshot needs no alt handling (#266).
+- 255f97a: Vector PDF: text that a picture shows keeps its words in three more places, and outlined text is read once. An SVG picture with `<text>` in it (a chart), drawn as shapes or as one picture, is a `/P` with its visible text as `/ActualText` instead of an `/Artifact`; `<title>`, `<desc>` and hidden text are left out. A foreign SVG with text, which the stage draws, keeps that text on its island. An element recorded as one island because of a filter or a canvas call the recorder does not know keeps its lines of text (`text`) too. The outline of a line drawn as fill and stroke is an `/Artifact`, so a screen reader no longer reads the line twice. `svgToScene` reports what each `<text>` says (`text`).
+- 559d70d: PPTX: a picture that stands in for text or has alt text is described for screen readers instead of being an unnamed picture. A text with a gradient fill, drawn as a picture, carries its words as the picture's `descr` (paragraphs and lines joined by a space, soft hyphens and markup dropped). A photo with alt text (`UserImageInstance.alt`, or a template picture's `altKey` such as the background photo) carries it as `descr`, native or rastered; a photo without stays declared decorative. Any other raster (an asset, a chart, a host kind) gets the words the stage draws in it, else its alt text, from the same recording the SVG pictures come from; without either, shape-like rasters stay decorative and the rest unmarked. New: `PptxImageItem.alt` and `PptxRasterRequest.alt` (optional), `WritePptxDeps.describe`, `BuildPptxModelOptions.alts` and `ExportPptxDeckOptions.alts`. The `descr` value is XML-escaped and keeps line breaks.
+
 ## 0.1.0-alpha.29
 
 ### Minor Changes
