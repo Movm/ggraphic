@@ -18,6 +18,20 @@
  *   and the `@font-face` it carries stays out of the file. A source the converter cannot read
  *   completely is inlined after all, and `report.unknownCalls` says its text was not outlined.
  *
+ * Accessibility: the root is a `graphics-document` (with `document` as the fallback role), named
+ * by a `<title>` when the export has a document title. Not `role="img"`: that would make every
+ * descendant presentational, the live `<text>` of editable mode and the labels below included.
+ * Each item says what it reads out, by the rules of the tagged PDF (`writePdf.ts`):
+ * - a picture with alt text (`SceneItem.alt`): `role="img"` and the alt text as `aria-label`;
+ * - an item that draws some of its text as no text (glyph outlines, a raster island whose op
+ *   carries `text`, an SVG picture whose text was outlined): `role="img"` and all of its words as
+ *   `aria-label`, lines a space apart and soft hyphens dropped (`spokenText`). The role makes the
+ *   item's live `<text>`, if any, presentational, so nothing is read twice;
+ * - an item whose text is all live `<text>`: nothing, the text is read as it is;
+ * - anything else (shapes, pictures without alt text, rasters without text): `aria-hidden`, as
+ *   the PDF makes it an `/Artifact`.
+ * The layer `<title>` of an item stays: it names the layer in a design tool.
+ *
  * Numbers have three decimals. The linear part of a matrix has six: a rotation that is off by
  * 0.0005 in its cosine moves a point 1000 px from the origin by half a pixel. The output depends
  * on nothing but the scene and the options: same input, same bytes.
@@ -34,6 +48,7 @@ import {
 } from './svgImageScene.js';
 import type { SvgToSceneDefaults } from './svgToScene.js';
 import { escapeXml, formatNumber, withoutIllegalXml } from './xml.js';
+import { spokenText, textLines } from '../scene/textLines.js';
 
 import type {
   ClipPath,
@@ -56,6 +71,8 @@ export interface WriteSvgOptions {
   fonts: ReadonlyMap<string, FontFileSet>;
   report: ExportReport;
   page: number;
+  /** The document title: the root's `<title>`, its accessible name. */
+  title?: string;
 }
 
 export function writeSvg(scene: ExportScene, options: WriteSvgOptions): string {
@@ -234,6 +251,11 @@ class SvgWriter {
   private inlined = 0;
   private elementId: string | null = null;
   private svgTextDefaults: SvgToSceneDefaults | null = null;
+  /** Of the item being written: whether it drew text as no text (outlines, pixels), or as `<text>`. */
+  private shapedText = false;
+  private liveText = false;
+  /** Of the item being written: the lines of each SVG picture whose text was outlined. */
+  private pictureText = new Map<SceneOp, readonly string[]>();
 
   constructor(
     private readonly scene: ExportScene,
@@ -243,6 +265,7 @@ class SvgWriter {
   write(): string {
     const body = this.scene.items.flatMap((item) => this.item(item));
     const { width, height } = this.scene;
+    const title = this.options.title?.trim();
     const root = el(
       'svg',
       {
@@ -251,8 +274,13 @@ class SvgWriter {
         viewBox: `0 0 ${num(width)} ${num(height)}`,
         width: num(width),
         height: num(height),
+        role: 'graphics-document document',
       },
-      [...(this.defs.length > 0 ? el('defs', {}, this.defs) : []), ...body]
+      [
+        ...(title ? el('title', {}, escapeXml(title)) : []),
+        ...(this.defs.length > 0 ? el('defs', {}, this.defs) : []),
+        ...body,
+      ]
     );
     return `${root.join('\n')}\n`;
   }
@@ -266,10 +294,25 @@ class SvgWriter {
     for (let n = 2; this.usedIds.has(id); n++) id = `${base}-${n}`;
     this.usedIds.add(id);
     const title = item.label ? el('title', {}, escapeXml(item.label)) : [];
-    return el('g', { id, 'data-element-id': item.elementId ?? undefined }, [
+    this.shapedText = false;
+    this.liveText = false;
+    this.pictureText = new Map();
+    const body = this.ops(item.ops);
+    return el('g', { id, 'data-element-id': item.elementId ?? undefined, ...this.reads(item) }, [
       ...title,
-      ...this.ops(item.ops),
+      ...body,
     ]);
+  }
+
+  /** What the item just written reads out (see the file header). */
+  private reads(item: SceneItem): Attrs {
+    const alt = item.alt?.trim();
+    if (alt) return { role: 'img', 'aria-label': alt };
+    if (this.shapedText) {
+      const words = spokenText(textLines(item.ops, (op) => this.pictureText.get(op)));
+      if (words !== '') return { role: 'img', 'aria-label': words };
+    }
+    return this.liveText ? {} : { 'aria-hidden': 'true' };
   }
 
   /**
@@ -333,6 +376,7 @@ class SvgWriter {
       }
       case 'raster':
         if (op.png) {
+          if (op.text?.length) this.shapedText = true;
           return el('image', {
             x: num(op.x),
             y: num(op.y),
@@ -420,6 +464,7 @@ class SvgWriter {
       // inner half of the stroke band would be painted twice and come out darker than on canvas.
       const grows = run.file.fakeBold && op.mode === 'fill' && paint['fill'] !== undefined;
       if (d === '') continue;
+      this.shapedText = true;
       if (!grows) {
         parts.push((extra) => el('path', { d, ...paint, ...extra }));
         continue;
@@ -458,6 +503,7 @@ class SvgWriter {
   ): string[] {
     const run = withoutIllegalXml(whole);
     if (run.text === '') return [];
+    this.liveText = true;
     return el(
       'text',
       {
@@ -490,6 +536,7 @@ class SvgWriter {
       const inlined = inlineSvg(image.markup, `i${this.inlined}-`);
       if (inlined) {
         this.inlined++;
+        if (svgHasText(image.markup)) this.liveText = true;
         return this.nestedSvg(op, image, inlined, common);
       }
     }
@@ -504,7 +551,7 @@ class SvgWriter {
    */
   private outlinedSvg(op: ImageOp, source: SvgSource): string[] | null {
     this.svgTextDefaults ??= svgDefaultsFor(this.options.fonts, mostUsedFont([this.scene]));
-    const { group, unsupported } = svgImageGroup(op, source, this.svgTextDefaults, []);
+    const { group, unsupported, text } = svgImageGroup(op, source, this.svgTextDefaults, []);
     if (unsupported.length > 0) {
       this.options.report.unknownCalls.push({
         page: this.options.page,
@@ -513,6 +560,7 @@ class SvgWriter {
       });
       return null;
     }
+    this.pictureText.set(op, text);
     return this.ops([group]);
   }
 

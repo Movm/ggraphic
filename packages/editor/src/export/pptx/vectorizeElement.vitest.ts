@@ -287,7 +287,7 @@ describe('createVectorizer', () => {
 
     const answer = await vectorize(request('a'), 0);
 
-    expect(answer?.svg).toMatch(/^<svg [^>]*viewBox="0 0 40 30" width="80" height="60">/);
+    expect(answer?.svg).toMatch(/^<svg [^>]*viewBox="0 0 40 30" width="80" height="60"[ >]/);
   });
 
   it('answers null for an element with a shadow, which the PNG has baked in', async () => {
@@ -355,7 +355,7 @@ describe('createVectorizer', () => {
 
     expect(await vectorize(request('a'), 0)).toBeNull();
     expect(canPreview).toHaveBeenCalledTimes(1);
-    expect(canPreview.mock.calls[0]![0]).toMatch(/^<svg [^>]*width="20" height="20">/);
+    expect(canPreview.mock.calls[0]![0]).toMatch(/^<svg [^>]*width="20" height="20"[ >]/);
   });
 
   it('keeps a preview within what a canvas can hold, however large the element', async () => {

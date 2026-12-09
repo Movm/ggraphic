@@ -1309,6 +1309,7 @@ interface VectorExportOptions {  // from packages/editor/src/export/vectorExport
   text: "outlines" | "editable"
   transparent: boolean
   filenameBase: string
+  title?: string | undefined
 }
 interface VectorExportResult {  // from packages/editor/src/export/vectorExport.ts (type-only export)
   blob: Blob
@@ -1335,6 +1336,7 @@ interface WriteSvgOptions {  // from packages/editor/src/export/svg/writeSvg.ts 
   fonts: ReadonlyMap<string, FontFileSet>
   report: ExportReport
   page: number
+  title?: string | undefined
 }
 function zipPageImages(dataUrls: string[]) => Blob  // from packages/editor/src/utils/zipPageImages.ts
 ```
