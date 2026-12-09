@@ -14,6 +14,7 @@ import { CANVAS_ITEM_ID_ATTR, CANVAS_ITEM_NAME } from '../../utils/deepSelect.js
 import { PAGE_ROOT_NAME, withSelectionChromeHidden } from '../../utils/captureStage.js';
 import { IDENTITY } from './matrix.js';
 import { RecordingSceneCanvas } from './recordingCanvas.js';
+import { textLines } from './textLines.js';
 import {
   emptyReport,
   type ExportReport,
@@ -124,40 +125,56 @@ function recordItem(node: Konva.Node, page: PageContext): SceneItem | null {
 }
 
 function recordOps(node: Konva.Node, page: PageContext, elementId: string | null): SceneOp[] {
-  const island = (reason: RasterReason): SceneOp[] => {
+  const cached = cachedNodes(node);
+  const unknown = new Set<string>();
+  const record = () => {
+    const canvas = new RecordingSceneCanvas({
+      width: page.width,
+      height: page.height,
+      pixelRatio: page.pixelRatio,
+      page: page.page,
+      measure: page.measure,
+      onUnknown: (call) => unknown.add(call),
+    });
+    // Konva takes an element's opacity from all of its ancestors; the layer above the page is not
+    // part of the page.
+    canvas.getContext()._opacityRoot = page.layer;
+    drawFromSource(cached, canvas.recorder, () => node.drawScene(canvas, page.layer));
+    return canvas.collect();
+  };
+  // The element as one island. What it was drawn from still says which words the pixels show.
+  const island = (reason: RasterReason, ops: readonly SceneOp[]): SceneOp[] => {
     page.report.rasterIslands.push({ page: page.page, elementId, reason });
-    return [rasterIsland(node.getClientRect({ relativeTo: page.layer }), reason, node)];
+    const box = node.getClientRect({ relativeTo: page.layer });
+    return [rasterIsland(box, reason, node, textLines(ops))];
   };
 
-  const cached = cachedNodes(node);
-  // A filter works on pixels; there is nothing to record from.
-  if (cached.some((cachedNode) => (cachedNode.filters() ?? []).length > 0)) return island('filter');
+  // A filter works on pixels; there is nothing to record from but the text. The stage draws the
+  // node from its cache, so drawing it from its source is only asked for that: a failure costs
+  // the words, not the island.
+  if (cached.some((cachedNode) => (cachedNode.filters() ?? []).length > 0)) {
+    let ops: SceneOp[] = [];
+    try {
+      ops = record();
+    } catch {
+      // no text, still the island
+    }
+    return island('filter', ops);
+  }
 
-  const unknown = new Set<string>();
-  const canvas = new RecordingSceneCanvas({
-    width: page.width,
-    height: page.height,
-    pixelRatio: page.pixelRatio,
-    page: page.page,
-    measure: page.measure,
-    onUnknown: (call) => unknown.add(call),
-  });
-  // Konva takes an element's opacity from all of its ancestors; the layer above the page is not
-  // part of the page.
-  canvas.getContext()._opacityRoot = page.layer;
-  drawFromSource(cached, canvas.recorder, () => node.drawScene(canvas, page.layer));
-
-  if (unknown.size === 0) return canvas.collect();
+  const ops = record();
+  if (unknown.size === 0) return ops;
   for (const call of unknown) {
     page.report.unknownCalls.push({ page: page.page, elementId, call });
   }
-  return island('unsupported-call');
+  return island('unsupported-call', ops);
 }
 
 function rasterIsland(
   box: { x: number; y: number; width: number; height: number },
   reason: RasterReason,
-  node: Konva.Node
+  node: Konva.Node,
+  text: string[]
 ): SceneOp {
   return {
     kind: 'raster',
@@ -172,6 +189,7 @@ function rasterIsland(
     nodeRef: node,
     reason,
     ...box,
+    ...(text.length > 0 && { text }),
   };
 }
 
