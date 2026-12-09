@@ -229,7 +229,8 @@ export async function exportBoardPdf(
       mode: 'digital',
       format: {
         id: 'board',
-        label: 'Board',
+        // Never shown: the format only sizes the page.
+        label: '',
         description: '',
         group: 'board',
         category: 'digital',
