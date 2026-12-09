@@ -98,6 +98,8 @@ export interface PptxImageItem extends PptxPlaced {
   fit: 'cover' | 'stretch';
   /** Kreisförmig zugeschnitten (quadratische Box). */
   rounding: boolean;
+  /** The picture's alt text (`pictureAlt`), the slide object's `descr`. Absent: decoration. */
+  alt?: string;
 }
 
 export type PptxChartType = 'bar' | 'line' | 'area' | 'pie' | 'doughnut';
@@ -154,6 +156,12 @@ export interface PptxRasterRequest {
    * Box ist eine Schätzung — der Writer nimmt die Maße des Knotens.
    */
   boxExact: boolean;
+  /**
+   * What a screen reader reads for the picture, as its `descr`: the words of a text drawn as one
+   * (lines joined by a space), or the alt text of a picture. Absent: the model knows none; the
+   * writer may still ask the stage (`WritePptxDeps.describe`).
+   */
+  alt?: string;
 }
 
 export type PptxItem =

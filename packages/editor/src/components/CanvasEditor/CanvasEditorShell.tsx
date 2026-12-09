@@ -61,7 +61,7 @@ import { AutoSaveStoreProvider } from '../../stores/useAutoSaveStore.js';
 import { Skeleton } from '../../ui/skeleton.js';
 import { cn } from '../../utils/cn.js';
 import { ensureFontsReady } from '../../utils/ensureFontsReady.js';
-import { sameLayerEntries } from '../../utils/layerLabels.js';
+import { sameLayerEntries, templatePictureAlts } from '../../utils/layerLabels.js';
 import Konva from 'konva';
 import React, {
   useCallback,
@@ -718,6 +718,10 @@ function CanvasEditorInner({
           (await refs[slideIndex]?.current?.rasterizeElement(elementId)) ?? null,
         // What the PNG rasters of shapes, icons and frames can be as SVG instead.
         vector: vectorDeps(format, brandOfDeck(deck)),
+        // A template picture's alt text sits under the key its element names (`altKey`).
+        alts: deck.map((page) =>
+          templatePictureAlts(loadedConfigs.get(page.configId)?.elements ?? [], page.state)
+        ),
         ...(documentTitle ? { title: documentTitle } : {}),
         ...(brand ? { brand } : {}),
         ...(onProgress ? { onProgress } : {}),

@@ -263,3 +263,82 @@ describe('buildPptxModel brand', () => {
     expect(own).toMatchObject({ highlight: '#FFFFFF', color: PACK_B.markers.ink });
   });
 });
+
+describe('buildPptxModel picture descriptions (#269)', () => {
+  const page = (state: Record<string, unknown>, options = {}) =>
+    buildPptxModel([state as never], format, options).slides[0]!.items;
+  const gradient = {
+    type: 'linear',
+    angle: 90,
+    stops: [
+      { offset: 0, color: '#005538' },
+      { offset: 1, color: '#8abd24' },
+    ],
+  };
+
+  it('gives a gradient text drawn as a picture its words: lines by a space, no soft hyphens or markup', () => {
+    const [item] = page({
+      additionalTexts: [
+        {
+          id: 't1',
+          text: 'Klima**schutz** für\nalle Ge\u00admein\u00adden',
+          type: 'body',
+          x: 0,
+          y: 0,
+          width: 600,
+          fontSize: 100,
+          fontFamily: 'Raleway',
+          fill: '#005538',
+          fillGradient: gradient,
+        },
+      ],
+    });
+    expect(item).toMatchObject({
+      kind: 'raster',
+      reason: 'text-gradient',
+      alt: 'Klimaschutz für alle Gemeinden',
+    });
+  });
+
+  const photo = (extra: Partial<UserImageInstance> = {}): UserImageInstance => ({
+    id: 'p1',
+    src: 'data:image/png;base64,AAAA',
+    fileName: 'p.png',
+    x: 0,
+    y: 0,
+    width: 400,
+    height: 300,
+    rotation: 0,
+    scale: 1,
+    opacity: 1,
+    ...extra,
+  });
+
+  it('carries the alt text of an own picture, native or rastered, and none without', () => {
+    expect(page({ userImageInstances: [photo({ alt: ' Ein Foto ' })] })[0]).toMatchObject({
+      kind: 'image',
+      alt: 'Ein Foto',
+    });
+    expect(
+      page({ userImageInstances: [photo({ alt: 'Ein Foto', grayscale: true })] })[0]
+    ).toMatchObject({ kind: 'raster', reason: 'image-adjusted', alt: 'Ein Foto' });
+    expect(page({ userImageInstances: [photo({ alt: '  ' })] })[0]).not.toHaveProperty('alt');
+    expect(page({ userImageInstances: [photo()] })[0]).not.toHaveProperty('alt');
+  });
+
+  it('carries the alt text the host gives for a template picture: the background photo', () => {
+    const background = {
+      backgroundMode: 'image',
+      hasBackgroundImage: true,
+      currentImageSrc: 'photo.png',
+    };
+    const alts = [new Map([['background-image', 'Ein Park']])];
+    expect(page(background, { alts })[0]).toMatchObject({ kind: 'image', alt: 'Ein Park' });
+    expect(page({ ...background, imageScale: 2 }, { alts })[0]).toMatchObject({
+      kind: 'raster',
+      reason: 'background-adjusted',
+      alt: 'Ein Park',
+    });
+    expect(page(background)[0]).not.toHaveProperty('alt');
+  });
+});

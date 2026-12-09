@@ -16,10 +16,15 @@
  * The SVG is checked before it is answered (`svgPicture.ts`): pptxgenjs makes its PNG preview
  * together with the rest of the media, and one SVG that fails there loses the whole deck. Anything
  * that goes wrong answers null, which is the PNG path.
+ *
+ * The same recording also says what the element reads out (`describe`): the lines of text it draws,
+ * else a picture's alt text. A PPTX picture carries that as its `descr`, as a tagged PDF carries
+ * a raster's text as `/ActualText` (#269).
  */
 import { itemBounds } from '../scene/itemBounds.js';
 import { rebaseOps } from '../scene/rebaseOps.js';
 import { resolveScene } from '../scene/resolveScene.js';
+import { textLines } from '../scene/textLines.js';
 import { emptyReport, type ExportScene, type SceneItem, type SceneOp } from '../scene/types.js';
 import { formatNumber } from '../svg/xml.js';
 import { writeSvg } from '../svg/writeSvg.js';
@@ -69,6 +74,20 @@ function sizeForPreview(svg: string, width: number, height: number): string {
   );
 }
 
+/** What a raster reads out, from the stage: its words, else its alt text; null: nothing. */
+export type Describe = (request: PptxRasterRequest, slideIndex: number) => Promise<string | null>;
+
+/** A scene item's words, as a tagged PDF's `/ActualText`: lines joined by a space, no soft hyphens. */
+function wordsOf(item: SceneItem): string | null {
+  const words = textLines(item.ops)
+    .map((line) => line.replaceAll('\u00ad', ''))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (words !== '') return words;
+  return item.alt?.trim() || null;
+}
+
 export interface VectorizeOptions {
   /** Whether a browser decodes this SVG and lets a canvas export it. Default: `canPreviewSvg`. */
   canPreview?: (svg: string) => Promise<boolean>;
@@ -76,8 +95,16 @@ export interface VectorizeOptions {
 
 export function createVectorizer(
   deps: VectorExportDeps,
-  { canPreview = canPreviewSvg }: VectorizeOptions = {}
+  options: VectorizeOptions = {}
 ): Vectorize {
+  return createPptxSceneReader(deps, options).vectorize;
+}
+
+/** `vectorize` and `describe` on one recording per slide. */
+export function createPptxSceneReader(
+  deps: VectorExportDeps,
+  { canPreview = canPreviewSvg }: VectorizeOptions = {}
+): { vectorize: Vectorize; describe: Describe } {
   // One cache for the export: a face used by several elements is read once.
   const fontDeps: FontSourceDeps = { ...deps.fontDeps, cache: deps.fontDeps.cache ?? new Map() };
   const slides = new Map<number, Promise<ExportScene | null>>();
@@ -124,7 +151,7 @@ export function createVectorizer(
     return { svg, box };
   };
 
-  return async (request, slideIndex) => {
+  const vectorize: Vectorize = async (request, slideIndex) => {
     try {
       const scene = await sceneOf(slideIndex);
       const item = scene?.items.find((candidate) => candidate.elementId === request.elementId);
@@ -140,4 +167,16 @@ export function createVectorizer(
       return null;
     }
   };
+
+  const describe: Describe = async (request, slideIndex) => {
+    try {
+      const scene = await sceneOf(slideIndex);
+      const item = scene?.items.find((candidate) => candidate.elementId === request.elementId);
+      return item ? wordsOf(item) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  return { vectorize, describe };
 }

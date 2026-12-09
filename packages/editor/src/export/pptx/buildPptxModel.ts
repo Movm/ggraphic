@@ -43,6 +43,7 @@ import type {
   PptxChartItem,
   PptxDeckModel,
   PptxItem,
+  PptxParagraph,
   PptxRasterReason,
   PptxRasterRequest,
   PptxShadow,
@@ -63,6 +64,11 @@ export interface BuildPptxModelOptions {
   measure?: PptxMeasureText;
   /** Das Paket des Dokuments, für Textmarker ohne Stil der Vorlage; ohne: das aktive. */
   brand?: BrandPack;
+  /**
+   * Per page, the alt texts of its template pictures by element id (`pictureAlt`, which reads
+   * `altKey`): the template, not the page state, names the key. Without: those pictures have none.
+   */
+  alts?: ReadonlyArray<ReadonlyMap<string, string>>;
 }
 
 /** Schlüssel, die `buildPptxModel` liest. */
@@ -187,9 +193,29 @@ function raster(
   elementId: string,
   placement: Placement,
   reason: PptxRasterReason,
-  boxExact = true
+  boxExact = true,
+  alt: string | null = null
 ): PptxRasterRequest {
-  return { kind: 'raster', elementId, ...placement, reason, boxExact };
+  return { kind: 'raster', elementId, ...placement, reason, boxExact, ...(alt ? { alt } : {}) };
+}
+
+/** An alt text worth writing: trimmed, not empty. */
+function altOf(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+/**
+ * The words of a text, as a picture of it reads them out: the shown runs (no markup), paragraphs
+ * and lines joined by a space, soft hyphens dropped — as the tagged PDF's `/ActualText`.
+ */
+function textWords(paragraphs: readonly PptxParagraph[]): string | null {
+  const words = paragraphs
+    .map((paragraph) => paragraph.runs.map((run) => run.text).join(''))
+    .join(' ')
+    .replaceAll('\u00ad', '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return words === '' ? null : words;
 }
 
 function shadowOf(source: {
@@ -323,7 +349,9 @@ function mapText(
   );
   const local = { x: 0, y: 0, width: text.width, height: lines * text.fontSize * lineHeight };
   const placement = place(text, text.rotation || 0, scale, scale, local);
-  if (text.fillGradient) return raster(text.id, placement, 'text-gradient');
+  if (text.fillGradient) {
+    return raster(text.id, placement, 'text-gradient', true, textWords(paragraphs));
+  }
   return {
     kind: 'text',
     id: text.id,
@@ -496,7 +524,8 @@ function isAdjusted(image: ImageAdjustments): boolean {
   );
 }
 
-function mapUserImage(image: UserImageInstance): PptxItem {
+function mapUserImage(image: UserImageInstance, templateAlt: string | null): PptxItem {
+  const alt = templateAlt ?? altOf(image.alt);
   const scale = image.scale || 1;
   const placement = place(image, image.rotation || 0, scale, scale, {
     x: 0,
@@ -517,7 +546,7 @@ function mapUserImage(image: UserImageInstance): PptxItem {
     image.notch ||
     hasCorners(image.cornerRadius)
   ) {
-    return raster(image.id, placement, 'image-adjusted');
+    return raster(image.id, placement, 'image-adjusted', true, alt);
   }
   return {
     kind: 'image',
@@ -527,6 +556,7 @@ function mapUserImage(image: UserImageInstance): PptxItem {
     src: image.src,
     fit: image.fit === 'cover' ? 'cover' : 'stretch',
     rounding: image.mask === 'kreis',
+    ...(alt ? { alt } : {}),
   };
 }
 
@@ -601,7 +631,11 @@ const BACKGROUND_COLOR_ID = 'background-color';
 const BACKGROUND_IMAGE_ID = 'background-image';
 
 /** Das Hintergrundfoto: nativ nur unbearbeitet, mittig, ganzflächig — sonst gerastert. */
-function mapBackgroundPhoto(state: PptxPageState, page: PptxBox): PptxItem | null {
+function mapBackgroundPhoto(
+  state: PptxPageState,
+  page: PptxBox,
+  alt: string | null
+): PptxItem | null {
   const src = state.currentImageSrc;
   if (state.backgroundMode !== 'image' || !state.hasBackgroundImage || typeof src !== 'string') {
     return null;
@@ -622,7 +656,15 @@ function mapBackgroundPhoto(state: PptxPageState, page: PptxBox): PptxItem | nul
     opacity === 1 &&
     !strip &&
     !(adjustments && isAdjusted(adjustments));
-  if (!plain) return raster(BACKGROUND_IMAGE_ID, { box: page, rotation: 0 }, 'background-adjusted');
+  if (!plain) {
+    return raster(
+      BACKGROUND_IMAGE_ID,
+      { box: page, rotation: 0 },
+      'background-adjusted',
+      true,
+      alt
+    );
+  }
   return {
     kind: 'image',
     id: BACKGROUND_IMAGE_ID,
@@ -632,6 +674,7 @@ function mapBackgroundPhoto(state: PptxPageState, page: PptxBox): PptxItem | nul
     src,
     fit: 'cover',
     rounding: false,
+    ...(alt ? { alt } : {}),
   };
 }
 
@@ -640,7 +683,8 @@ function buildSlide(
   format: CanvasFormat,
   measure: PptxMeasureText,
   pageNumber: number,
-  brand?: BrandPack
+  brand?: BrandPack,
+  alts: ReadonlyMap<string, string> = new Map()
 ): PptxSlideModel {
   const page: PptxBox = { x: 0, y: 0, width: format.width, height: format.height };
   const carried = carryInstanceState(state as Record<string, unknown>);
@@ -697,7 +741,7 @@ function buildSlide(
   for (const pill of carried.pillBadgeInstances) add(pill.id, () => mapPill(pill, measure));
   for (const image of carried.userImageInstances) {
     // An empty photo slot shows a placeholder in the editor only.
-    if (image.src) add(image.id, () => mapUserImage(image));
+    if (image.src) add(image.id, () => mapUserImage(image, altOf(alts.get(image.id))));
   }
   for (const chart of carried.chartInstances) add(chart.id, () => mapChart(chart));
 
@@ -725,7 +769,7 @@ function buildSlide(
   // Die Hintergrund-Ebenen der Freeform-Config. Stehen sie nicht in
   // `layerOrder`, liegen sie zuunterst (`buildSortedRenderList`); `moveLayerTo`
   // schreibt sie aber mit hinein, dann gilt ihre Stelle dort.
-  const background = mapBackgroundPhoto(state, page);
+  const background = mapBackgroundPhoto(state, page, altOf(alts.get(BACKGROUND_IMAGE_ID)));
   const items: PptxItem[] = [];
   if (background && !ordered.includes(BACKGROUND_IMAGE_ID)) items.push(background);
   for (const id of ordered) {
@@ -766,7 +810,7 @@ export function buildPptxModel(
   return {
     page: { width: format.width, height: format.height },
     slides: pages.map((state, index) =>
-      buildSlide(state, format, measure, index + 1, options.brand)
+      buildSlide(state, format, measure, index + 1, options.brand, options.alts?.[index])
     ),
   };
 }

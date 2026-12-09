@@ -9,7 +9,7 @@ import { emptyReport } from '../scene/types.js';
 import { createVectorizer } from './vectorizeElement.js';
 import { writePptx } from './writePptx.js';
 
-import type { PptxDeckModel, PptxRasterRequest } from './types.js';
+import type { PptxDeckModel, PptxImageItem, PptxRasterRequest } from './types.js';
 
 const model: PptxDeckModel = {
   page: { width: 1920, height: 1080 },
@@ -357,7 +357,7 @@ describe('writePptx accessibility', () => {
     ...placed,
   });
 
-  const picture = (id: string): PptxDeckModel['slides'][number]['items'][number] => ({
+  const picture = (id: string): PptxImageItem => ({
     kind: 'image',
     id,
     src: 'photo.png',
@@ -366,10 +366,7 @@ describe('writePptx accessibility', () => {
     ...placed,
   });
 
-  const raster = (
-    elementId: string,
-    reason: PptxRasterRequest['reason']
-  ): PptxDeckModel['slides'][number]['items'][number] => ({
+  const raster = (elementId: string, reason: PptxRasterRequest['reason']): PptxRasterRequest => ({
     kind: 'raster',
     elementId,
     box,
@@ -426,6 +423,63 @@ describe('writePptx accessibility', () => {
     expect(propsOf(xml!, 'mystery')).not.toContain(DECORATIVE);
     expect(propsOf(xml!, 'chart')).not.toContain(DECORATIVE);
     expect(xml).not.toContain(DECORATIVE);
+  });
+
+  // #269: a picture that stands in for text reads out the text; one with alt text, the alt text.
+  const ESCAPED = 'Klimaschutz &amp; „Grün&quot; &lt;jetzt&gt; – Größe';
+  const RAW = 'Klimaschutz & „Grün" <jetzt> – Größe';
+
+  it('describes a text drawn as a picture with its words, escaped, and not as decoration', async () => {
+    const [xml] = await slidesOf(modelOf([{ ...raster('gradient', 'text-gradient'), alt: RAW }]));
+    const props = propsOf(xml!, 'gradient');
+    expect(props).toContain(`descr="${ESCAPED}"`);
+    expect(props).not.toContain(DECORATIVE);
+  });
+
+  it('describes a picture with alt text, native or rastered, and declares the rest decoration', async () => {
+    const [xml] = await slidesOf(
+      modelOf([
+        { ...picture('photo'), alt: RAW },
+        { ...raster('edited', 'image-adjusted'), alt: 'Ein Foto' },
+        picture('plain'),
+        raster('ornament', 'image-adjusted'),
+      ])
+    );
+    expect(propsOf(xml!, 'photo')).toContain(`descr="${ESCAPED}"`);
+    expect(propsOf(xml!, 'photo')).not.toContain(DECORATIVE);
+    expect(propsOf(xml!, 'edited')).toContain('descr="Ein Foto"');
+    expect(propsOf(xml!, 'edited')).not.toContain(DECORATIVE);
+    for (const name of ['plain', 'ornament']) {
+      expect(propsOf(xml!, name), name).toContain(DECORATIVE);
+      expect(propsOf(xml!, name), name).not.toContain('descr=');
+    }
+  });
+
+  it('asks the stage for the words of a raster the model cannot describe', async () => {
+    const asked: string[] = [];
+    const { blob } = await writePptx(
+      modelOf([
+        raster('sticker', 'asset'),
+        raster('ico', 'icon'),
+        { ...raster('known', 'text-gradient'), alt: 'Aus dem Modell' },
+      ]),
+      {
+        rasterize: async () => ({ dataUrl: PNG_DATA_URL, box }),
+        loadImage: async () => null,
+        describe: async (request) => {
+          asked.push(request.elementId);
+          return request.elementId === 'sticker' ? 'Wir & "ihr"' : null;
+        },
+      }
+    );
+    const xml = strFromU8(
+      unzipSync(new Uint8Array(await blob.arrayBuffer()))['ppt/slides/slide1.xml']!
+    );
+    expect(asked).toEqual(['sticker', 'ico']);
+    expect(propsOf(xml, 'sticker')).toContain('descr="Wir &amp; &quot;ihr&quot;"');
+    expect(propsOf(xml, 'sticker')).not.toContain(DECORATIVE);
+    expect(propsOf(xml, 'ico')).toContain(DECORATIVE);
+    expect(propsOf(xml, 'known')).toContain('descr="Aus dem Modell"');
   });
 
   it('marks per slide, and finds names that need XML escaping', async () => {

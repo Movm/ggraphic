@@ -10,7 +10,7 @@ import { type BrandPack } from '@ggraphic/core';
 import { measureTextWidthWithFont } from '../../utils/textUtils.js';
 
 import { buildPptxModel, type PptxPageState } from './buildPptxModel.js';
-import { createVectorizer } from './vectorizeElement.js';
+import { createPptxSceneReader } from './vectorizeElement.js';
 import { writePptx, type PptxLoadedImage, type PptxRasterImage } from './writePptx.js';
 
 import type { PptxRasterRequest } from './types.js';
@@ -86,6 +86,11 @@ export interface ExportPptxDeckOptions {
    * stays for the rest. Each slide is recorded once, and only if one of its elements asks.
    */
   vector?: VectorExportDeps;
+  /**
+   * Per page, the alt texts of its template pictures by element id (`pictureAlt`): a picture with
+   * one gets it as its description, one without is declared decoration.
+   */
+  alts?: ReadonlyArray<ReadonlyMap<string, string>>;
   title?: string;
   /** Das Paket des Dokuments (`FullCanvasConfig.brand`); ohne: das aktive. */
   brand?: BrandPack;
@@ -97,6 +102,7 @@ export async function exportPptxDeck({
   format,
   rasterizeElement,
   vector,
+  alts,
   title,
   brand,
   onProgress,
@@ -104,11 +110,13 @@ export async function exportPptxDeck({
   const model = buildPptxModel(pages, format, {
     measure: measureTextWidthWithFont,
     ...(brand ? { brand } : {}),
+    ...(alts ? { alts } : {}),
   });
+  const scene = vector ? createPptxSceneReader(vector) : null;
   const { blob } = await writePptx(model, {
     rasterize: (request: PptxRasterRequest, slideIndex: number) =>
       rasterizeElement(slideIndex, request.elementId),
-    ...(vector ? { vectorize: createVectorizer(vector) } : {}),
+    ...(scene ? { vectorize: scene.vectorize, describe: scene.describe } : {}),
     loadImage: loadPptxImage,
     ...(title ? { title } : {}),
     ...(onProgress ? { onProgress } : {}),

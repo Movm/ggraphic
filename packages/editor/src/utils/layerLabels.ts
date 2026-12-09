@@ -147,6 +147,22 @@ export function pictureAlt(item: CanvasItem, state: Record<string, unknown>): st
   return typeof alt === 'string' && alt.trim() !== '' ? alt.trim() : null;
 }
 
+/**
+ * The alt texts of a template's pictures on a page, by element id: what `pictureAlt` gives each
+ * image element. For an export that reads the page state without the stage (PPTX).
+ */
+export function templatePictureAlts(
+  elements: readonly CanvasElementConfig[],
+  state: Record<string, unknown>
+): Map<string, string> {
+  return new Map(
+    elements.flatMap((element) => {
+      const alt = pictureAlt({ id: element.id, type: 'element', data: element }, state);
+      return alt === null ? [] : [[element.id, alt] as const];
+    })
+  );
+}
+
 /** Der Name eines Elements, mit „, gesperrt“, wenn es gesperrt ist. */
 export function layerLabel(item: CanvasItem, state: Record<string, unknown>): string {
   const label = kindLabel(item, state);
