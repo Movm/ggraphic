@@ -75,6 +75,7 @@ import React, {
 } from 'react';
 
 import { shareImageText } from '../../configs/shareSection.js';
+import { type SharePage } from '../../sidebar/components/AltTextField.js';
 import { exportPptxDeck } from '../../export/pptx/exportPptxDeck.js';
 import {
   exportPrintPdf,
@@ -146,6 +147,7 @@ import { getMobileSelectionArea } from './mobileSelectionArea.js';
 import { PageWrapper } from './PageWrapper.js';
 
 import type { BrandPack } from '@ggraphic/core';
+import { stripInlineMarks } from '@ggraphic/schema';
 import type { CanvasEditorExportApi, CanvasEditorProps, PageWrapperProps } from './types.js';
 import type { SidebarTabId } from '../../sidebar/types.js';
 import type {
@@ -1267,47 +1269,64 @@ function CanvasEditorInner({
     activePageRef: pageDomRefsRef.current[currentPageIndex],
   });
 
-  // Share all pages via native share (Web Share API with multiple files)
-  const shareAllPages = useCallback(async () => {
-    const route = fileDelivery.pickShareRoute();
-    if (route === null) return;
-    let dataUrls: string[];
-    try {
-      dataUrls = await exportAllPages();
-    } catch (error) {
-      console.error('[CanvasEditor] share-all export failed:', error);
-      return;
-    }
-    if (dataUrls.length === 0) return;
+  // Share all pages via native share (Web Share API with multiple files). `text`
+  // is the post text, with each page's alt text when the person ticked it.
+  const shareAllPages = useCallback(
+    async (text?: string) => {
+      const route = fileDelivery.pickShareRoute();
+      if (route === null) return;
+      let dataUrls: string[];
+      try {
+        dataUrls = await exportAllPages();
+      } catch (error) {
+        console.error('[CanvasEditor] share-all export failed:', error);
+        return;
+      }
+      if (dataUrls.length === 0) return;
 
-    if (route === 'native-host') {
-      dataUrls.forEach((dataUrl, i) =>
-        fileDelivery.shareDataUrlViaNativeHost(
-          dataUrl,
-          `${filenamePrefix}-${messages().export.pageFile}-${i + 1}.png`,
-          {
-            title: shareTitle,
-          }
-        )
+      if (route === 'native-host') {
+        dataUrls.forEach((dataUrl, i) =>
+          fileDelivery.shareDataUrlViaNativeHost(
+            dataUrl,
+            `${filenamePrefix}-${messages().export.pageFile}-${i + 1}.png`,
+            // One post: the text rides on the first page only.
+            { title: shareTitle, ...(i === 0 && text ? { text } : {}) }
+          )
+        );
+        return;
+      }
+
+      const files = await Promise.all(
+        dataUrls.map(async (dataUrl, i) => {
+          const blob = await (await fetch(dataUrl)).blob();
+          return new File([blob], `${filenamePrefix}-${messages().export.pageFile}-${i + 1}.png`, {
+            type: 'image/png',
+          });
+        })
       );
-      return;
-    }
 
-    const files = await Promise.all(
-      dataUrls.map(async (dataUrl, i) => {
-        const blob = await (await fetch(dataUrl)).blob();
-        return new File([blob], `${filenamePrefix}-${messages().export.pageFile}-${i + 1}.png`, {
-          type: 'image/png',
-        });
-      })
-    );
+      const shareText = text ? { text } : {};
+      if (navigator.canShare?.({ files })) {
+        await navigator.share({ files, title: shareTitle, ...shareText });
+      } else {
+        await navigator.share({ title: shareTitle, ...shareText });
+      }
+    },
+    [exportAllPages, fileDelivery, filenamePrefix, shareTitle]
+  );
 
-    if (navigator.canShare?.({ files })) {
-      await navigator.share({ files, title: shareTitle });
-    } else {
-      await navigator.share({ title: shareTitle });
-    }
-  }, [exportAllPages, fileDelivery, filenamePrefix, shareTitle]);
+  // Every page with its text, for one alt-text field per page in both share panels.
+  const getSharePages = useCallback(
+    (): SharePage[] =>
+      serializeDeck(pagesDoc).map((page, i) => ({
+        key: page.id,
+        imageText:
+          shareImageText(loadedConfigs.get(page.configId)?.sections.share ?? null, page.state) ??
+          stripInlineMarks(typeof page.state.headline === 'string' ? page.state.headline : ''),
+        current: i === currentPageIndex,
+      })),
+    [pagesDoc, loadedConfigs, currentPageIndex]
+  );
 
   // Share props for sidebar (used by share section)
   const shareProps = useMemo(
@@ -1339,12 +1358,14 @@ function CanvasEditorInner({
       pageCount,
       onDownloadAllZip: downloadAllAsZip,
       onShareAllPages: shareAllPages,
+      getSharePages,
       isMultiExporting,
       exportProgress,
       exportError: multiExportError,
       exportNotice: multiExportNotice,
     }),
     [
+      getSharePages,
       pageCount,
       downloadAllAsZip,
       shareAllPages,
@@ -1512,6 +1533,7 @@ function CanvasEditorInner({
   const toolbarShareProps = useMemo(
     () => ({
       getPhotoCredit,
+      getSharePages,
       onCaptureCanvas: handleCaptureCanvas,
       onDownload: handleDownload,
       onNavigateToGallery: noop,
@@ -1557,6 +1579,7 @@ function CanvasEditorInner({
     }),
     [
       getPhotoCredit,
+      getSharePages,
       isSlideDeck,
       handleDownloadPptx,
       handleDownloadSvg,

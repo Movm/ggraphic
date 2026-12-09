@@ -20,10 +20,12 @@ export interface AutoSaveState {
   /** Re-runs the last auto-save attempt. Registered by useCanvasAutoSave. */
   retryAutoSave: (() => void) | null;
   /**
-   * Alt text the person typed for the exported image; `null` = follow the
-   * canvas-text suggestion. Session-only, shared by sidebar and top-bar share.
+   * Alt text the person typed per page, keyed by page id; a page without an
+   * entry follows its canvas-text suggestion. Session-only, shared by sidebar
+   * and top-bar share. One text per page, because each page is its own image
+   * once posted (WCAG 1.1.1).
    */
-  shareAltText: string | null;
+  shareAltTexts: Record<string, string>;
   /** Whether the alt text goes into the shared post text; off unless ticked. */
   shareAltTextInCaption: boolean;
 }
@@ -34,7 +36,7 @@ export interface AutoSaveActions {
   setLastAutoSavedImageSrc: (src: string | null) => void;
   setDirty: (dirty: boolean) => void;
   setRetryAutoSave: (retry: (() => void) | null) => void;
-  setShareAltText: (text: string | null) => void;
+  setShareAltText: (pageKey: string, text: string) => void;
   setShareAltTextInCaption: (include: boolean) => void;
   clearAutoSaveState: () => void;
 }
@@ -58,7 +60,7 @@ export function createAutoSaveStore(options: CreateAutoSaveStoreOptions = {}) {
     lastAutoSavedImageSrc: null,
     isDirty: false,
     retryAutoSave: null,
-    shareAltText: null,
+    shareAltTexts: {},
     shareAltTextInCaption: false,
 
     setAutoSaveStatus: (status) => set({ autoSaveStatus: status }),
@@ -66,7 +68,8 @@ export function createAutoSaveStore(options: CreateAutoSaveStoreOptions = {}) {
     setLastAutoSavedImageSrc: (src) => set({ lastAutoSavedImageSrc: src }),
     setDirty: (dirty) => set({ isDirty: dirty }),
     setRetryAutoSave: (retry) => set({ retryAutoSave: retry }),
-    setShareAltText: (text) => set({ shareAltText: text }),
+    setShareAltText: (pageKey, text) =>
+      set((s) => ({ shareAltTexts: { ...s.shareAltTexts, [pageKey]: text } })),
     setShareAltTextInCaption: (include) => set({ shareAltTextInCaption: include }),
     clearAutoSaveState: () =>
       set({
@@ -75,7 +78,7 @@ export function createAutoSaveStore(options: CreateAutoSaveStoreOptions = {}) {
         lastAutoSavedImageSrc: null,
         isDirty: false,
         retryAutoSave: null,
-        shareAltText: null,
+        shareAltTexts: {},
         shareAltTextInCaption: false,
       }),
   }));

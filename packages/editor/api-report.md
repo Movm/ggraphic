@@ -2238,7 +2238,7 @@ interface AutoSaveActions {  // from packages/editor/src/stores/createAutoSaveSt
   setLastAutoSavedImageSrc: (src: string | null) => void
   setDirty: (dirty: boolean) => void
   setRetryAutoSave: (retry: (() => void) | null) => void
-  setShareAltText: (text: string | null) => void
+  setShareAltText: (pageKey: string, text: string) => void
   setShareAltTextInCaption: (include: boolean) => void
   clearAutoSaveState: () => void
 }
@@ -2248,7 +2248,7 @@ interface AutoSaveState {  // from packages/editor/src/stores/createAutoSaveStor
   lastAutoSavedImageSrc: string | null
   isDirty: boolean
   retryAutoSave: (() => void) | null
-  shareAltText: string | null
+  shareAltTexts: Record<string, string>
   shareAltTextInCaption: boolean
 }
 type AutoSaveStatus = "error" | "saved" | "idle" | "saving"  // from packages/editor/src/stores/createAutoSaveStore.ts (type-only export)

@@ -13,33 +13,76 @@ export function composeAltText(canvasText: string): string {
   return `${messages().sidebar.altText.suggestion(text)}${/[.!?]$/.test(text) ? '' : '.'}`;
 }
 
-/** Hängt die Bildbeschreibung als eigene Zeile an; ein geleertes Feld hängt nichts an. */
-export function withAltText(shareText: string, altText: string): string {
-  const alt = altText.trim();
-  if (!alt) return shareText;
-  const line = `Bildbeschreibung: ${alt}`;
-  return shareText ? `${shareText}\n${line}` : line;
+/** One page of the design as the share panel describes it. */
+export interface SharePage {
+  /** Stable per page (the page id): the key the page's alt text is kept under. */
+  key: string;
+  /** The page's text without inline marks; the suggestion is built from it. */
+  imageText: string;
+  /** The page on screen, the one „share this page“ sends. */
+  current?: boolean;
+}
+
+/** Without a host list the panel knows one page: its own text. */
+export function singleSharePage(imageText: string): SharePage[] {
+  return [{ key: 'page', imageText, current: true }];
+}
+
+/** A page with the alt text it carries: the person's edit, else the suggestion. */
+export interface PageAltText {
+  key: string;
+  /** 1-based, as the page is labelled. */
+  pageNumber: number;
+  text: string;
+  current: boolean;
 }
 
 /**
- * The alt text for the exported image: the person's edit, else the suggestion
- * from the canvas text. The edit lives in the per-editor store, so the sidebar
- * and the top-bar share read and write the same value.
+ * The alt text of every page. The edits live in the per-editor store, keyed by
+ * page, so the sidebar and the top-bar share read and write the same values and
+ * a text stays with its page when another page is edited.
  */
-export function useShareAltText(imageText: string): [string, (value: string) => void] {
+export function useShareAltTexts(pages: SharePage[]): {
+  alts: PageAltText[];
+  setAlt: (key: string, text: string) => void;
+} {
   const storeApi = useAutoSaveStoreApi();
-  const edited = useAutoSaveStore((s) => s.shareAltText);
-  const set = (value: string) => storeApi.getState().setShareAltText(value);
-  return [edited ?? composeAltText(imageText), set];
+  const edited = useAutoSaveStore((s) => s.shareAltTexts);
+  const alts = pages.map((page, i) => ({
+    key: page.key,
+    pageNumber: i + 1,
+    text: edited[page.key] ?? composeAltText(page.imageText),
+    current: page.current ?? pages.length === 1,
+  }));
+  const setAlt = (key: string, text: string) => storeApi.getState().setShareAltText(key, text);
+  return { alts, setAlt };
 }
 
 /**
- * The alt text that goes into the shared post text: only when the person ticked
- * „Bildbeschreibung im Beitragstext mitschicken" (off by default), else empty.
+ * Hängt die Bildbeschreibungen als eigene Zeilen an; ein geleertes Feld hängt
+ * nichts an. Mehrere Seiten tragen ihre Nummer, damit jede Beschreibung bei
+ * ihrem Bild landet.
  */
-export function useCaptionAltText(altText: string): string {
+export function withAltTexts(shareText: string, alts: readonly PageAltText[]): string {
+  const t = messages().sidebar.altText;
+  const lines = alts
+    .filter((alt) => alt.text.trim())
+    .map((alt) =>
+      alts.length > 1
+        ? t.captionPageLine(alt.pageNumber, alt.text.trim())
+        : t.captionLine(alt.text.trim())
+    );
+  if (lines.length === 0) return shareText;
+  return [shareText, ...lines].filter(Boolean).join('\n');
+}
+
+/**
+ * The alt texts that go into the shared post text: only when the person ticked
+ * „Bildbeschreibung im Beitragstext mitschicken" (off by default), else none.
+ */
+export function useCaptionAltTexts(alts: PageAltText[]): PageAltText[] {
   const include = useAutoSaveStore((s) => s.shareAltTextInCaption);
-  return include ? altText : '';
+  return include ? alts : [];
 }
 
 interface AltTextFieldProps {
@@ -47,15 +90,44 @@ interface AltTextFieldProps {
   onChange: (value: string) => void;
   /** Own copy button; off where the surrounding page copies the whole post text. */
   showCopy?: boolean;
+  /** Field label; the default names one image, a page list names the page. */
+  label?: string;
+  /**
+   * A hint shown once above a list of fields; the field then points at it and
+   * draws neither its own hint nor the caption checkbox.
+   */
+  sharedHintId?: string;
 }
 
-export function AltTextField({ value, onChange, showCopy = true }: AltTextFieldProps) {
+/** „Bildbeschreibung im Beitragstext mitschicken“, once per panel. */
+function CaptionAltToggle() {
   const t = useMessages();
-  const fieldId = useId();
-  const hintId = useId();
-  const announce = useAnnounce();
   const storeApi = useAutoSaveStoreApi();
   const inCaption = useAutoSaveStore((s) => s.shareAltTextInCaption);
+  return (
+    <label className="flex min-h-6 items-center gap-2 text-sm text-foreground cursor-pointer">
+      <input
+        type="checkbox"
+        checked={inCaption}
+        onChange={(e) => storeApi.getState().setShareAltTextInCaption(e.target.checked)}
+        className="size-4 accent-primary-600 cursor-pointer"
+      />
+      {t.sidebar.altText.sendWithPost}
+    </label>
+  );
+}
+
+export function AltTextField({
+  value,
+  onChange,
+  showCopy = true,
+  label,
+  sharedHintId,
+}: AltTextFieldProps) {
+  const t = useMessages();
+  const fieldId = useId();
+  const ownHintId = useId();
+  const announce = useAnnounce();
 
   // Ohne Clipboard-API (WebView, unsicherer Ursprung) oder bei verweigertem
   // Zugriff hört die Person, dass nichts kopiert wurde.
@@ -71,28 +143,24 @@ export function AltTextField({ value, onChange, showCopy = true }: AltTextFieldP
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={fieldId} className="text-xs font-semibold text-foreground">
-        {t.sidebar.altText.label}
+        {label ?? t.sidebar.altText.label}
       </label>
       <textarea
         id={fieldId}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-describedby={hintId}
+        aria-describedby={sharedHintId ?? ownHintId}
         rows={4}
         className={`w-full resize-y rounded-lg border border-[var(--editor-border)] bg-[var(--editor-surface)] p-2 text-sm ${MOBILE_INPUT_TEXT} text-[var(--editor-text)] leading-snug`}
       />
-      <p id={hintId} className="m-0 text-xs text-foreground-muted leading-snug">
-        {t.sidebar.altText.hint}
-      </p>
-      <label className="flex min-h-6 items-center gap-2 text-sm text-foreground cursor-pointer">
-        <input
-          type="checkbox"
-          checked={inCaption}
-          onChange={(e) => storeApi.getState().setShareAltTextInCaption(e.target.checked)}
-          className="size-4 accent-primary-600 cursor-pointer"
-        />
-        {t.sidebar.altText.sendWithPost}
-      </label>
+      {!sharedHintId && (
+        <>
+          <p id={ownHintId} className="m-0 text-xs text-foreground-muted leading-snug">
+            {t.sidebar.altText.hint}
+          </p>
+          <CaptionAltToggle />
+        </>
+      )}
       {showCopy && (
         <button
           type="button"
@@ -103,6 +171,52 @@ export function AltTextField({ value, onChange, showCopy = true }: AltTextFieldP
           {t.sidebar.altText.copy}
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * One alt-text field per page (WCAG 1.1.1): each page is its own image once
+ * posted, so one text for the whole design describes none of them. A single
+ * page keeps the one field it always had.
+ */
+export function ShareAltTextFields({
+  alts,
+  onChange,
+  showCopy = true,
+}: {
+  alts: PageAltText[];
+  onChange: (key: string, text: string) => void;
+  showCopy?: boolean;
+}) {
+  const t = useMessages();
+  const hintId = useId();
+  if (alts.length === 1) {
+    const [only] = alts as [PageAltText];
+    return (
+      <AltTextField
+        value={only.text}
+        onChange={(text) => onChange(only.key, text)}
+        showCopy={showCopy}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <p id={hintId} className="m-0 text-xs text-foreground-muted leading-snug">
+        {t.sidebar.altText.hint}
+      </p>
+      {alts.map((alt) => (
+        <AltTextField
+          key={alt.key}
+          value={alt.text}
+          onChange={(text) => onChange(alt.key, text)}
+          showCopy={showCopy}
+          label={t.sidebar.altText.pageLabel(alt.pageNumber)}
+          sharedHintId={hintId}
+        />
+      ))}
+      <CaptionAltToggle />
     </div>
   );
 }

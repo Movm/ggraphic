@@ -19,10 +19,12 @@ import { IoCheckmarkOutline, IoShareOutline } from 'react-icons/io5';
 
 import { DownloadNotice } from '../../components/DownloadNotice.js';
 import {
-  AltTextField,
-  useCaptionAltText,
-  useShareAltText,
-  withAltText,
+  ShareAltTextFields,
+  singleSharePage,
+  useCaptionAltTexts,
+  useShareAltTexts,
+  withAltTexts,
+  type SharePage,
 } from '../components/AltTextField.js';
 import { SubsectionTabBar } from '../SubsectionTabBar.js';
 import { EDITOR_SCOPE } from '../../ui/editorScope.js';
@@ -41,7 +43,10 @@ export interface GenericShareSectionProps {
   canvasType: string;
   pageCount?: number;
   onDownloadAllZip?: () => Promise<void>;
-  onShareAllPages?: () => Promise<void>;
+  /** Shares every page; `text` is the post text, with each page's alt text when ticked. */
+  onShareAllPages?: (text?: string) => Promise<void>;
+  /** Every page with its text: one alt-text field per page. Without it one field from {@link imageText}. */
+  getSharePages?: () => SharePage[];
   isMultiExporting?: boolean;
   exportProgress?: { current: number; total: number };
   exportError?: string | null;
@@ -128,14 +133,25 @@ function DownloadShareSubsection({
   pageCount = 1,
   onDownloadAllZip,
   onShareAllPages,
+  getSharePages,
   isMultiExporting = false,
   exportProgress,
   exportError,
   exportNotice,
 }: Omit<GenericShareSectionProps, 'canvasType'>) {
   const t = useMessages();
-  const [altText, setAltText] = useShareAltText(imageText);
-  const captionAltText = useCaptionAltText(altText);
+  // Read on every render: a page's text changes without the page list changing.
+  const hostPages = getSharePages?.() ?? [];
+  const { alts, setAlt } = useShareAltTexts(
+    hostPages.length > 0 ? hostPages : singleSharePage(imageText)
+  );
+  const captionAlts = useCaptionAltTexts(alts);
+  // „Diese Seite teilen“ carries that page's alt text, „Alle Seiten“ every page's.
+  const pageShareText = withAltTexts(
+    canvasText,
+    captionAlts.filter((alt) => alt.current)
+  );
+  const allPagesShareText = withAltTexts(canvasText, captionAlts);
   const [downloadState, setDownloadState] = useState<'idle' | 'capturing' | 'success'>('idle');
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [isSharing, setIsSharing] = useState(false);
@@ -211,7 +227,7 @@ function DownloadShareSubsection({
       if (shareRoute === 'native-host') {
         fileDelivery.shareDataUrlViaNativeHost(imageToShare, fileName, {
           title,
-          text: withAltText(canvasText, captionAltText),
+          text: pageShareText,
         });
       } else {
         const blob = await (await fetch(imageToShare)).blob();
@@ -220,12 +236,12 @@ function DownloadShareSubsection({
         if (navigator.canShare?.({ files: [file] })) {
           await navigator.share({
             files: [file],
-            text: withAltText(canvasText, captionAltText),
+            text: pageShareText,
             title,
           });
         } else {
           await navigator.share({
-            text: withAltText(canvasText, captionAltText),
+            text: pageShareText,
             title,
           });
         }
@@ -242,8 +258,7 @@ function DownloadShareSubsection({
     }
   }, [
     exportedImage,
-    canvasText,
-    captionAltText,
+    pageShareText,
     captureCanvasImage,
     shareDropdown,
     publishDraftIfNeeded,
@@ -256,7 +271,7 @@ function DownloadShareSubsection({
     if (!onShareAllPages) return;
     setIsSharing(true);
     try {
-      await onShareAllPages();
+      await onShareAllPages(allPagesShareText);
       setShareSuccess(true);
       setTimeout(() => setShareSuccess(false), 2000);
     } catch (err) {
@@ -266,7 +281,7 @@ function DownloadShareSubsection({
     } finally {
       setIsSharing(false);
     }
-  }, [onShareAllPages, shareDropdown]);
+  }, [onShareAllPages, shareDropdown, allPagesShareText]);
 
   const handleShareClick = useCallback(async () => {
     if (isMultiPage && onShareAllPages) {
@@ -404,7 +419,7 @@ function DownloadShareSubsection({
         )}
       </div>
 
-      <AltTextField value={altText} onChange={setAltText} />
+      <ShareAltTextFields alts={alts} onChange={setAlt} />
 
       {isMultiExporting && exportProgress && exportProgress.total > 0 && (
         <div className="relative w-full h-6 bg-editor-tile rounded-full overflow-hidden">
@@ -505,6 +520,7 @@ export function GenericShareSection({
   pageCount,
   onDownloadAllZip,
   onShareAllPages,
+  getSharePages,
   isMultiExporting,
   exportProgress,
   exportError,
@@ -531,6 +547,7 @@ export function GenericShareSection({
             pageCount={pageCount}
             onDownloadAllZip={onDownloadAllZip}
             onShareAllPages={onShareAllPages}
+            getSharePages={getSharePages}
             isMultiExporting={isMultiExporting}
             exportProgress={exportProgress}
             exportError={exportError}
@@ -561,6 +578,7 @@ export function GenericShareSection({
       pageCount,
       onDownloadAllZip,
       onShareAllPages,
+      getSharePages,
       isMultiExporting,
       exportProgress,
       exportError,
