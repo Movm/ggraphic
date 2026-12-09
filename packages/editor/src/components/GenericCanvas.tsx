@@ -512,7 +512,9 @@ function GenericCanvasWithRef<
 
   // An edit on this page that replaces a picture drops its alt text (`clearReplacedPictureAlts`):
   // the setters every edit goes through, the actions' included, apply it. A remote state and a
-  // restored history entry are taken as they are.
+  // restored history entry are taken as they are. An entry needs no rule of its own: every save
+  // snapshots the committed state, which came through these setters, and never the snapshot an
+  // action hands `saveToHistory` (#266).
   const setStateWrapper = useCallback(
     (partial: Partial<TState> | ((prev: TState) => TState)) => {
       setStateRaw((prev) => {

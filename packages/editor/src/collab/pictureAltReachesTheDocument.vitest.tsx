@@ -101,6 +101,39 @@ describe('picture alt text in the shared document (#258)', () => {
     expect(alt(pageState(a))).toBe('');
   });
 
+  it('undo and redo of a photo swap keep each text on its own photo (#266)', async () => {
+    const { a, flush, clientA, both } = await twoClients();
+    await describePicture(clientA, 'background-image', 'Ein Wald im Nebel');
+    await flush();
+
+    // `setCurrentImageSrc` hands `saveToHistory` an entry it built itself from the state before
+    // the swap: the new photo with the old text.
+    await act(async () => {
+      const setSrc = clientA.live.actions.setCurrentImageSrc as (
+        file: File | null,
+        url?: string
+      ) => void;
+      setSrc(new File(['x'], 'neu.jpg', { type: 'image/jpeg' }), 'https://example.org/neu.jpg');
+    });
+    await flush();
+    expect(alt(clientA.live.state)).toBe('');
+
+    await act(async () => {
+      clientA.ref.current!.undo!();
+    });
+    await flush();
+    expect(clientA.live.state.currentImageSrc).toBe(PHOTO);
+    expectEveryView(both, alt, 'Ein Wald im Nebel');
+
+    await act(async () => {
+      clientA.ref.current!.redo!();
+    });
+    await flush();
+    expect(clientA.live.state.currentImageSrc).toBe('https://example.org/neu.jpg');
+    expectEveryView(both, alt, '');
+    expect(alt(pageState(a))).toBe('');
+  });
+
   it('replacing an own image clears its alt on every view', async () => {
     const { flush, clientA, both } = await twoClients();
     await describePicture(clientA, OWN.id, 'Ein Feld');
