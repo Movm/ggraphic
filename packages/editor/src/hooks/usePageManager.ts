@@ -18,7 +18,10 @@ import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { v4 as uuid } from 'uuid';
 import * as Y from 'yjs';
 
+import { useDocumentFormat } from '../collab/useDocumentFormat.js';
 import { readPages } from '../collab/pagesDoc.js';
+import { getCanvasFormat, getCanvasFormatOrDefault } from '../formats/index.js';
+import { resizePageState } from '../resize/resizePageState.js';
 import { extractInheritablePageState, type PageInheritance } from '../configs/pageInheritance.js';
 import { messages } from '../i18n/catalogue.js';
 import { getTemplate, type TemplateId } from '../templates/registry.js';
@@ -169,6 +172,20 @@ export interface UsePageManagerReturn<TId extends string = TemplateId> {
   discardReplaceDeck: () => void;
   /** Replace a deck's pages as ONE page-level undo step; null before the doc syncs. */
   replaceDeck: YjsPagesApi['replaceDeck'] | null;
+  /**
+   * The format the pages are laid out on: the document's own (`meta.format`, live) when it has one,
+   * else the one the host passed.
+   */
+  formatId: string | undefined;
+  /**
+   * Größe ändern in place: every page's state is laid out for `formatId` and the document's format
+   * is set, in ONE undo step. `override` gives a page the host recomposed its own state instead of
+   * the generic scaling. Validated before anything is written; `false` when nothing can be
+   * written (not synced, read-only) or the format is already the document's. Throws on a format
+   * that is not registered.
+   */
+  resizeDesign:
+    ((formatId: string, override?: ReadonlyMap<string, Record<string, unknown>>) => boolean) | null;
   canUndoPageOp: boolean;
   canRedoPageOp: boolean;
   /** Stamps of the page ops Undo/Redo would reach, see `YjsPagesApi['pageOpStamps']`. */
@@ -205,7 +222,7 @@ const noPageOpStamps: YjsPagesApi['pageOpStamps'] = () => ({ undo: null, redo: n
 
 export function usePageManager<TId extends string = TemplateId>({
   initialConfigId,
-  formatId,
+  formatId: hostFormatId,
   initialProps,
   maxPages = 10,
   initialPages,
@@ -216,6 +233,7 @@ export function usePageManager<TId extends string = TemplateId>({
   announceRef.current = announce;
   // Config cache - loaded configs are stored here to avoid re-fetching
   const configCacheRef = useRef<Map<TId, FullCanvasConfig>>(new Map());
+  const cacheFormatRef = useRef<string | undefined>(hostFormatId);
   const [isLoadingConfig, setIsLoadingConfig] = useState(false);
 
   // Non-collab editors own a local Y.Doc so page structure, undo and page
@@ -229,6 +247,11 @@ export function usePageManager<TId extends string = TemplateId>({
 
   const ydoc = collaborative?.ydoc ?? (localDocRef.current as Y.Doc);
   const isSynced = collaborative ? collaborative.isSynced : true;
+
+  // The document's own format (Größe ändern) wins over the one the host opened it with. An id this
+  // build does not know falls back to the host's: its coordinates would not fit any known size.
+  const docFormat = useDocumentFormat(ydoc);
+  const formatId = docFormat !== null && getCanvasFormat(docFormat) ? docFormat : hostFormatId;
 
   // What a mounted page writes back for a state it receives (GenericCanvas
   // rebuilds it through createInitialState, useEmitHostStateChanges re-emits
@@ -365,6 +388,11 @@ export function usePageManager<TId extends string = TemplateId>({
    */
   const getConfigForPage = useCallback(
     async (configId: TId): Promise<FullCanvasConfig> => {
+      // Configs are laid out on the document's format: a resize drops what was loaded for the old.
+      if (cacheFormatRef.current !== formatId) {
+        configCacheRef.current.clear();
+        cacheFormatRef.current = formatId;
+      }
       const cached = configCacheRef.current.get(configId);
       if (cached) {
         return cached;
@@ -378,7 +406,8 @@ export function usePageManager<TId extends string = TemplateId>({
       try {
         // Der Loader liefert FullCanvasConfig<any, any> für heterogene Configs.
         const config = (await loadCanvasConfig(configId, formatId)) as FullCanvasConfig;
-        configCacheRef.current.set(configId, config);
+        // A resize while this loaded: the config is for the old format, so it is not kept.
+        if (cacheFormatRef.current === formatId) configCacheRef.current.set(configId, config);
         return config;
       } finally {
         setIsLoadingConfig(false);
@@ -535,6 +564,23 @@ export function usePageManager<TId extends string = TemplateId>({
   }, [yjsPages]);
   const discardReplaceDeck = yjsPages?.discardReplaceDeck ?? noopUndo;
   const replaceDeck = yjsPages?.replaceDeck ?? null;
+  const resizePages = yjsPages?.pages;
+  const resizeDesign = useMemo<UsePageManagerReturn<TId>['resizeDesign']>(() => {
+    if (!replaceDeck || !resizePages || yjsPages?.readOnly) return null;
+    return (toFormatId, override): boolean => {
+      const to = getCanvasFormat(toFormatId);
+      if (!to) throw new Error(`Unknown canvas format '${toFormatId}'`);
+      if (toFormatId === formatId) return false;
+      const from = getCanvasFormatOrDefault(formatId);
+      // Every page first: one that cannot be resized throws before the document changes.
+      const updates = resizePages.map((page) => ({
+        pageId: page.id,
+        state: override?.get(page.id) ?? resizePageState(page.state, from, to),
+      }));
+      replaceDeck({ updates, inserts: [], removes: [], format: toFormatId });
+      return true;
+    };
+  }, [replaceDeck, resizePages, yjsPages?.readOnly, formatId]);
   const canUndoPageOp = yjsPages?.canUndoPageOp ?? false;
   const canRedoPageOp = yjsPages?.canRedoPageOp ?? false;
   const pageOpStamps = yjsPages?.pageOpStamps ?? noPageOpStamps;
@@ -562,6 +608,8 @@ export function usePageManager<TId extends string = TemplateId>({
     redoPageOp,
     discardReplaceDeck,
     replaceDeck,
+    formatId,
+    resizeDesign,
     canUndoPageOp,
     canRedoPageOp,
     pageOpStamps,

@@ -34,6 +34,7 @@ import { v4 as uuid } from 'uuid';
 import * as Y from 'yjs';
 
 import { plainFallbackReporter } from './stateWriteWarnings.js';
+import { setDocumentFormat } from './documentFormat.js';
 import { YDOC_KEYS } from './ydocKeys.js';
 import { fromHostKinds } from '../utils/elementKinds.js';
 
@@ -421,6 +422,11 @@ export interface ReplaceDeckOps {
     pageId?: string;
   }[];
   removes: string[];
+  /**
+   * Sets the document's format (`meta.format`) in the same transaction, so one undo step brings
+   * back pages and format together. Used by "Größe ändern": the updated states are laid out for it.
+   */
+  format?: string;
 }
 
 /**
@@ -443,6 +449,7 @@ export function replaceDeck(doc: Y.Doc, ops: ReplaceDeckOps, origin: unknown): s
   for (const { state } of ops.inserts) assertWritableState(state, builtFor(doc));
   doc.transact(() => {
     for (const { pageId, state } of ops.updates) replacePageState(doc, pageId, state);
+    if (ops.format !== undefined) setDocumentFormat(doc, ops.format);
     for (const ins of ops.inserts) {
       const index =
         ins.afterPageId === null

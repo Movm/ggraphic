@@ -22,3 +22,9 @@ export {
   type PageView,
   type SerializedPage,
 } from '../collab/pagesDoc.js';
+export {
+  observeDocumentFormat,
+  readDocumentFormat,
+  setDocumentFormat,
+} from '../collab/documentFormat.js';
+export { useDocumentFormat } from '../collab/useDocumentFormat.js';

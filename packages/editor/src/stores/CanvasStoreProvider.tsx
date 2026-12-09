@@ -13,7 +13,7 @@
  * for backward compatibility.
  */
 
-import { createContext, useContext, useRef } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/shallow';
 
@@ -46,9 +46,14 @@ export function CanvasStoreProvider({
       storeRef.current.getState().setFormat(initialFormatId);
     }
   }
-  return (
-    <CanvasStoreContext.Provider value={storeRef.current}>{children}</CanvasStoreContext.Provider>
-  );
+  // The document's format can change under a mounted canvas (Größe ändern, here or by a peer).
+  const store = storeRef.current;
+  useLayoutEffect(() => {
+    if (initialFormatId && store.getState().formatId !== initialFormatId) {
+      store.getState().setFormat(initialFormatId);
+    }
+  }, [store, initialFormatId]);
+  return <CanvasStoreContext.Provider value={store}>{children}</CanvasStoreContext.Provider>;
 }
 
 // =============================================================================

@@ -422,10 +422,12 @@ export function useYjsPages(
     // tracked (state dual-writes use STATE_ORIGIN, seeds SETUP_ORIGIN, layer
     // edits in yjsBinding.ts their own symbol). captureTimeout=0 ensures
     // each page op is a discrete undo step.
-    const undoManager = new Y.UndoManager([pagesMap, ydoc.getMap(YDOC_KEYS.deckReplaceMark)], {
-      trackedOrigins: new Set([LOCAL_ORIGIN]),
-      captureTimeout: 0,
-    });
+    // `meta` is in scope for the document format a resize writes beside the pages; everything
+    // else that writes it (seed, version stamps, lifts) runs under an untracked origin.
+    const undoManager = new Y.UndoManager(
+      [pagesMap, meta, ydoc.getMap(YDOC_KEYS.deckReplaceMark)],
+      { trackedOrigins: new Set([LOCAL_ORIGIN]), captureTimeout: 0 }
+    );
     undoManagerRef.current = undoManager;
     const onUndoChange = () => setHistoryVersion((v) => v + 1);
     const onPopped = (event: Parameters<typeof restoreDeckStates>[2]) => {
