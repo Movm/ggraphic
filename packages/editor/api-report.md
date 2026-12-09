@@ -1615,7 +1615,7 @@ const TRANSHUMANS: SvgDef[]  // from packages/editor/src/utils/illustrations/tra
 
 ## `@ggraphic/editor/internal/*`
 
-Unstable channel, not expanded; 539 compiled files.
+Unstable channel, not expanded; 540 compiled files.
 
 ## `@ggraphic/editor/kinds`
 

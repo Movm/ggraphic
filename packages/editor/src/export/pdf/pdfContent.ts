@@ -24,6 +24,7 @@ import {
 } from '../fonts/glyphs.js';
 import { IDENTITY, invert, multiply } from '../scene/matrix.js';
 import { fitPixelRatio } from '../scene/rasterLimit.js';
+import { repeatsLine } from '../scene/textLines.js';
 import { svgImageGroup, type SvgSource } from '../svg/svgImageScene.js';
 import { formatNumber } from '../svg/xml.js';
 import {
@@ -171,6 +172,8 @@ export class ContentWriter {
   private readonly lines: string[] = [];
   /** Inside a marked-content sequence: nothing nests in it. */
   private inMarked = false;
+  /** Drawing what `shownText` gives the words of already: its own text ops note none. */
+  private shown = false;
 
   /**
    * @param base maps the page px space the ops are in to the default space of the stream this
@@ -232,10 +235,21 @@ export class ContentWriter {
   }
 
   async ops(ops: readonly SceneOp[]): Promise<void> {
-    for (const op of ops) await this.op(op);
+    let previous: TextOp | undefined;
+    for (const op of ops) {
+      // The outline of a line drawn right before or after it (fill and stroke of one line) is
+      // decoration: its glyphs are tagged once, not read twice.
+      if (op.kind === 'text' && repeatsLine(op, previous)) {
+        await this.op(op, true);
+        previous = undefined;
+        continue;
+      }
+      await this.op(op);
+      if (op.kind === 'text') previous = op;
+    }
   }
 
-  async op(op: SceneOp): Promise<void> {
+  async op(op: SceneOp, outline = false): Promise<void> {
     if (op.clips.some((clip) => clip.commands.length === 0)) return; // clips everything away
     if (isDegenerate(op.matrix)) return;
     const shadow = op.shadow;
@@ -244,15 +258,20 @@ export class ContentWriter {
       case 'path':
         return this.marked('artifact', () => this.path(op));
       case 'text':
-        return this.marked('text', () => this.textOp(op));
+        return outline
+          ? this.marked('artifact', () => this.textOp(op, false))
+          : this.marked('text', () => this.textOp(op));
       case 'image':
-        return this.marked('artifact', () => this.image(op));
+        // An SVG picture can show text: it is tagged as its own kind of content.
+        return op.image.kind === 'svg'
+          ? this.svgImage(op, op.image)
+          : this.marked('artifact', () => this.image(op));
       case 'group':
         return this.group(op);
       case 'raster': {
         const lines = op.text ?? [];
         return lines.length > 0
-          ? this.marked('text', () => this.rasterText(op, lines))
+          ? this.marked('text', () => this.shownText(lines, () => this.raster(op)))
           : this.marked('artifact', () => this.raster(op));
       }
     }
@@ -451,7 +470,8 @@ export class ContentWriter {
 
   // -- text --------------------------------------------------------------------------------
 
-  private async textOp(op: TextOp): Promise<void> {
+  /** `tagged`: false for decoration (an outline), whose words are not the item's text again. */
+  private async textOp(op: TextOp, tagged = true): Promise<void> {
     if (op.text === '' || !(op.font.size > 0)) return;
     const set = this.env.fonts.get(faceKey(op));
     const runs: GlyphRun[] = set
@@ -477,13 +497,14 @@ export class ContentWriter {
               ? () => this.outlineRun(op, run, file)
               : null;
       if (shape) {
-        if (await this.actualText(run.text, shape)) shapes = true;
+        if (!tagged) await shape();
+        else if (await this.actualText(run.text, shape)) shapes = true;
       } else if (file) {
         await this.textRun(op, run, file, set!);
       }
     }
     // Only text in this writer's own marked content belongs to the item's structure element.
-    if (this.env.tags && !this.plain) {
+    if (tagged && !this.shown && this.env.tags && !this.plain) {
       this.env.tags.noteText(op.text, shapes);
     }
   }
@@ -739,27 +760,42 @@ export class ContentWriter {
   /**
    * An SVG source is drawn as the ops `svgToScene` makes of it, with the image op's alpha, clips
    * and a crop around them as a group (`svgImageGroup`). A source it cannot reproduce completely
-   * is one raster island, as a whole.
+   * is one raster island, as a whole. Either way, a picture with text (a chart) is a paragraph with
+   * its words as `/ActualText`, as an island of text is; one without is an artifact.
    */
   private async svgImage(op: ImageOp, source: SvgSource): Promise<void> {
-    const { group, unsupported } = svgImageGroup(op, source, this.env.svgDefaults, op.clips);
-    if (unsupported.length > 0) {
-      const bounds = opBounds({ ...op, clips: [] });
-      const box = bounds && this.visible(bounds, op.clips);
-      if (box) await this.island([{ ...op, shadow: null }], box, 'svg-unsupported');
-      return;
-    }
-    await this.group(group);
+    const { group, unsupported, text } = svgImageGroup(op, source, this.env.svgDefaults, op.clips);
+    const draw = async () => {
+      if (unsupported.length > 0) {
+        const bounds = opBounds({ ...op, clips: [] });
+        const box = bounds && this.visible(bounds, op.clips);
+        if (box) await this.island([{ ...op, shadow: null }], box, 'svg-unsupported');
+        return;
+      }
+      await this.group(group);
+    };
+    return text.length > 0
+      ? this.marked('text', () => this.shownText(text, draw))
+      : this.marked('artifact', draw);
   }
 
   /**
-   * An island that shows text (an element drawn from the stage because a picture of it could not
-   * be read): a paragraph, not an artifact, its picture in a `/Span` with the words as
-   * `/ActualText`, which the `/P` structure element then carries too, as for a run no font can draw.
+   * Lines of text that `draw` shows as no text (the picture of an element drawn from the stage, of
+   * an island, of an SVG): a paragraph, not an artifact, the drawing in a `/Span` with the words
+   * as `/ActualText`, which the `/P` structure element then carries too, as for a run no font can
+   * draw.
    */
-  private async rasterText(op: RasterOp, lines: readonly string[]): Promise<void> {
+  private async shownText(lines: readonly string[], draw: () => Promise<void>): Promise<void> {
     const words = lines.map((line) => line.replaceAll('\u00ad', '')).join(' ');
-    if (!(await this.actualText(words, () => this.raster(op)))) return;
+    const outer = this.shown;
+    this.shown = true;
+    let drawn: boolean;
+    try {
+      drawn = await this.actualText(words, draw);
+    } finally {
+      this.shown = outer;
+    }
+    if (!drawn) return;
     if (this.env.tags && !this.plain) {
       for (const line of lines) this.env.tags.noteText(line, true);
     }

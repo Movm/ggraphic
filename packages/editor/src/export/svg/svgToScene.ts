@@ -30,6 +30,7 @@
  */
 import { IDENTITY, apply, invert, multiply } from '../scene/matrix.js';
 import { fontFamilies } from '../scene/recordingContext.js';
+import { BLANK } from '../scene/textLines.js';
 import { parseSvgColor } from './svgColor.js';
 import {
   commandBounds,
@@ -72,6 +73,12 @@ export interface SvgToSceneResult {
   ops: SceneOp[];
   /** Elements, properties and features that were skipped or could not be reproduced. */
   unsupported: string[];
+  /**
+   * What each drawn `<text>` element says, in document order: its visible characters (white space
+   * collapsed, chunks a space apart), one entry per element, blank ones left out. Not `<title>`
+   * or `<desc>`, nothing under `display: none`, no run without fill or stroke.
+   */
+  text: string[];
 }
 
 export function svgToScene(
@@ -385,6 +392,7 @@ interface Glyph {
 
 class Converter {
   private readonly unsupported = new Set<string>();
+  private readonly texts: string[] = [];
   private readonly rules: Rule[] = [];
   private readonly ids = new Map<string, Element>();
   private readonly specifiedCache = new Map<Element, Map<string, string>>();
@@ -401,7 +409,7 @@ class Converter {
 
   run(markup: string): SvgToSceneResult {
     const root = this.parse(markup);
-    if (!root) return { ops: [], unsupported: ['document'] };
+    if (!root) return { ops: [], unsupported: ['document'], text: [] };
     this.root = root;
     this.index(root);
     const ctx: Ctx = {
@@ -414,7 +422,7 @@ class Converter {
     };
     const ops: SceneOp[] = [];
     this.element(root, ctx, ops);
-    return { ops, unsupported: [...this.unsupported] };
+    return { ops, unsupported: [...this.unsupported], text: this.texts };
   }
 
   // -- the document ------------------------------------------------------------------------
@@ -1175,6 +1183,21 @@ class Converter {
       this.unsupported.add('writing-mode');
   }
 
+  /** What the glyphs of one `<text>` say: the visible ones, a chunk (a new position) a word. */
+  private noteText(glyphs: readonly Glyph[]): void {
+    let said = '';
+    let chunk: number | null = null;
+    for (const glyph of glyphs) {
+      if (!glyph.run.fill && !glyph.run.stroke) continue;
+      if (chunk !== null && glyph.chunk !== chunk && !said.endsWith(' ') && glyph.char !== ' ')
+        said += ' ';
+      said += glyph.char;
+      chunk = glyph.chunk;
+    }
+    said = said.trim();
+    if (!BLANK.test(said)) this.texts.push(said);
+  }
+
   private text(root: Element, ctx: Ctx, out: SceneOp[]): void {
     const glyphs: Glyph[] = [];
     // Positions by the index of the glyph they apply to: `x`, `y`, `dx` and `dy` are lists.
@@ -1258,6 +1281,7 @@ class Converter {
     };
     visit(root, ctx);
     while (glyphs.at(-1)?.char === ' ') glyphs.pop();
+    this.noteText(glyphs);
 
     // A text chunk (it starts at an absolute position) is anchored as a whole.
     const chunks = new Map<number, Glyph[]>();

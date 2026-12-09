@@ -1100,6 +1100,29 @@ describe('svgToScene: text', () => {
   });
 });
 
+describe('svgToScene: what the text says', () => {
+  it('says each drawn <text> once, in document order, and nothing a person does not see', () => {
+    const { text } = convert(
+      svg(
+        [
+          '<title>Titel</title><desc>Beschreibung</desc>',
+          '<style>.weg { display: none }</style>',
+          // Two runs of one line, an outline: one entry.
+          '<text x="2" y="10" stroke="#000">Ja <tspan font-weight="700">62</tspan>\n  %</text>',
+          '<text x="2" y="20" display="none">versteckt</text>',
+          '<text x="2" y="20" class="weg">per Stilregel versteckt</text>',
+          '<text x="2" y="20" visibility="hidden">unsichtbar</text>',
+          '<text x="2" y="20" fill="none">ohne Farbe</text>',
+          '<text>Ze<tspan display="none">XX</tspan>ile<tspan x="2" y="40">zwei</tspan></text>',
+          '<defs><text id="t">nur verwiesen</text></defs><text x="2" y="50"> </text>',
+          '<use href="#t" y="60"/>',
+        ].join('')
+      )
+    );
+    expect(text).toEqual(['Ja 62 %', 'Zeile zwei', 'nur verwiesen']);
+  });
+});
+
 describe('svgToScene: clip paths', () => {
   it('clipPath in user space becomes a clip on the ops', () => {
     const { ops, unsupported } = convert(
@@ -1225,7 +1248,7 @@ describe('svgToScene: what it cannot do', () => {
       '<html xmlns="http://www.w3.org/1999/xhtml"/>',
       '<svg xmlns="x"/>',
     ]) {
-      expect(convert(markup)).toEqual({ ops: [], unsupported: ['document'] });
+      expect(convert(markup)).toEqual({ ops: [], unsupported: ['document'], text: [] });
     }
   });
 
