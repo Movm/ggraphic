@@ -163,6 +163,22 @@ export function templatePictureAlts(
   );
 }
 
+/**
+ * Der Name eines Elements ohne Sperrvermerk, bei Bildern mit ihrem Alt-Text
+ * („Bild: Zwei Menschen am Fluss“). Ein Bild, das einen Alt-Text tragen kann
+ * und keinen hat, sagt das („Bild, ohne Alternativtext“); eines ohne diese
+ * Möglichkeit (Logo, Sonnenblume) ist Schmuck und bleibt beim Namen.
+ */
+export function elementName(item: CanvasItem, state: Record<string, unknown>): string {
+  const kind = kindLabel(item, state);
+  const canCarryAlt =
+    item.type === 'user-image' ||
+    (item.type === 'element' && item.data.type === 'image' && !!item.data.altKey);
+  if (!canCarryAlt) return kind;
+  const alt = pictureAlt(item, state);
+  return alt ? named(kind, alt) : messages().layers.noAlt(kind);
+}
+
 /** Der Name eines Elements, mit „, gesperrt“, wenn es gesperrt ist. */
 export function layerLabel(item: CanvasItem, state: Record<string, unknown>): string {
   const label = kindLabel(item, state);

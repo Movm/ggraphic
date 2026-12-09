@@ -155,6 +155,8 @@ export interface ToolbarStateReport {
   canChangeFontRole: boolean;
   /** Die Elemente der Seite für die Ebenen-Liste, vorderstes zuerst (`utils/layerLabels.ts`). */
   layers: readonly LayerEntry[];
+  /** Dieselben Elemente in Lesereihenfolge, mit Lage und Vermerken (`utils/pageElements.ts`). */
+  pageElements: readonly LayerEntry[];
   /** Alle ausgewählten Ids, auch bei Mehrfachauswahl. */
   selectedLayerIds: readonly string[];
 }

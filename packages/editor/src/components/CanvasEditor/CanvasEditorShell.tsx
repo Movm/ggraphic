@@ -61,6 +61,7 @@ import { AutoSaveStoreProvider } from '../../stores/useAutoSaveStore.js';
 import { Skeleton } from '../../ui/skeleton.js';
 import { cn } from '../../utils/cn.js';
 import { ensureFontsReady } from '../../utils/ensureFontsReady.js';
+import { editorSkipsKey } from '../../utils/keyboardOwnership.js';
 import { sameLayerEntries, templatePictureAlts } from '../../utils/layerLabels.js';
 import Konva from 'konva';
 import React, {
@@ -142,7 +143,7 @@ import {
 import { useScrollToAddedPage } from './hooks/useScrollToAddedPage.js';
 import { useToolbarHandlers } from './hooks/useToolbarHandlers.js';
 import { useWorkAreaDeselect } from './hooks/useWorkAreaDeselect.js';
-import { layersTab, withLayersTab } from './layersTab.js';
+import { isPageElementsShortcut, layersTab, pageElementsTab, withLayersTab } from './layersTab.js';
 import { getMobileSelectionArea } from './mobileSelectionArea.js';
 import { PageWrapper } from './PageWrapper.js';
 
@@ -586,7 +587,8 @@ function CanvasEditorInner({
           prev.lockState === report.lockState &&
           prev.canLock === report.canLock &&
           prev.selectedLayerIds === report.selectedLayerIds &&
-          sameLayerEntries(prev.layers, report.layers)
+          sameLayerEntries(prev.layers, report.layers) &&
+          sameLayerEntries(prev.pageElements, report.pageElements)
         ) {
           return prev;
         }
@@ -941,6 +943,22 @@ function CanvasEditorInner({
   // A selection from before would still answer Delete and arrow keys.
   const hasPendingSuggestion = useCanvasStoreSelector((s) => s.pendingAiSuggestion !== null);
 
+  // Alt+Umschalt+E: die Seitenelemente öffnen und den Fokus hineinsetzen, von
+  // überall außer aus einem Textfeld (dort tippt die Kombination auf dem Mac
+  // ein Zeichen). Ohne Seitenleiste (Vorschau, Lesemodus, offener Vorschlag) nichts.
+  const pageElementsShortcutEnabled = !isPreview && !readOnly && !hasPendingSuggestion;
+  useEffect(() => {
+    if (!pageElementsShortcutEnabled) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isPageElementsShortcut(e) || editorSkipsKey(e)) return;
+      e.preventDefault();
+      setActiveTab('page-elements');
+      setLayersFocusRequested(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pageElementsShortcutEnabled]);
+
   const canUndo = (toolbarState?.canUndo ?? false) || canUndoPageOp;
   const canRedo = (toolbarState?.canRedo ?? false) || canRedoPageOp;
   // A waiting suggestion is kept or discarded, not undone: the bar hides the
@@ -1208,7 +1226,7 @@ function CanvasEditorInner({
     }
     // Mobile has room for six areas; the chat gives way to the Vorlagen there for now.
     if (isMobileWeb) tabs = tabs.filter((tab) => tab.id !== 'chat');
-    return withEditorTabs(withLayersTab(tabs), availableEditorTabs);
+    return withEditorTabs(withLayersTab(tabs, isMobileWeb), availableEditorTabs);
   }, [activeConfig, activeState, activeSelectedElement, availableEditorTabs, isMobileWeb]);
   const configTabIds = useMemo(() => activeConfig?.tabs.map((tab) => tab.id) ?? [], [activeConfig]);
   // Elements and Tools are lazy chunks: warm them while idle, so their first open does not suspend.
@@ -1258,10 +1276,12 @@ function CanvasEditorInner({
     ? activeEditorTab.tab.label
     : activeTab === 'layers'
       ? layersTab.label
-      : activeTab === 'effects'
-        ? messages().sidebar.effects.title
-        : (activeTab && activeConfig?.tabs.find((tab) => tab.id === activeTab)?.label) ||
-          messages().topBar.selection;
+      : activeTab === 'page-elements'
+        ? pageElementsTab.label
+        : activeTab === 'effects'
+          ? messages().sidebar.effects.title
+          : (activeTab && activeConfig?.tabs.find((tab) => tab.id === activeTab)?.label) ||
+            messages().topBar.selection;
   useMobileSheetFit({
     enabled: isMobileSheetOpen,
     zoom,
@@ -1429,6 +1449,22 @@ function CanvasEditorInner({
         />
       );
     }
+    if (activeTab === 'page-elements') {
+      const m = messages().sidebar.pageElements;
+      return (
+        <LayersSection
+          layers={toolbarState?.pageElements ?? []}
+          selectedIds={toolbarState?.selectedLayerIds ?? []}
+          onSelect={handleLayerSelect}
+          onActivate={handleLayerActivate}
+          focusRequested={layersFocusRequested}
+          onFocusHandled={handleLayersFocusHandled}
+          title={m.title}
+          hint={m.hint}
+          empty={m.empty}
+        />
+      );
+    }
     if (activeEditorTab) {
       const EditorTabSection = activeEditorTab.Section;
       return availableEditorTabs.includes(activeEditorTab) && specEdit ? (
@@ -1480,6 +1516,7 @@ function CanvasEditorInner({
     showPage,
     canAddMore,
     toolbarState?.layers,
+    toolbarState?.pageElements,
     toolbarState?.selectedLayerIds,
     toolbarState?.activeFloatingModule,
     toolbarHandlers.handleGradientSelect,

@@ -35,9 +35,11 @@ import {
   expandResetPatch,
   expandTarget,
 } from '../utils/expandImage.js';
+import { stateItemBounds } from '../board/contentBounds.js';
 import { pageLayerLabels } from '../utils/layerLabels.js';
 import { fetchShareImageFile } from '../utils/mediaPlacement.js';
 import { findOrientationDoor } from '../utils/orientElement.js';
+import { pageElementEntries } from '../utils/pageElements.js';
 import { selectionCapabilities } from '../utils/selectionCapabilities.js';
 import {
   smartCropSource,
@@ -159,6 +161,18 @@ export function ToolbarStateBridge<
   const selectedLayerIds = useCanvasStoreShallow((s) => s.selectedLayerIds);
   // Die Ebenen-Liste der Seitenleiste liest die Seite nur über diesen Bericht.
   const layers = useMemo(() => pageLayerLabels(sortedRenderList, state), [sortedRenderList, state]);
+  // Die Seitenelemente: wo ein Element zuletzt gezeichnet wurde, sonst wo das Dokument es hinstellt.
+  const drawn = useCanvasStoreSelector((s) => s.elementPositions);
+  const pageElements = useMemo(
+    () =>
+      pageElementEntries(
+        sortedRenderList,
+        state,
+        (item) => drawn[item.id] ?? stateItemBounds(state, item.id),
+        config.canvas
+      ),
+    [sortedRenderList, state, drawn, config.canvas]
+  );
   const setCroppingElement = useCanvasStoreSelector((s) => s.setCroppingElement);
   const isCropping = useCanvasStoreSelector(
     (s) => s.croppingElement !== null && s.croppingElement === s.selectedElement
@@ -391,6 +405,7 @@ export function ToolbarStateBridge<
       canDistribute: capabilities.canDistribute,
       canChangeFontRole,
       layers,
+      pageElements,
       selectedLayerIds,
     });
   }, [
@@ -414,6 +429,7 @@ export function ToolbarStateBridge<
     capabilities.canDistribute,
     canChangeFontRole,
     layers,
+    pageElements,
     selectedLayerIds,
     onToolbarStateChange,
   ]);

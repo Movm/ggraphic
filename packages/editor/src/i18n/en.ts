@@ -133,6 +133,13 @@ export const en: Messages = {
     stageEmpty: (prefix) => `${prefix}: empty`,
     stageMore: (text, rest) => `${text} and ${rest} more`,
     stageCanvas: 'Canvas',
+    position: (row, column) =>
+      row === 'middle' && column === 'center'
+        ? 'center'
+        : `${{ top: 'top', middle: 'middle', bottom: 'bottom' }[row]} ${{ left: 'left', center: 'center', right: 'right' }[column]}`,
+    backgroundMark: (label) => `${label}, background`,
+    noAlt: (label) => `${label}, no alt text`,
+    placed: (label, where) => `${label}, ${where}`,
   },
 
   textFormat: {
@@ -549,6 +556,12 @@ export const en: Messages = {
       title: 'Layers',
       tabAriaLabel: 'Layers: all elements on the page',
       hint: 'The frontmost element is at the top.',
+      empty: 'There are no elements on this page.',
+    },
+    pageElements: {
+      title: 'Page elements',
+      tabAriaLabel: 'Page elements: everything on the page in reading order (Alt+Shift+E)',
+      hint: 'In reading order, as the accessible PDF reads them: from the top left, column by column.',
       empty: 'There are no elements on this page.',
     },
     assetLibrary: {

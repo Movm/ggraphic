@@ -26,6 +26,8 @@ export type CoreSidebarTabId =
   | 'chat'
   // Editor-level: every element of the active page (components/CanvasEditor/layersTab.ts)
   | 'layers'
+  // Editor-level: the same elements in reading order (utils/pageElements.ts)
+  | 'page-elements'
   // Editor-level, opened from the context bar's "Effekte" (sidebar/sections/EffectsSection.tsx)
   | 'effects'
   // Legacy/template-specific tab IDs (for backwards compatibility)

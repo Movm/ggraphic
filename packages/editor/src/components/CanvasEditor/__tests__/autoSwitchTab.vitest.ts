@@ -17,6 +17,13 @@ describe('autoSwitchTab', () => {
     expect(autoSwitchTab('layers', null, null)).toEqual({ tab: 'layers', prev: null });
   });
 
+  it('keeps the page elements open for the same reason', () => {
+    expect(autoSwitchTab('page-elements', 'settings', null)).toEqual({
+      tab: 'page-elements',
+      prev: null,
+    });
+  });
+
   it('still switches from another tab and restores it on deselect', () => {
     const switched = autoSwitchTab('text', 'frame-settings', null);
     expect(switched).toEqual({ tab: 'frame-settings', prev: 'text' });
