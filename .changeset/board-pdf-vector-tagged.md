@@ -1,0 +1,5 @@
+---
+'@ggraphic/editor': minor
+---
+
+Board PDF export is vector and tagged (#277). `BoardChromeApi.exportPdf` takes `lang` and `title` next to `padding` and goes through `exportPagesPdf` (mode `digital`): the PDF carries `/Lang`, `/Title`, a structure tree in reading order, and the texts of sticky notes, section titles, connector labels and text elements as real text. `BoardSurface` gains `fontFamily` (the family the board's own texts are drawn in; default `sans-serif`, `BOARD_DEFAULT_FONT_FAMILY`) and `exportFonts` (a `CanvasExportFontService` for the PDF's font files). A board whose family has no file that may be embedded, which includes the default, still exports the picture PDF as before; so does any board the vector writer cannot handle. `exportBoardPdf` takes `BoardPdfOptions` (`lang`, `title`, `fontFamily`, `fontDeps`, `labels`, `alts`, all optional); `BoardToolContext` gains `fontFamily`, which the text tool gives new texts; kinds read it with `useBoardFontFamily()`. The raster islands of the vector PDF are drawn under the export camera, not the person's current one.

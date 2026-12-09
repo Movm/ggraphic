@@ -28,7 +28,6 @@ const CLICK_SHAPE = { width: 160, height: 100 } as const;
 const MIN_SHAPE_SIDE = 8;
 const TEXT_WIDTH = 400;
 const TEXT_FONT_SIZE = 48;
-const TEXT_FONT_FAMILY = 'sans-serif';
 
 let shapeKind: ShapeType = 'rect';
 
@@ -98,7 +97,7 @@ const textTool: BoardTool = {
       y: at.y,
       width: TEXT_WIDTH,
       fontSize: TEXT_FONT_SIZE,
-      fontFamily: TEXT_FONT_FAMILY,
+      fontFamily: ctx.fontFamily,
       fill: BOARD_COLORS.ink,
     });
     if (!id) return;

@@ -19,6 +19,7 @@ import { Circle, Group, Line, Rect as KonvaRect, Text } from 'react-konva';
 import { PiArrowUpRight } from 'react-icons/pi';
 
 import { BOARD_COLORS } from '../boardColors.js';
+import { useBoardFontFamily } from '../boardFont.js';
 import { stateItemBounds } from '../contentBounds.js';
 import { polylineBounds, routeConnector, type ConnectorSide } from '../routeConnector.js';
 import { kindActionArgs } from '../kindActions.js';
@@ -224,6 +225,7 @@ interface NodeProps {
 
 function ConnectorNode({ connector, live, selected, onSelect, onGeometry }: NodeProps) {
   const locked = useIsItemLocked();
+  const fontFamily = useBoardFontFamily();
   // Known gap: these boxes are where the elements were last DRAWN. An element a peer moves while
   // this connector is culled leaves the connector's own box stale until it is drawn again, so a
   // connector whose ends both moved into view from off-screen can stay culled. Accepted.
@@ -300,7 +302,7 @@ function ConnectorNode({ connector, live, selected, onSelect, onGeometry }: Node
           align="center"
           text={connector.label}
           fontSize={LABEL_SIZE}
-          fontFamily="sans-serif"
+          fontFamily={fontFamily}
           fill={BOARD_COLORS.ink}
           listening={false}
         />

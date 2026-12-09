@@ -24,6 +24,7 @@ function makeCtx() {
   const ctx = {
     camera: { x: 0, y: 0, zoom: 1 },
     readOnly: false,
+    fontFamily: 'Board Sans',
     addElement: vi.fn((..._args: unknown[]) => 'new-id'),
     updateElement: vi.fn(),
     select: vi.fn(),
@@ -187,7 +188,8 @@ describe('text tool', () => {
       Record<string, unknown>,
     ];
     expect(kind).toBe('additional-text');
-    expect(data).toMatchObject({ x: 40, y: 60 });
+    // In the board's family, which the host chose (`BoardSurfaceProps.fontFamily`).
+    expect(data).toMatchObject({ x: 40, y: 60, fontFamily: 'Board Sans' });
     expect(typeof data.text).toBe('string');
     expect(ctx.select).toHaveBeenCalledWith(['new-id']);
     expect(ctx.setActiveTool).toHaveBeenCalledWith(BOARD_SELECT_TOOL_ID);
