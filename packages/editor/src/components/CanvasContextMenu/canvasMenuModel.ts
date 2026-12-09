@@ -111,7 +111,10 @@ export function buildCanvasMenu(snapshot: CanvasMenuSnapshot, env: CanvasMenuEnv
           }),
         ]
       : [];
-  const ungroup = (): CanvasMenuEntry[] => (caps.canUngroup ? [item('ungroup')] : []);
+  const ungroup = (): CanvasMenuEntry[] => [
+    ...(caps.canGroup ? [item('group')] : []),
+    ...(caps.canUngroup ? [item('ungroup')] : []),
+  ];
   const selectAll = () => item('selectAll', { disabled: !snapshot.canSelectAll });
   /** Einzeln an der Seite, mehrere an der Auswahl; Verteilen braucht drei. */
   const align = (multi: boolean): CanvasMenuEntry[] =>

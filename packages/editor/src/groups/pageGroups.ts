@@ -78,6 +78,34 @@ export function withoutGroup(groups: readonly PageGroup[], groupId: string): Pag
   return groups.filter((group) => group.id !== groupId);
 }
 
+/** Two or more elements that are not already exactly one group. */
+export function canGroupSelection(groups: readonly PageGroup[], ids: readonly string[]): boolean {
+  return (
+    ids.length > 1 &&
+    !groups.some(
+      (group) =>
+        group.elementIds.length === ids.length &&
+        group.elementIds.every((member) => ids.includes(member))
+    )
+  );
+}
+
+/**
+ * The list with `elementIds` as one new group. An element belongs to one group
+ * only, so every group the selection touches is taken in whole and replaced.
+ */
+export function withGroup(
+  groups: readonly PageGroup[],
+  id: string,
+  elementIds: readonly string[]
+): PageGroup[] {
+  const members = expandToGroups(groups, elementIds);
+  return [
+    ...groups.filter((group) => !group.elementIds.some((member) => members.includes(member))),
+    { id, elementIds: members },
+  ];
+}
+
 /** Rewrites member ids after elements got new ids (copies); unmapped ids stay. */
 export function remapGroups(
   groups: readonly PageGroup[],

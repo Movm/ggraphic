@@ -157,6 +157,11 @@ export function useCanvasKeyboardHandlers<TState extends Partial<BaseCanvasState
           commands.cut();
           keepFocusAfterRemoval(target);
           return;
+        case 'group':
+          if (!commands.capabilities().canGroup) break;
+          e.preventDefault();
+          commands.group();
+          return;
         case 'ungroup':
           if (!commands.capabilities().canUngroup) break;
           e.preventDefault();

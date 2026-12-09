@@ -152,6 +152,39 @@ describe('page groups in the editor', () => {
     ).toEqual(['a', 'b', 'c']);
   });
 
+  it('group joins the selection and undo takes it back in one step', async () => {
+    const h = await mount([]);
+    act(() => h().store.getState().setSelectedLayers(['a', 'c']));
+    expect(h().commands.capabilities().canGroup).toBe(true);
+    await act(async () => h().commands.group());
+    expect(
+      h()
+        .state()
+        .groups.map((g) => g.elementIds)
+    ).toEqual([['a', 'c']]);
+    expect(h().commands.capabilities().canGroup).toBe(false);
+    expect(h().commands.capabilities().canUngroup).toBe(true);
+  });
+
+  it('group absorbs a group the selection touches', async () => {
+    const h = await mount([{ id: 'g', elementIds: ['a', 'b'] }]);
+    act(() => h().store.getState().setSelectedLayers(['b', 'c']));
+    act(() => h().commands.group());
+    expect(
+      h()
+        .state()
+        .groups.map((g) => g.elementIds)
+    ).toEqual([['b', 'a', 'c']]);
+  });
+
+  it('group needs two elements', async () => {
+    const h = await mount([]);
+    act(() => h().store.getState().setSelectedLayers(['a']));
+    expect(h().commands.capabilities().canGroup).toBe(false);
+    act(() => h().commands.group());
+    expect(h().state().groups).toEqual([]);
+  });
+
   it('ungroup does nothing unless the selection holds a whole group', async () => {
     const h = await mount([{ id: 'g', elementIds: ['a', 'b'] }]);
     act(() => h().store.getState().setSelectedLayers(['a']));

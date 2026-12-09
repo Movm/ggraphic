@@ -19,6 +19,7 @@ const CAPS: SelectionCapabilities = {
   canSendBackward: true,
   lock: 'none',
   canLock: true,
+  canGroup: false,
   canUngroup: false,
   canRotate: true,
   canFlip: true,
