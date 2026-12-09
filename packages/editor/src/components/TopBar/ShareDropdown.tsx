@@ -29,10 +29,12 @@ import {
 
 import { useIsCanvasMobile } from '../../hooks/useIsCanvasMobile.js';
 import {
-  AltTextField,
-  useCaptionAltText,
-  useShareAltText,
-  withAltText,
+  ShareAltTextFields,
+  singleSharePage,
+  useCaptionAltTexts,
+  useShareAltTexts,
+  withAltTexts,
+  type SharePage,
 } from '../../sidebar/components/AltTextField.js';
 import { withPhotoCredit } from '../../utils/photoCredit.js';
 
@@ -132,6 +134,12 @@ export interface ShareDropdownProps {
    * geteilten Bilds verwerfen.
    */
   getPhotoCredit?: () => string;
+  /**
+   * Every page with its text, read on opening: the description page shows one
+   * alt-text field per page. Without it the panel describes one image from
+   * {@link canvasText}.
+   */
+  getSharePages?: () => SharePage[];
 }
 
 export function ShareDropdown({
@@ -158,6 +166,7 @@ export function ShareDropdown({
   onSaveAsTemplate,
   hostControl,
   getPhotoCredit,
+  getSharePages,
 }: ShareDropdownProps) {
   const t = useMessages();
   const isMobile = useIsCanvasMobile();
@@ -176,9 +185,20 @@ export function ShareDropdown({
     () => (open && getPhotoCredit ? getPhotoCredit() : ''),
     [open, getPhotoCredit]
   );
-  const [altText, setAltText] = useShareAltText(stripInlineMarks(canvasText));
-  const captionAltText = useCaptionAltText(altText);
-  const shareText = withAltText(withPhotoCredit(canvasText, photoCredit), captionAltText);
+  const sharePages = useMemo(() => {
+    const pages = open && getSharePages ? getSharePages() : [];
+    return pages.length > 0 ? pages : singleSharePage(stripInlineMarks(canvasText));
+  }, [open, getSharePages, canvasText]);
+  const { alts, setAlt } = useShareAltTexts(sharePages);
+  const captionAlts = useCaptionAltTexts(alts);
+  const creditedText = withPhotoCredit(canvasText, photoCredit);
+  // „Senden“ shares the page on screen, so its post carries that page's text;
+  // the copied post text is for the whole design and carries every page's.
+  const shareText = withAltTexts(
+    creditedText,
+    captionAlts.filter((alt) => alt.current)
+  );
+  const postText = withAltTexts(creditedText, captionAlts);
 
   const autoSaveStoreApi = useAutoSaveStoreApi();
   const { fileDelivery = browserFileDelivery, imageShares, feedback } = useCanvasEditorServices();
@@ -255,7 +275,7 @@ export function ShareDropdown({
 
   const copyPostText = () => {
     if (!navigator.clipboard?.writeText) return;
-    void navigator.clipboard.writeText(shareText).then(() => {
+    void navigator.clipboard.writeText(postText).then(() => {
       setPostCopied(true);
       setTimeout(() => setPostCopied(false), 2000);
     });
@@ -321,7 +341,7 @@ export function ShareDropdown({
     content = subPage(
       t.shell.describe,
       <>
-        <AltTextField value={altText} onChange={setAltText} showCopy={false} />
+        <ShareAltTextFields alts={alts} onChange={setAlt} showCopy={false} />
         {photoCredit && (
           <div className="flex flex-col gap-2 rounded-md border border-[var(--editor-border-soft)] p-3">
             <p className="m-0 text-xs font-semibold text-foreground">{t.credit.heading}</p>
@@ -400,7 +420,7 @@ export function ShareDropdown({
           <ShareTile
             icon={<PiNotePencil />}
             label={t.shell.describe}
-            attention={!altText.trim()}
+            attention={alts.some((alt) => !alt.text.trim())}
             onClick={() => setView('describe')}
           />
           {onInvitePeople && !accessSection && (

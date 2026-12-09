@@ -3,6 +3,7 @@ import { stripInlineMarks } from '@ggraphic/schema';
 
 import { coreSidebar } from '../sidebar/coreSidebar.js';
 import { type GenericShareSectionProps } from '../sidebar/sections/index.js';
+import type { SharePage } from '../sidebar/components/AltTextField.js';
 import { withPhotoCredit } from '../utils/photoCredit.js';
 import { creditLines } from '../utils/photoCredits.js';
 
@@ -72,7 +73,8 @@ export function createShareSection<TState, TActions = unknown>(
         canvasType,
         pageCount: context?.pageCount as number | undefined,
         onDownloadAllZip: context?.onDownloadAllZip as (() => Promise<void>) | undefined,
-        onShareAllPages: context?.onShareAllPages as (() => Promise<void>) | undefined,
+        onShareAllPages: context?.onShareAllPages as ((text?: string) => Promise<void>) | undefined,
+        getSharePages: context?.getSharePages as (() => SharePage[]) | undefined,
         isMultiExporting: context?.isMultiExporting as boolean | undefined,
         exportProgress: context?.exportProgress as { current: number; total: number } | undefined,
         exportError: context?.exportError as string | null | undefined,

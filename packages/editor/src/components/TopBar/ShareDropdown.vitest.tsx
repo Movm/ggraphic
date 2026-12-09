@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CanvasEditorProvider } from '../../CanvasEditorProvider.js';
 import { browserFileDelivery } from '../../hostServices.js';
 import { registerMessages } from '../../i18n/messages.js';
 import { AutoSaveStoreProvider } from '../../stores/AutoSaveStoreProvider.js';
+import { axe } from '../../test-utils.js';
 import { ShareDropdown, type ShareDropdownProps } from './ShareDropdown.js';
 
 let mobile = false;
@@ -213,5 +215,81 @@ describe('ShareDropdown panel', () => {
     fireEvent.click(screen.getByText('Posten'));
     fireEvent.click(screen.getByText('Bild holen'));
     await vi.waitFor(() => expect(seen).toEqual(['data:image/png;base64,AAA']));
+  });
+});
+
+describe('ShareDropdown alt text per page', () => {
+  const pages = [
+    { key: 'p1', imageText: 'Erste Seite' },
+    { key: 'p2', imageText: 'Zweite Seite', current: true },
+    { key: 'p3', imageText: 'Dritte Seite' },
+  ];
+  const pageField = (n: number) =>
+    screen.getByRole('textbox', { name: `Bildbeschreibung (Alt-Text), Seite ${n}` });
+
+  it('shows one labelled field per page, prefilled from each page', async () => {
+    const { container } = renderShare({ pageCount: 3, getSharePages: () => pages });
+    fireEvent.click(screen.getByText('Beschreibung'));
+    expect(screen.getAllByRole('textbox')).toHaveLength(3);
+    expect((pageField(1) as HTMLTextAreaElement).value).toBe('Sharepic mit dem Text: Erste Seite.');
+    expect((pageField(3) as HTMLTextAreaElement).value).toBe(
+      'Sharepic mit dem Text: Dritte Seite.'
+    );
+    // One caption checkbox for the panel, not one per page.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('tabs through the page fields in order and keeps each text with its page', async () => {
+    const user = userEvent.setup();
+    renderShare({ pageCount: 3, getSharePages: () => pages });
+    await user.click(screen.getByText('Beschreibung'));
+    await user.click(pageField(1));
+    await user.tab();
+    expect(document.activeElement).toBe(pageField(2));
+    await user.clear(pageField(2));
+    await user.type(pageField(2), 'Diagramm zu Radwegen');
+    await user.tab();
+    expect(document.activeElement).toBe(pageField(3));
+
+    // Away and back: the edit stays on page 2, the other pages keep theirs.
+    await user.click(screen.getByText('Beschreibung', { selector: 'button' }));
+    await user.click(screen.getByText('Beschreibung'));
+    expect((pageField(2) as HTMLTextAreaElement).value).toBe('Diagramm zu Radwegen');
+    expect((pageField(1) as HTMLTextAreaElement).value).toBe('Sharepic mit dem Text: Erste Seite.');
+  });
+
+  it('copies a post text that carries every page its own alt text', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    renderShare({ pageCount: 3, getSharePages: () => pages });
+    fireEvent.click(screen.getByText('Beschreibung'));
+    fireEvent.change(pageField(2), { target: { value: 'Diagramm zu Radwegen' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByText('Beitragstext kopieren'));
+    const text = writeText.mock.calls[0]![0] as string;
+    expect(text).toContain('Bildbeschreibung Seite 1: Sharepic mit dem Text: Erste Seite.');
+    expect(text).toContain('Bildbeschreibung Seite 2: Diagramm zu Radwegen');
+    expect(text).toContain('Bildbeschreibung Seite 3: Sharepic mit dem Text: Dritte Seite.');
+  });
+
+  it('sends the page on screen with that page’s alt text only', async () => {
+    mobile = true;
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, share, canShare: () => false });
+    renderShare({
+      pageCount: 3,
+      getSharePages: () => pages,
+      onCaptureCanvas: async () => 'data:image/png;base64,AAA',
+    });
+    fireEvent.click(screen.getByText('Beschreibung'));
+    fireEvent.change(pageField(2), { target: { value: 'Diagramm zu Radwegen' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByText('Beschreibung', { selector: 'button' }));
+    fireEvent.click(screen.getByText('Senden …'));
+    await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    const { text } = share.mock.calls[0]![0] as { text: string };
+    expect(text).toContain('Bildbeschreibung: Diagramm zu Radwegen');
+    expect(text).not.toContain('Erste Seite');
   });
 });
