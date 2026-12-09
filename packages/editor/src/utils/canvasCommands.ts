@@ -36,6 +36,8 @@ import {
   readGroups,
   remapGroups,
   wholeGroupsIn,
+  withGroup,
+  canGroupSelection,
   withoutGroup,
 } from '../groups/pageGroups.js';
 import { CanvasClipboard } from './canvasClipboard.js';
@@ -161,6 +163,8 @@ export interface CanvasCommands {
   /** Sperrt die Auswahl, oder entsperrt sie, wenn schon alles gesperrt ist. */
   toggleLock: () => void;
   /** Löst die Gruppen auf, die die Auswahl ganz enthält; die Elemente bleiben. */
+  /** Joins the selection into one group; groups it touches are absorbed. */
+  group: () => void;
   ungroup: () => void;
   /** Öffnet die Dateiauswahl für den ausgewählten Rahmen; false ohne Rahmen. */
   insertFrameImage: () => boolean;
@@ -400,6 +404,17 @@ export function createCanvasCommands<TState extends Partial<BaseCanvasState>>(
       const m = messages().announce;
       ctx.announce?.(m.whatVerb(label, nowLocked ? m.lockedMany : m.unlockedMany));
     }
+  };
+
+  const group = () => {
+    const state = ctx.getState();
+    const groups = readGroups(state as Record<string, unknown>);
+    const ids = selection();
+    if (!canGroupSelection(groups, ids)) return;
+    const next = { ...state, groups: withGroup(groups, createInstanceId('group'), ids) };
+    ctx.setState(next);
+    ctx.saveToHistory(next);
+    ctx.announce?.(messages().announce.grouped);
   };
 
   const ungroup = () => {
@@ -650,6 +665,7 @@ export function createCanvasCommands<TState extends Partial<BaseCanvasState>>(
     selectAll,
     moveLayer,
     toggleLock,
+    group,
     ungroup,
     insertFrameImage,
     editText,
@@ -688,6 +704,8 @@ export function createCanvasCommands<TState extends Partial<BaseCanvasState>>(
         return moveLayer('back');
       case 'toggleLock':
         return toggleLock();
+      case 'group':
+        return group();
       case 'ungroup':
         return ungroup();
       case 'editText':

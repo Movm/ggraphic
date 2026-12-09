@@ -37,12 +37,13 @@ const DOOR: Partial<Record<CanvasCommandId, keyof CanvasCommands>> = {
   editText: 'editText',
   flipHorizontal: 'flip',
   flipVertical: 'flip',
+  group: 'group',
   ungroup: 'ungroup',
 };
 
 function mockCommands(canEditText = true): CanvasCommands {
   return {
-    capabilities: vi.fn(() => ({ canEditText, canUngroup: true })),
+    capabilities: vi.fn(() => ({ canEditText, canGroup: true, canUngroup: true })),
     copy: vi.fn(),
     cut: vi.fn(),
     paste: vi.fn(),
@@ -51,6 +52,7 @@ function mockCommands(canEditText = true): CanvasCommands {
     selectAll: vi.fn(),
     moveLayer: vi.fn(),
     toggleLock: vi.fn(),
+    group: vi.fn(),
     ungroup: vi.fn(),
     insertFrameImage: vi.fn(() => true),
     editText: vi.fn(),

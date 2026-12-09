@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { readGroups, wholeGroupsIn } from '../groups/pageGroups.js';
+import { canGroupSelection, readGroups, wholeGroupsIn } from '../groups/pageGroups.js';
 import { canMoveLayer, type CanvasItem } from './canvasLayerManager.js';
 import { hostElementKind } from './elementKinds.js';
 import { findDuplicableEntry, type TemplateEntryLookup } from './duplicateElement.js';
@@ -29,6 +29,8 @@ export interface SelectionCapabilities {
   /** Mindestens ein ausgewähltes Element lässt sich sperren. */
   canLock: boolean;
   /** Die Auswahl enthält mindestens eine Gruppe ganz. */
+  /** Two or more elements that are not already exactly one group. */
+  canGroup: boolean;
   canUngroup: boolean;
   /** Jedes ausgewählte Element lässt sich drehen (keins gesperrt, kein Lesemodus). */
   canRotate: boolean;
@@ -79,6 +81,7 @@ export function selectionCapabilities({
     canSendBackward: single !== null && canMoveLayer(renderList, single, 'backward'),
     lock: lockStateOf(lockedIdsOf(state), lockable),
     canLock: lockable.length > 0,
+    canGroup: !readOnly && canGroupSelection(readGroups(state as Record<string, unknown>), ids),
     canUngroup: wholeGroupsIn(readGroups(state as Record<string, unknown>), ids).length > 0,
     canRotate,
     canFlip: singleDoor ? singleDoor.canFlip : canRotate,

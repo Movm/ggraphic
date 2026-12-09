@@ -31,6 +31,7 @@ const CAPS: SelectionCapabilities = {
   canAlign: true,
   canDistribute: false,
   canEditText: false,
+  canGroup: false,
   canUngroup: false,
 };
 
