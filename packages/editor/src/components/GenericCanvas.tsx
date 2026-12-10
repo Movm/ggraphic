@@ -837,6 +837,12 @@ function GenericCanvasWithRef<
     });
   }, [onLiveState, store]);
 
+  // Was die Person als Alternativtext zum Teilen geschrieben hat, beschreibt
+  // die Seite als Ganzes (#6415). Nur die eigene Eingabe: der Vorschlag wird
+  // aus dem Text auf der Seite gebaut und stünde schon in `stageLabel`.
+  const altTextKey = props.pageBinding?.pageId ?? 'page';
+  const personAltText = useAutoSaveStore((s) => s.shareAltTexts[altTextKey]?.trim() ?? '');
+
   const stageLabel = useMemo(
     () =>
       stageSummary(
@@ -1236,6 +1242,7 @@ function GenericCanvasWithRef<
             onStageClick={handleStageClick}
             listening={interactive}
             ariaLabel={stageLabel}
+            {...(personAltText ? { ariaDescription: personAltText } : {})}
             className={`${config.id}-stage`}
             overlay={
               interactive ? (
