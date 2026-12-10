@@ -67,6 +67,30 @@ describe('PagePreview', () => {
     expect(Math.floor(options.width * options.pixelRatio)).toBe(200);
   });
 
+  it('sizes the stage by the page, not the window: an MCP Apps iframe is ~100 px high', async () => {
+    const innerHeight = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { value: 60, configurable: true });
+    try {
+      const onCanvas = vi.fn();
+      render(
+        <PagePreview
+          config={config as never}
+          state={{ line1: 'a', line2: 'b', line3: 'c' }}
+          width={200}
+          onRendered={vi.fn()}
+          onCanvas={onCanvas}
+        />
+      );
+      await waitFor(() => expect(onCanvas).toHaveBeenCalled(), { timeout: 3000 });
+      const stage = Konva.stages.at(-1)!;
+      // Capped at the window the height went negative, and the page was drawn upside down.
+      expect(stage.scaleX()).toBeGreaterThan(0);
+      expect(stage.height()).toBeGreaterThan(60);
+    } finally {
+      Object.defineProperty(window, 'innerHeight', { value: innerHeight, configurable: true });
+    }
+  });
+
   it('hands the canvas handle to onCanvas once, before the image is reported', async () => {
     const order: string[] = [];
     const onCanvas = vi.fn((canvas: { recordScene: unknown }) => {
