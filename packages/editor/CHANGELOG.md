@@ -1,5 +1,11 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.33
+
+### Minor Changes
+
+- 8de52cc: "Group" joins the selected elements into one group (Cmd/Ctrl+G, context menu). Until now a group could only come from a placed block and be dissolved.
+
 ## 0.1.0-alpha.32
 
 ### Minor Changes
