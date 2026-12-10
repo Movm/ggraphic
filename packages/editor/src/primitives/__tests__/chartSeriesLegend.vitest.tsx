@@ -45,15 +45,13 @@ describe('ChartPrimitive — several series (#4870)', () => {
     const { container } = render(buildChartElement(recharts, multi()));
     const bars = [...container.querySelectorAll('.recharts-bar-rectangle path')];
     expect(bars).toHaveLength(6);
-    expect(new Set(bars.map((b) => b.getAttribute('fill')))).toEqual(
-      new Set(['#111111', '#222222', '#333333'])
-    );
+    // From the second series on the bars carry a pattern over their colour (chartSecondCue).
+    const fills = new Set(bars.map((b) => b.getAttribute('fill')));
+    expect(fills.size).toBe(3);
+    expect(fills.has('#111111')).toBe(true);
     const legend = legendOf(container);
-    expect(legend.map((l) => [l.name, l.fill])).toEqual([
-      ['Reihe 1', '#111111'],
-      ['Reihe 2', '#222222'],
-      ['Reihe 3', '#333333'],
-    ]);
+    expect(legend.map((l) => l.name)).toEqual(['Reihe 1', 'Reihe 2', 'Reihe 3']);
+    expect(new Set(legend.map((l) => l.fill))).toEqual(fills);
     // One row, at the bottom edge: every entry at y = 320 - 24.
     expect(new Set(legend.map((l) => l.transform.split(', ')[1]))).toEqual(new Set(['296)']));
   });
