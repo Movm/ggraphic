@@ -43,11 +43,18 @@ export const pageElementsTab: SidebarTab = {
 };
 
 /**
- * Als letzte Bereiche. Mobil hat die feste Leiste sechs Plätze, die Ebenen
- * nehmen den letzten; die Seitenelemente öffnet dort nur das Kürzel.
+ * Als letzte Bereiche. Auf dem Desktop stehen die Ebenen nicht in der Leiste,
+ * sie öffnet der Knopf in der Zoom-Leiste (`CanvasMetaBar`). Mobil gibt es die
+ * Zoom-Leiste nicht: dort nehmen die Ebenen den letzten der sechs Plätze. Die
+ * Seitenelemente kommen nur dazu, wenn der Host sie einschaltet
+ * (`CanvasEditorProps.showPageElements`), mobil öffnet sie nur das Kürzel.
  */
-export function withLayersTab(tabs: readonly SidebarTab[], mobile = false): SidebarTab[] {
-  return mobile ? [...tabs, layersTab] : [...tabs, layersTab, pageElementsTab];
+export function withLayersTab(
+  tabs: readonly SidebarTab[],
+  { mobile = false, pageElements = false }: { mobile?: boolean; pageElements?: boolean } = {}
+): SidebarTab[] {
+  if (mobile) return [...tabs, layersTab];
+  return pageElements ? [...tabs, pageElementsTab] : [...tabs];
 }
 
 /** Alt+Umschalt+E öffnet die Seitenelemente. `code`, weil Alt auf dem Mac ein Zeichen daraus macht. */

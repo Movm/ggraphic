@@ -6,9 +6,11 @@ import {
   PiFile,
   PiMagnifyingGlassMinus,
   PiMagnifyingGlassPlus,
+  PiStack,
 } from 'react-icons/pi';
 
 import { useMessages } from '../i18n/messages.js';
+import { cn } from '../utils/cn.js';
 
 interface CanvasMetaBarProps {
   pageCount: number;
@@ -18,6 +20,10 @@ interface CanvasMetaBarProps {
   fullscreenTargetRef?: React.RefObject<HTMLElement | null>;
   minZoom?: number;
   maxZoom?: number;
+  /** Whether the „Ebenen“ panel is open; the button shows it pressed. */
+  layersOpen?: boolean;
+  /** Opens or closes the „Ebenen“ panel. Absent: no button (nothing to open). */
+  onToggleLayers?: () => void;
 }
 
 export const CanvasMetaBar = memo(function CanvasMetaBar({
@@ -28,6 +34,8 @@ export const CanvasMetaBar = memo(function CanvasMetaBar({
   fullscreenTargetRef,
   minZoom = 0.25,
   maxZoom = 1.5,
+  layersOpen = false,
+  onToggleLayers,
 }: CanvasMetaBarProps) {
   const t = useMessages();
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -54,6 +62,24 @@ export const CanvasMetaBar = memo(function CanvasMetaBar({
 
   return (
     <div className="canvas-meta-bar flex items-center gap-2 px-2 py-1">
+      {onToggleLayers && (
+        <>
+          <button
+            className={cn(
+              zoomBtn,
+              layersOpen && 'bg-[var(--editor-active-bg)] text-[var(--editor-active-fg)]'
+            )}
+            onClick={onToggleLayers}
+            title={t.sidebar.layers.title}
+            aria-label={t.sidebar.layers.tabAriaLabel}
+            aria-pressed={layersOpen}
+            type="button"
+          >
+            <PiStack size={14} />
+          </button>
+          <span aria-hidden className="h-4 w-px bg-[var(--editor-border)]" />
+        </>
+      )}
       <button
         className={zoomBtn}
         onClick={() => onZoomChange(Math.max(minZoom, zoom - 0.1))}
