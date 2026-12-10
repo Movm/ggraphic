@@ -233,6 +233,7 @@ function CanvasEditorInner({
   onActiveTabChange,
   galleryAutoSave = true,
   showShare = true,
+  showPageElements = false,
   exportApiRef,
   onPagesChange,
   hostChrome,
@@ -937,6 +938,10 @@ function CanvasEditorInner({
   // „Zu den Ebenen": öffnet den Bereich; die Liste holt sich den Fokus, sobald sie steht.
   const [layersFocusRequested, setLayersFocusRequested] = useState(false);
   const handleLayersFocusHandled = useCallback(() => setLayersFocusRequested(false), []);
+  // Der Knopf in der Zoom-Leiste: öffnet die Ebenen, ein zweiter Klick schließt sie.
+  const handleToggleLayers = useCallback(() => {
+    setActiveTab((current) => (current === 'layers' ? null : 'layers'));
+  }, []);
   const handleSkipToLayers = useCallback(() => {
     setActiveTab('layers');
     setLayersFocusRequested(true);
@@ -949,7 +954,8 @@ function CanvasEditorInner({
   // Alt+Umschalt+E: die Seitenelemente öffnen und den Fokus hineinsetzen, von
   // überall außer aus einem Textfeld (dort tippt die Kombination auf dem Mac
   // ein Zeichen). Ohne Seitenleiste (Vorschau, Lesemodus, offener Vorschlag) nichts.
-  const pageElementsShortcutEnabled = !isPreview && !readOnly && !hasPendingSuggestion;
+  const pageElementsShortcutEnabled =
+    showPageElements && !isPreview && !readOnly && !hasPendingSuggestion;
   useEffect(() => {
     if (!pageElementsShortcutEnabled) return undefined;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1229,8 +1235,18 @@ function CanvasEditorInner({
     }
     // Mobile has room for six areas; the chat gives way to the Vorlagen there for now.
     if (isMobileWeb) tabs = tabs.filter((tab) => tab.id !== 'chat');
-    return withEditorTabs(withLayersTab(tabs, isMobileWeb), availableEditorTabs);
-  }, [activeConfig, activeState, activeSelectedElement, availableEditorTabs, isMobileWeb]);
+    return withEditorTabs(
+      withLayersTab(tabs, { mobile: isMobileWeb, pageElements: showPageElements }),
+      availableEditorTabs
+    );
+  }, [
+    activeConfig,
+    activeState,
+    activeSelectedElement,
+    availableEditorTabs,
+    isMobileWeb,
+    showPageElements,
+  ]);
   const configTabIds = useMemo(() => activeConfig?.tabs.map((tab) => tab.id) ?? [], [activeConfig]);
   // Elements and Tools are lazy chunks: warm them while idle, so their first open does not suspend.
   usePreloadSections(activeConfig);
@@ -1929,6 +1945,10 @@ function CanvasEditorInner({
           currentPageIndex={currentPageIndex}
           zoom={zoom}
           onZoomChange={setZoom}
+          layersOpen={activeTab === 'layers'}
+          onToggleLayers={
+            isPreview || readOnly || hasPendingSuggestion ? undefined : handleToggleLayers
+          }
         />
       </div>
     </div>

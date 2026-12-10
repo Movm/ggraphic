@@ -112,6 +112,11 @@ export interface CanvasEditorProps<TConfigId extends string = string> {
   galleryAutoSave?: boolean;
   /** False hides the toolbar's share/download menu, for a host with its own way out. Default true. */
   showShare?: boolean;
+  /**
+   * True adds the „Seitenelemente“ area (the page in reading order, also Alt+Shift+E).
+   * Default false.
+   */
+  showPageElements?: boolean;
   /** Lets the host render the active page itself, e.g. to save it somewhere else. */
   exportApiRef?: React.Ref<CanvasEditorExportApi>;
   /**

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The "Seitenelemente" list against the real editor shell: a visible tab and
- * Alt+Shift+E open it with focus inside, it reads the page in reading order
+ * The "Seitenelemente" list against the real editor shell: off unless the host
+ * turns it on (`showPageElements`); then a visible tab and Alt+Shift+E open it
+ * with focus inside, it reads the page in reading order
  * (not the stacking order the Ebenen show), and selection runs both ways
  * through the page's own store.
  */
@@ -68,7 +69,7 @@ const page = {
 const STAR = 'Form: Stern, oben Mitte';
 const HEART = 'Form: Herz, unten Mitte';
 
-async function renderEditor() {
+async function mountEditor(showPageElements: boolean) {
   await act(async () => {
     render(
       <CanvasEditorProvider services={services}>
@@ -78,10 +79,15 @@ async function renderEditor() {
           initialPages={[page]}
           onExport={() => {}}
           onCancel={() => {}}
+          showPageElements={showPageElements}
         />
       </CanvasEditorProvider>
     );
   });
+}
+
+async function renderEditor() {
+  await mountEditor(true);
   return screen.findByRole('button', { name: /^Seitenelemente/ }, { timeout: 3000 });
 }
 
@@ -100,6 +106,27 @@ const shapeOptions = (list: HTMLElement) =>
     .filter((o) => o.textContent?.startsWith('Form'));
 
 describe('Seitenelemente', () => {
+  it('is off by default: no tab, and the shortcut opens nothing', async () => {
+    await mountEditor(false);
+    // The Ebenen button in the zoom bar is there; the editor has rendered.
+    await screen.findByRole('button', { name: /^Ebenen/ }, { timeout: 3000 });
+    expect(screen.queryByRole('button', { name: /^Seitenelemente/ })).toBeNull();
+    pressShortcut();
+    expect(screen.queryByRole('listbox', { name: 'Seitenelemente' })).toBeNull();
+  });
+
+  it('opens and closes the Ebenen from the zoom bar, not from a tab', async () => {
+    await mountEditor(false);
+    const toggle = await screen.findByRole('button', { name: /^Ebenen/ }, { timeout: 3000 });
+    expect(toggle.closest('.canvas-meta-bar')).not.toBeNull();
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(await screen.findByRole('listbox', { name: 'Ebenen' })).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Ebenen' })).toBeNull());
+  });
+
   it('has a visible tab that opens the list', async () => {
     const button = await renderEditor();
     fireEvent.click(button);
