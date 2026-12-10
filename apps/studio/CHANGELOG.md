@@ -1,5 +1,15 @@
 # @ggraphic/studio
 
+## 0.1.0-alpha.34
+
+### Patch Changes
+
+- Updated dependencies [34fa740]
+- Updated dependencies [9e72307]
+- Updated dependencies [814ffa9]
+  - @ggraphic/editor@0.1.0-alpha.34
+  - @ggraphic/templates-open@0.1.0-alpha.1
+
 ## 0.1.0-alpha.33
 
 ### Patch Changes
