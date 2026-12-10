@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 
-export const RICH_TEXT_MARK_TYPES = ['bold', 'italic', 'underline'] as const;
+export const RICH_TEXT_MARK_TYPES = ['bold', 'italic', 'underline', 'link'] as const;
 export const RICH_TEXT_NODE_TYPES = [
   'paragraph',
   'heading',
@@ -27,6 +27,27 @@ export const RICH_TEXT_NODE_TYPES = [
  */
 export interface RichTextMark<T extends string = (typeof RICH_TEXT_MARK_TYPES)[number]> {
   type: T;
+  /** Only `link` carries attrs (`href`, plus whatever the editor adds such as `target`). */
+  attrs?: Record<string, unknown> | undefined;
+}
+
+/** Longest link target a site may store; longer ones are almost always pasted junk. */
+export const RICH_TEXT_LINK_MAX_LENGTH = 2000;
+
+const SAFE_LINK = /^(https?:\/\/[^\s/?#]+|mailto:\S+|tel:[+\d][\d\s()/-]*)/i;
+
+/**
+ * Whether a link target is safe to write into `href` on a public page: web, mail and phone
+ * links only. Scripts (`javascript:`), `data:` and relative paths are refused, so stored content
+ * can never run code. Renderers check it again before writing the attribute.
+ */
+export function isSafeLinkHref(href: unknown): href is string {
+  return (
+    typeof href === 'string' &&
+    href.length <= RICH_TEXT_LINK_MAX_LENGTH &&
+    href === href.trim() &&
+    SAFE_LINK.test(href)
+  );
 }
 
 export interface RichTextNode<M extends RichTextMark<string> = RichTextMark> {
@@ -42,9 +63,19 @@ export interface RichTextDoc<M extends RichTextMark<string> = RichTextMark> {
   content?: RichTextNode<M>[] | undefined;
 }
 
-export const richTextMarkSchema: z.ZodType<RichTextMark> = z.object({
-  type: z.enum(RICH_TEXT_MARK_TYPES),
-});
+export const richTextMarkSchema: z.ZodType<RichTextMark> = z
+  .object({
+    type: z.enum(RICH_TEXT_MARK_TYPES),
+    attrs: z.record(z.string(), z.unknown()).optional(),
+  })
+  .superRefine((mark, ctx) => {
+    if (mark.type === 'link' && !isSafeLinkHref(mark.attrs?.['href'])) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'link href must be an http(s), mailto or tel target',
+      });
+    }
+  });
 
 export const richTextNodeSchema: z.ZodType<RichTextNode> = z.lazy(() =>
   z

@@ -13,7 +13,7 @@ import {
 } from '@ggraphic/schema';
 import { describe, it, expect } from 'vitest';
 
-import type { RichTextDoc } from '@ggraphic/schema';
+import type { CanvasRichTextDoc } from '@ggraphic/schema';
 
 describe('markdownLiteToRichText', () => {
   it('macht aus jeder Zeile einen Absatz und aus Läufen Textknoten mit Marks', () => {
@@ -72,7 +72,7 @@ describe('richTextToMarkdownLite', () => {
   });
 
   it('nummeriert eine Liste ab ihrem Startwert', () => {
-    const doc: RichTextDoc = {
+    const doc: CanvasRichTextDoc = {
       type: 'doc',
       content: [
         {
@@ -95,7 +95,7 @@ describe('richTextToMarkdownLite', () => {
   });
 
   it('macht aus einem harten Umbruch im Absatz eine Zeile', () => {
-    const doc: RichTextDoc = {
+    const doc: CanvasRichTextDoc = {
       type: 'doc',
       content: [
         {
@@ -114,7 +114,7 @@ describe('richTextToMarkdownLite', () => {
   it('hält einen Listenpunkt mit zwei Absätzen auf einer Zeile', () => {
     // Sonst läse die zweite Zeile beim nächsten Parsen als Prosa und der
     // Punkt zerfiele.
-    const doc: RichTextDoc = {
+    const doc: CanvasRichTextDoc = {
       type: 'doc',
       content: [
         {
@@ -139,7 +139,7 @@ describe('richTextToMarkdownLite', () => {
       type: 'listItem' as const,
       content: [{ type: 'paragraph' as const, content: [{ type: 'text' as const, text }] }],
     });
-    const doc: RichTextDoc = {
+    const doc: CanvasRichTextDoc = {
       type: 'doc',
       content: [{ type: 'bulletList', content: [item('Bus'), item('• Radwege bauen')] }],
     };
@@ -147,7 +147,7 @@ describe('richTextToMarkdownLite', () => {
   });
 
   it('lässt einen Strich in einem Absatz stehen', () => {
-    const doc: RichTextDoc = {
+    const doc: CanvasRichTextDoc = {
       type: 'doc',
       content: [{ type: 'paragraph', content: [{ type: 'text', text: '– Anna Müller' }] }],
     };

@@ -23,10 +23,10 @@ import type { RichTextDoc, RichTextMark, RichTextNode, RICH_TEXT_MARK_TYPES } fr
 
 /**
  * Canvas texts carry `accent` and `marker` on top of the site marks — sites
- * never store it. Both may carry their own colour (`attrs.color`, `#RRGGBB`).
+ * never store it. Links are a site mark only; a canvas text has nowhere to click. Both may carry their own colour (`attrs.color`, `#RRGGBB`).
  */
 export type CanvasRichTextMark = RichTextMark<
-  (typeof RICH_TEXT_MARK_TYPES)[number] | 'accent' | 'marker'
+  Exclude<(typeof RICH_TEXT_MARK_TYPES)[number], 'link'> | 'accent' | 'marker'
 > & { attrs?: { color?: string | null } };
 type CanvasNode = RichTextNode<CanvasRichTextMark>;
 export type CanvasRichTextDoc = RichTextDoc<CanvasRichTextMark>;
