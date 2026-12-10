@@ -1,5 +1,16 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.34
+
+### Minor Changes
+
+- 9e72307: On desktop the „Ebenen“ are no longer a sidebar tab: a stack button in the zoom bar (`CanvasMetaBar`, new props `layersOpen`/`onToggleLayers`) opens and closes the same panel. On mobile, where there is no zoom bar, they keep the last slot of the bottom bar. The „Seitenelemente“ area and its Alt+Shift+E shortcut are now off by default; a host turns them on with `showPageElements` on `CanvasEditorShell`. `withLayersTab` takes `{ mobile, pageElements }` instead of a boolean.
+
+### Patch Changes
+
+- 34fa740: Chart series are told apart by more than colour (WCAG 1.4.1): from the second series on, lines and area outlines are dashed and bars carry a fill pattern, with the same cue in the legend; every pie or donut slice carries its name, also in the native PowerPoint chart.
+- 814ffa9: The page surface (`role="img"`) takes the alt text the person wrote in the share panel as its accessible description, so a screen reader hears what the page shows as a whole, not only the layer summary.
+
 ## 0.1.0-alpha.33
 
 ### Minor Changes
