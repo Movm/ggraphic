@@ -153,6 +153,42 @@ function safeSeriesColor(color: string, index: number): string {
 }
 
 /**
+ * A second cue besides colour for each series (WCAG 1.4.1): the first series stays plain, the
+ * next ones get a dash pattern (lines, area outlines) or a fill pattern (bars). The legend shows
+ * the same cue, so a series can be matched to its key without telling colours apart.
+ */
+const SERIES_DASHES = [undefined, '10 5', '3 4', '10 4 3 4'] as const;
+export function seriesDash(index: number): string | undefined {
+  return SERIES_DASHES[index % SERIES_DASHES.length];
+}
+
+type FillPattern = 'hatch' | 'dots' | 'cross';
+const SERIES_PATTERNS: readonly (FillPattern | null)[] = [null, 'hatch', 'dots', 'cross'];
+export function seriesPattern(index: number): FillPattern | null {
+  return SERIES_PATTERNS[index % SERIES_PATTERNS.length] ?? null;
+}
+
+/** Pattern ids are local to the chart's SVG; the chart id keeps them apart where SVGs are inlined. */
+function patternId(chartId: string, index: number): string {
+  return `gg-chart-${chartId.replace(/[^A-Za-z0-9_-]/g, '')}-p${index}`;
+}
+
+/** The marks of a fill pattern, drawn over the series colour in a translucent contrasting ink. */
+function patternMarks(kind: FillPattern, base: string) {
+  // Marks in black or white, whichever stands out on the series colour.
+  const ink = chartInk({ background: base }) === '#FFFFFF' ? '#FFFFFF' : '#000000';
+  const line = { stroke: ink, strokeWidth: 2, strokeOpacity: 0.7 };
+  switch (kind) {
+    case 'hatch':
+      return <path d="M-2,2 l4,-4 M0,8 l8,-8 M6,10 l4,-4" {...line} />;
+    case 'dots':
+      return <circle cx={4} cy={4} r={1.6} fill={ink} fillOpacity={0.75} />;
+    case 'cross':
+      return <path d="M0,4 h8 M4,0 v8" {...line} />;
+  }
+}
+
+/**
  * `family` is the font-family the SVG will declare (`chartFontFamily`): the legend and the
  * category axis are sized by labels measured in it.
  */
@@ -185,6 +221,32 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
     const stroke = outlines[i % colors.length];
     return stroke ? { stroke, strokeWidth: OUTLINE_PX / chart.scale } : {};
   };
+  const lineLike = chartType === 'line' || chartType === 'area';
+  // Bars of several series: from the second series on, a pattern over the colour.
+  const patterned = (si: number) =>
+    !lineLike && !(chartType === 'pie' || chartType === 'donut') && chartSeries(chart) !== null
+      ? seriesPattern(si)
+      : null;
+  const seriesFill = (si: number) =>
+    patterned(si) ? `url(#${patternId(chart.id, si)})` : color(si);
+  const patternDefs =
+    chartSeries(chart)?.flatMap((_, si) => {
+      const kind = patterned(si);
+      if (!kind) return [];
+      return [
+        <pattern
+          key={si}
+          id={patternId(chart.id, si)}
+          width={8}
+          height={8}
+          patternUnits="userSpaceOnUse"
+        >
+          <rect width={8} height={8} fill={color(si)} />
+          {patternMarks(kind, color(si) ?? CHART_INK_DARK)}
+        </pattern>,
+      ];
+    }) ?? [];
+  const defs = patternDefs.length > 0 ? <defs>{patternDefs}</defs> : null;
   const unit = chart.unit ? ` ${chart.unit}` : '';
   const formatValue = (value: unknown) => `${String(value)}${unit}`;
   const round = chartType === 'pie' || chartType === 'donut';
@@ -203,14 +265,26 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
     <g>
       {legend.at(legendTop).map((pos, i) => (
         <g key={i} transform={`translate(${pos.x}, ${pos.y})`}>
-          <rect
-            width={14}
-            height={14}
-            y={3}
-            rx={3}
-            fill={color(entries[i]!.index)}
-            {...outline(entries[i]!.index)}
-          />
+          {lineLike ? (
+            <line
+              x1={0}
+              x2={16}
+              y1={10}
+              y2={10}
+              stroke={color(entries[i]!.index)}
+              strokeWidth={3}
+              strokeDasharray={seriesDash(entries[i]!.index)}
+            />
+          ) : (
+            <rect
+              width={14}
+              height={14}
+              y={3}
+              rx={3}
+              fill={round ? color(entries[i]!.index) : seriesFill(entries[i]!.index)}
+              {...outline(entries[i]!.index)}
+            />
+          )}
           <text x={LEGEND_TEXT_X} y={10} dominantBaseline="central" {...tick}>
             {entries[i]!.name}
           </text>
@@ -244,13 +318,10 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
     const pieHeight = height - (legend?.height ? legend.height + 8 : 0);
     // Outside labels sit 20 px past the slice: room for them above, below and,
     // as wide as the longest one (~8 px a bold character), to the sides.
-    const labelWidth = showValues
-      ? Math.max(
-          ...data.map(
-            (d) => (showLegend ? formatValue(d.value) : `${d.name} ${formatValue(d.value)}`).length
-          )
-        ) * 8
-      : 0;
+    // Every slice carries its name, so it is found without matching colours (WCAG 1.4.1).
+    const sliceLabel = (name: string, value: unknown) =>
+      showValues ? `${name} ${formatValue(value)}` : name;
+    const labelWidth = Math.max(...data.map((d) => sliceLabel(d.name, d.value).length)) * 8;
     const radius = Math.max(20, Math.min(pieWidth / 2 - 24 - labelWidth, pieHeight / 2 - 30));
     return (
       <PieChart width={width} height={height}>
@@ -264,7 +335,7 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
           innerRadius={chartType === 'donut' ? radius * 0.55 : 0}
           isAnimationActive={false}
           label={
-            showValues
+            data.length > 0
               ? (p: {
                   x: number;
                   y: number;
@@ -279,7 +350,7 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
                     dominantBaseline="central"
                     {...valueLabel}
                   >
-                    {showLegend ? formatValue(p.value) : `${p.name} ${formatValue(p.value)}`}
+                    {sliceLabel(p.name, p.value)}
                   </text>
                 )
               : false
@@ -306,6 +377,7 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
           type="monotone"
           stroke={color(si)}
           strokeWidth={3}
+          strokeDasharray={seriesDash(si)}
           fill={color(si)}
           fillOpacity={0.25}
           dot={{ r: 4, fill: color(si) }}
@@ -320,6 +392,7 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
           type="monotone"
           stroke={color(si)}
           strokeWidth={3}
+          strokeDasharray={seriesDash(si)}
           dot={{ r: 4, fill: color(si) }}
           isAnimationActive={false}
         >
@@ -330,6 +403,7 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
     const Wrapper = chartType === 'area' ? AreaChart : LineChart;
     return (
       <Wrapper {...common}>
+        {defs}
         {showGrid ? <CartesianGrid strokeDasharray="3 3" stroke="#e0e0df" /> : null}
         {/* Inset the first and last point: their value labels otherwise sit on the y-axis ticks. */}
         <XAxis
@@ -366,6 +440,7 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
       })}
       layout={horizontal ? 'vertical' : 'horizontal'}
     >
+      {defs}
       {showGrid ? (
         <CartesianGrid
           strokeDasharray="3 3"
@@ -401,7 +476,7 @@ export function buildChartElement(recharts: any, chart: ChartInstance, family: s
           isAnimationActive={false}
           radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]}
           // A single series colours each bar, several series each series.
-          {...(series ? { fill: color(si), ...outline(si) } : {})}
+          {...(series ? { fill: seriesFill(si), ...outline(si) } : {})}
         >
           {series ? null : data.map((_, i) => <Cell key={i} fill={color(i)} {...outline(i)} />)}
           {showValues ? (

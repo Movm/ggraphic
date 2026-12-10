@@ -182,6 +182,9 @@ function addChart(slide: Slide, item: PptxChartItem, units: PptxUnits) {
       showLegend: item.showLegend,
       legendPos: item.legendPosition,
       showValue: item.showValues,
+      // A slice carries its category name, as in the editor: found without matching colours
+      // (WCAG 1.4.1).
+      ...(isRound ? { showLabel: true } : {}),
       ...(item.showValues && item.unit ? { dataLabelFormatCode: unitFormat(item.unit) } : {}),
       ...(item.chartType === 'doughnut' ? { holeSize: 55 } : {}),
       ...(isRound

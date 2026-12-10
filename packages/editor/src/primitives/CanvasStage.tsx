@@ -13,6 +13,7 @@ import {
   useState,
   useEffect,
   forwardRef,
+  useId,
   useImperativeHandle,
   useCallback,
   type ReactNode,
@@ -64,6 +65,11 @@ export interface CanvasStageProps {
   listening?: boolean;
   /** Beschreibt die Bühne für Screenreader (`role="img"`) — siehe `stageSummary`. */
   ariaLabel?: string;
+  /**
+   * Längere Beschreibung der Bühne, die die Person selbst geschrieben hat (der
+   * Alternativtext zum Teilen). Ergänzt `ariaLabel`, ersetzt es nicht.
+   */
+  ariaDescription?: string;
   children: ReactNode;
   /** DOM über der Bühne im selben Koordinatensystem (z. B. das Restbild beim Zuschneiden). */
   overlay?: ReactNode;
@@ -193,6 +199,7 @@ export const CanvasStage = forwardRef<CanvasStageRef, CanvasStageProps>(
       onStageClick,
       listening = true,
       ariaLabel,
+      ariaDescription,
       children,
       overlay,
       className,
@@ -203,6 +210,7 @@ export const CanvasStage = forwardRef<CanvasStageRef, CanvasStageProps>(
     const surface = useDocumentBrand().colors.surface;
     const displayStageRef = useRef<Konva.Stage>(null);
     const containerDivRef = useRef<HTMLDivElement>(null);
+    const descriptionId = useId();
     const [containerSize, setContainerSize] = useState({ width: 400, height: 400 });
 
     const aspectRatio = width / height;
@@ -457,10 +465,16 @@ export const CanvasStage = forwardRef<CanvasStageRef, CanvasStageProps>(
       // `components/CanvasTextOverlay.tsx`.
       <CanvasTextEditorProvider>
         {/* Display Stage - Visible, interactive, responsively scaled */}
+        {ariaDescription ? (
+          <span id={descriptionId} hidden>
+            {ariaDescription}
+          </span>
+        ) : null}
         <div
           ref={containerDivRef}
           role={ariaLabel ? 'img' : undefined}
           aria-label={ariaLabel}
+          aria-describedby={ariaDescription ? descriptionId : undefined}
           className={cn('canvas-stage-container relative', className)}
           style={{
             width: containerSize.width,

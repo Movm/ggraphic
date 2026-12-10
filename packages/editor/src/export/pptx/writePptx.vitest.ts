@@ -494,3 +494,51 @@ describe('writePptx accessibility', () => {
     expect(second).not.toMatch(/name="a&amp;b&lt;c&gt;&quot;d"[^>]*>\s*<a:extLst/);
   });
 });
+
+describe('writePptx — native charts', () => {
+  it('names every pie slice on the slice (WCAG 1.4.1)', async () => {
+    const pie: PptxDeckModel = {
+      page: { width: 1920, height: 1080 },
+      slides: [
+        {
+          background: { color: null },
+          items: [
+            {
+              kind: 'chart',
+              id: 'pie',
+              chartType: 'pie',
+              barDir: null,
+              labels: ['Wind', 'Sonne'],
+              series: [{ name: 'Anteil', values: [60, 40] }],
+              colors: ['#225522', '#aa3333'],
+              title: null,
+              unit: null,
+              showLegend: true,
+              legendPosition: 'r',
+              showGrid: false,
+              showValues: false,
+              textColor: '#40403f',
+              box: { x: 100, y: 100, width: 600, height: 400 },
+              rotation: 0,
+              opacity: 1,
+            },
+          ],
+          notes: null,
+          unknownKeys: [],
+        },
+      ],
+    };
+    const { blob } = await writePptx(pie, {
+      rasterize: async () => null,
+      loadImage: async () => null,
+    });
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+    const chartXml = Object.keys(files)
+      .filter((path) => /^ppt\/charts\/chart\d+\.xml$/.test(path))
+      .map((path) => strFromU8(files[path]!))
+      .join('');
+    // Every data label of the pie names its category; none switches the name off.
+    expect(chartXml).toContain('<c:showCatName val="1"/>');
+    expect(chartXml).not.toContain('<c:showCatName val="0"/>');
+  });
+});
