@@ -447,12 +447,6 @@ function GenericCanvasWithRef<
   const stageFit = useStageFit();
   const fit = preview ? null : stageFit;
   const boxWidth = getOptimalContainerWidth(box.width);
-  const maxWidth = fit
-    ? isMobile(box.width)
-      ? Math.min(fit.width, boxWidth)
-      : fit.width
-    : boxWidth;
-  const maxHeight = fit?.height ?? box.height - STAGE_VERTICAL_CHROME;
   // Inside an editor the stage's parent is the zoom wrapper, which sizes itself to the stage: a
   // fit capped at it could shrink but never grow back (#112). The max sizes decide there.
   const measuredBox = useMeasuredEditorBox();
@@ -701,6 +695,16 @@ function GenericCanvasWithRef<
   const format = getCanvasFormatOrDefault(formatId);
   const stageWidth = format.width;
   const stageHeight = format.height;
+  // A preview is drawn off-screen and its capture compensates the display scale: the window
+  // must not size it, or a small one (an MCP Apps iframe) shrinks the stage to nothing.
+  const maxWidth = preview
+    ? stageWidth
+    : fit
+      ? isMobile(box.width)
+        ? Math.min(fit.width, boxWidth)
+        : fit.width
+      : boxWidth;
+  const maxHeight = preview ? stageHeight : (fit?.height ?? box.height - STAGE_VERTICAL_CHROME);
   const referenceWidth = config.canvas.width;
   const referenceHeight = config.canvas.height;
 

@@ -242,9 +242,11 @@ export const CanvasStage = forwardRef<CanvasStageRef, CanvasStageProps>(
           containerW = containerH * aspectRatio;
         }
 
+        // A window lower than the chrome (an MCP Apps iframe starts at ~100 px) caps the height
+        // below zero; a negative scale draws the page mirrored on both axes, upside down.
         const newSize = {
-          width: Math.round(containerW),
-          height: Math.round(containerH),
+          width: Math.max(1, Math.round(containerW)),
+          height: Math.max(1, Math.round(containerH)),
         };
 
         setContainerSize(newSize);
