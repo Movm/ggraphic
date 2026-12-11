@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { brandDefault, type BrandPack, type Bindings } from '@ggraphic/core';
 import { activeBrand, registerBrandPacks } from './brandRegistry.js';
-import { FloatingColorPicker } from '../components/TopBar/modules/FloatingColorPicker.js';
 import { useFloatingModuleHandlers } from '../hooks/useFloatingModuleHandlers.js';
 import { ContextControls } from '../components/TopBar/ContextControls.js';
 import { IllustrationSettings } from '../sidebar/sections/IllustrationSettings.js';
@@ -61,25 +60,10 @@ describe('colour options', () => {
   });
 });
 
-describe('FloatingColorPicker', () => {
-  it('passes the ref of the picked swatch', () => {
-    const onColorSelect = vi.fn();
-    render(
-      <FloatingColorPicker
-        currentColor="#000000"
-        onColorSelect={onColorSelect}
-        isExpanded
-        colors={asColorOptions([SWATCH])}
-      />
-    );
-    fireEvent.click(screen.getByLabelText('Primär'));
-    expect(onColorSelect).toHaveBeenCalledWith('#1d3557', 'brand.primary');
-  });
-});
-
 describe('ContextControls background', () => {
-  it('passes the ref of a background swatch to onColorChange', () => {
+  it('opens the colour panel instead of a swatch row', () => {
     const onColorChange = vi.fn();
+    const onOpenColor = vi.fn();
     render(
       <ContextControls
         selectedElement={null}
@@ -94,6 +78,7 @@ describe('ContextControls background', () => {
             handleColorSelect: () => {},
             handleOpacityChange: () => {},
             handleFontSizeChange: () => {},
+            onOpenColor,
           } as const
         }
         background={{
@@ -103,9 +88,9 @@ describe('ContextControls background', () => {
         }}
       />
     );
-    fireEvent.click(screen.getByLabelText('Farbpalette öffnen'));
-    fireEvent.click(screen.getByLabelText('Primär'));
-    expect(onColorChange).toHaveBeenCalledWith('#1d3557', 'brand.primary');
+    fireEvent.click(screen.getByLabelText('Farbe ändern'));
+    expect(onOpenColor).toHaveBeenCalledOnce();
+    expect(onColorChange).not.toHaveBeenCalled();
   });
 });
 
