@@ -393,7 +393,7 @@ function MarkColorButton({
             style={{ ...position, width: POPOVER_WIDTH }}
             className="fixed z-[10001] flex flex-col gap-2 rounded-md border border-[var(--editor-border)] bg-[var(--editor-surface)] p-2 shadow-lg"
           >
-            <div onMouseDown={(e) => e.preventDefault()}>
+            <div role="presentation" onMouseDown={(e) => e.preventDefault()}>
               <SwatchGrid
                 size="sm"
                 label={m.textFormat.colorOf(label)}
