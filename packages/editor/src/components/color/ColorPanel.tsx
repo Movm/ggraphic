@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { type BindingRef } from '@ggraphic/core';
+import React from 'react';
+
+import { useDocumentBrand } from '../../brand/documentBrand.js';
+import { useRecentColors } from '../../hostServices.js';
+import { useMessages } from '../../i18n/messages.js';
+import { hueFamily } from '../../utils/colorFamily.js';
+import { colorName } from '../../utils/colorNames.js';
+import { type ColorOption } from '../../utils/colorOptions.js';
+import { parseColorInput, sameColor } from '../../utils/colorParse.js';
+import { type DocumentColor } from '../../utils/documentColors.js';
+import { STANDARD_COLORS } from '../../utils/standardColors.js';
+import { CustomColorSwatch } from '../CustomColorSwatch.js';
+import { type ColorTarget } from './colorTarget.js';
+import { SwatchGrid } from './SwatchGrid.js';
+
+interface ColorPanelProps {
+  target: ColorTarget;
+  documentColors: readonly DocumentColor[];
+  /** Called for every adoption; `ref` is set when a brand role was picked. */
+  onPick: (color: string, ref?: BindingRef) => void;
+  /** Live preview from the native picker; never lands in "recent". */
+  onPreview?: (color: string) => void;
+}
+
+const HEADING = 'mb-1.5 text-xs font-medium text-[var(--editor-text-muted)]';
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col">
+      <h3 className={HEADING}>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** The colour panel: search, recent, document and brand colours, standard colours. */
+export function ColorPanel({ target, documentColors, onPick, onPreview }: ColorPanelProps) {
+  const t = useMessages().colorPanel;
+  const brand = useDocumentBrand();
+  const recent = useRecentColors();
+  const [query, setQuery] = React.useState('');
+
+  const brandOptions = React.useMemo(() => {
+    const first = target.kind === 'text' ? (target.textFirst ?? []) : [];
+    const rest = target.palette.filter((o) => !first.some((f) => sameColor(f.value, o.value)));
+    return [...first, ...rest];
+  }, [target.kind, target.textFirst, target.palette]);
+
+  const standardOptions = React.useMemo<ColorOption[]>(
+    () =>
+      STANDARD_COLORS.map(({ id, value }) => ({
+        id: `std-${id}`,
+        name: t.standardNames[id] ?? colorName(value, brand),
+        value,
+      })),
+    [t, brand]
+  );
+
+  /** A colour as a swatch: the palette entry when there is one, otherwise a named hex. */
+  const asOption = React.useCallback(
+    (hex: string, prefix: string): ColorOption | null => {
+      const inPalette = brandOptions.find((o) => sameColor(o.value, hex));
+      if (inPalette) return inPalette;
+      if (target.paletteOnly) return null;
+      return { id: `${prefix}-${hex}`, name: colorName(hex, brand), value: hex };
+    },
+    [brandOptions, target.paletteOnly, brand]
+  );
+
+  const recentOptions = recent.colors.flatMap((hex) => asOption(hex, 'recent') ?? []);
+  const documentOptions = documentColors.flatMap(({ color }) => asOption(color, 'doc') ?? []);
+
+  const pick = (color: string, ref?: BindingRef) => {
+    if (ref) onPick(color, ref);
+    else onPick(color);
+    recent.push(color);
+  };
+
+  const text = query.trim();
+  const hexHit = target.paletteOnly || !text ? null : parseColorInput(text);
+
+  const results = React.useMemo(() => {
+    if (!text) return [];
+    const needle = text.toLowerCase();
+    const pool = target.paletteOnly
+      ? brandOptions
+      : [...recentOptions, ...documentOptions, ...brandOptions, ...standardOptions];
+    const seen = new Set<string>();
+    return pool.filter((option) => {
+      const key = option.value.toUpperCase();
+      if (seen.has(key)) return false;
+      const words = t.families[hueFamily(option.value)] ?? [];
+      const hit =
+        option.name.toLowerCase().includes(needle) ||
+        words.some((word) => word.toLowerCase().includes(needle));
+      if (hit) seen.add(key);
+      return hit;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- option lists derive from the deps below
+  }, [text, target.paletteOnly, brandOptions, standardOptions, recent.colors, documentColors, t]);
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' && hexHit) {
+      event.preventDefault();
+      pick(hexHit);
+    }
+  };
+
+  const searching = text.length > 0;
+  const presets = brandOptions.map((o) => o.value);
+  const title = t.title[target.kind];
+
+  return (
+    <div className="flex flex-col gap-4" role="region" aria-label={title}>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={onKeyDown}
+        aria-label={t.search}
+        placeholder={t.searchHint}
+        className="h-9 w-full rounded-md border border-black/10 bg-transparent px-2 text-sm"
+      />
+
+      {searching ? (
+        <div className="flex flex-col gap-3">
+          {hexHit && (
+            <button
+              type="button"
+              aria-label={t.hexHit(hexHit)}
+              className="flex items-center gap-2 text-sm cursor-pointer"
+              onClick={() => pick(hexHit)}
+            >
+              <span
+                className="size-8 rounded-full border border-black/10"
+                style={{ backgroundColor: hexHit }}
+                aria-hidden
+              />
+              {t.hexHit(hexHit)}
+            </button>
+          )}
+          {results.length > 0 && (
+            <SwatchGrid options={results} value={target.value} onPick={pick} label={t.search} />
+          )}
+          {!hexHit && results.length === 0 && (
+            <p role="status" className="text-sm text-[var(--editor-text-muted)]">
+              {t.noResults}
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          {(!target.paletteOnly || recentOptions.length > 0) && (
+            <Section title={t.recent}>
+              <div className="flex flex-wrap items-center gap-2 max-canvas-mobile:gap-[18px]">
+                {!target.paletteOnly && (
+                  <CustomColorSwatch
+                    value={target.value}
+                    presets={presets}
+                    onPick={pick}
+                    onPreview={onPreview}
+                    className="size-8 max-canvas-mobile:size-[26px]"
+                  />
+                )}
+                {recentOptions.length > 0 && (
+                  <SwatchGrid
+                    options={recentOptions}
+                    value={target.value}
+                    onPick={pick}
+                    label={t.recent}
+                  />
+                )}
+              </div>
+            </Section>
+          )}
+          {documentOptions.length > 0 && (
+            <Section title={t.inDocument}>
+              <SwatchGrid
+                options={documentOptions}
+                value={target.value}
+                onPick={pick}
+                label={t.inDocument}
+              />
+            </Section>
+          )}
+          {brandOptions.length > 0 && (
+            <Section title={t.brand}>
+              <SwatchGrid
+                options={brandOptions}
+                value={target.value}
+                onPick={pick}
+                label={t.brand}
+              />
+            </Section>
+          )}
+          {!target.paletteOnly && (
+            <Section title={t.standard}>
+              <SwatchGrid
+                options={standardOptions}
+                value={target.value}
+                onPick={pick}
+                label={t.standard}
+              />
+            </Section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

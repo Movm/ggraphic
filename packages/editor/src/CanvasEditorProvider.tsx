@@ -12,6 +12,7 @@ import type {
   CanvasImageUrlService,
   CanvasMediaLibraryService,
   CanvasPrintService,
+  CanvasRecentColorsService,
   UseCanvasAssetLibrary,
   UseCanvasUnsplashSearch,
 } from './hostServices.js';
@@ -198,6 +199,12 @@ export interface CanvasEditorServices extends CanvasEditorHostServices {
    * list is empty and an upload yields nothing. Hooks: see `hostServices.ts`.
    */
   mediaLibrary?: CanvasMediaLibraryService;
+
+  /**
+   * The viewer's recently used colours. When omitted, the editor keeps a list
+   * for the session only.
+   */
+  recentColors?: CanvasRecentColorsService;
 
   /** Autosave and draft publishing. When omitted, the editor does not autosave. */
   imageShares?: CanvasImageShareService;

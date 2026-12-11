@@ -19,10 +19,12 @@
  * no autosave, image URLs as they are, a plain browser download.
  */
 
-import { useState, type ComponentType } from 'react';
+import { useState, useSyncExternalStore, type ComponentType } from 'react';
 import { type Doc } from 'yjs';
 
+import { useCanvasEditorServices } from './CanvasEditorProvider.js';
 import { messages } from './i18n/catalogue.js';
+import { normalizeHex, sameColor } from './utils/colorParse.js';
 
 import type { AdditionalText } from './configs/types.js';
 import type { StockImage, UnsplashSearchResult } from '@ggraphic/schema';
@@ -516,4 +518,64 @@ export interface CanvasCarouselService {
    * fonts the deck carries). Without it the download view shows no note.
    */
   pptxFontHint?: Readonly<Record<'de-DE' | 'de-AT', string>>;
+}
+
+// ── Recent colours ──────────────────────────────────────────────────────────
+
+const MAX_RECENT_COLORS = 8;
+
+export interface CanvasRecentColorsState {
+  /** Newest first, `#RRGGBB`, no duplicates, at most 8. */
+  colors: readonly string[];
+  push: (color: string) => void;
+}
+
+export interface CanvasRecentColorsService {
+  useRecentColors: () => CanvasRecentColorsState;
+}
+
+/**
+ * `color` at the front of `list`: normalised, without a duplicate (case
+ * ignored), cut to `max`. A value that is no colour leaves the list as it is.
+ * Hosts that keep the list themselves use it too.
+ */
+export function pushRecentColor(
+  list: readonly string[],
+  color: string,
+  max = MAX_RECENT_COLORS
+): string[] {
+  const hex = normalizeHex(color);
+  if (!hex) return [...list];
+  return [hex, ...list.filter((c) => !sameColor(c, hex))].slice(0, max);
+}
+
+let fallbackColors: readonly string[] = [];
+const fallbackListeners = new Set<() => void>();
+
+function pushFallbackColor(color: string): void {
+  fallbackColors = pushRecentColor(fallbackColors, color);
+  fallbackState = { colors: fallbackColors, push: pushFallbackColor };
+  fallbackListeners.forEach((listener) => listener());
+}
+
+let fallbackState: CanvasRecentColorsState = { colors: fallbackColors, push: pushFallbackColor };
+
+function subscribeFallback(listener: () => void): () => void {
+  fallbackListeners.add(listener);
+  return () => fallbackListeners.delete(listener);
+}
+
+const getFallbackState = () => fallbackState;
+
+/** The session-only list used when the host brings no service. */
+function useFallbackRecentColors(): CanvasRecentColorsState {
+  return useSyncExternalStore(subscribeFallback, getFallbackState, getFallbackState);
+}
+
+/** The host's recent colours, or a list that lives until the page is closed. */
+export function useRecentColors(): CanvasRecentColorsState {
+  // The service is fixed for the lifetime of the provider, so the hook order is stable.
+  const useImpl =
+    useCanvasEditorServices().recentColors?.useRecentColors ?? useFallbackRecentColors;
+  return useImpl();
 }

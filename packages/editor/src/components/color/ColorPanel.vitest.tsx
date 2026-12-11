@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { axe } from '../../test-utils';
+import { pushRecentColor, useRecentColors } from '../../hostServices.js';
+import { messages } from '../../i18n/catalogue.js';
+import { ColorPanel } from './ColorPanel.js';
+
+import type { ColorOption } from '../../utils/colorOptions.js';
+import type { ColorTarget } from './colorTarget.js';
+
+const t = () => messages().colorPanel;
+
+const PALETTE: ColorOption[] = [
+  { id: 'g', name: 'Tanne', value: '#005538' },
+  { id: 'b', name: 'Sky', value: '#0BA1DD' },
+  { id: 'y', name: 'Sand', value: '#F5F1E9' },
+];
+const TEXT_FIRST: ColorOption[] = [
+  { id: 't', name: 'Textschwarz', value: '#111111' },
+  { id: 'g2', name: 'Tanne Text', value: '#005538' },
+];
+
+function target(overrides: Partial<ColorTarget> = {}): ColorTarget {
+  return { kind: 'fill', value: '#005538', palette: PALETTE, paletteOnly: false, ...overrides };
+}
+
+function renderPanel(
+  t0: ColorTarget,
+  props: Partial<React.ComponentProps<typeof ColorPanel>> = {}
+) {
+  const onPick = vi.fn();
+  const view = render(<ColorPanel target={t0} documentColors={[]} onPick={onPick} {...props} />);
+  return { onPick, ...view };
+}
+
+describe('ColorPanel', () => {
+  it('Text: textFirst steht vor der Palette, doppelte Farben nur einmal', () => {
+    renderPanel(target({ kind: 'text', textFirst: TEXT_FIRST }));
+    const group = screen.getByRole('group', { name: t().brand });
+    const names = within(group)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['Textschwarz', 'Tanne Text', 'Sky', 'Sand']);
+  });
+
+  it('Hex-Eingabe ergibt einen Treffer, Enter übernimmt ihn', async () => {
+    const { onPick } = renderPanel(target());
+    await userEvent.type(screen.getByRole('searchbox'), '#00c4cc{Enter}');
+    expect(screen.getByRole('button', { name: t().hexHit('#00C4CC') })).toBeInTheDocument();
+    expect(onPick).toHaveBeenCalledWith('#00C4CC');
+  });
+
+  it('„blau“ findet Sky über die Farbfamilie', async () => {
+    renderPanel(target());
+    await userEvent.type(screen.getByRole('searchbox'), 'blau');
+    expect(screen.getByRole('button', { name: 'Sky' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tanne' })).not.toBeInTheDocument();
+  });
+
+  it('ohne Treffer erscheint der Hinweis', async () => {
+    renderPanel(target());
+    await userEvent.type(screen.getByRole('searchbox'), 'xyz');
+    expect(screen.getByText(t().noResults)).toBeInTheDocument();
+  });
+
+  it('paletteOnly: kein Wähler, kein Hex-Treffer, nur Palette in Recent', async () => {
+    const { container } = renderPanel(target({ paletteOnly: true }), {
+      documentColors: [
+        { color: '#0BA1DD', count: 2 },
+        { color: '#ABCDEF', count: 1 },
+      ],
+    });
+    expect(container.querySelector('input[type=color]')).toBeNull();
+    expect(screen.queryByRole('button', { name: t().eyedropper })).toBeNull();
+    const group = screen.getByRole('group', { name: t().inDocument });
+    expect(within(group).getAllByRole('button')).toHaveLength(1);
+    await userEvent.type(screen.getByRole('searchbox'), '#00c4cc');
+    expect(screen.queryByRole('button', { name: t().hexHit('#00C4CC') })).toBeNull();
+    expect(screen.getByText(t().noResults)).toBeInTheDocument();
+  });
+
+  it('paletteOnly: ein Recent-Wert außerhalb der Palette erscheint nicht', () => {
+    const service = renderHook(() => useRecentColors());
+    act(() => {
+      service.result.current.push('#ABCDEF');
+      service.result.current.push('#005538');
+    });
+    renderPanel(target({ paletteOnly: true, palette: [PALETTE[0]!] }));
+    const group = screen.getByRole('group', { name: t().recent });
+    expect(within(group).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('übernimmt per Klick und merkt sich die Farbe', async () => {
+    const { onPick, unmount } = renderPanel(target());
+    await userEvent.click(screen.getByRole('button', { name: 'Sand' }));
+    expect(onPick).toHaveBeenCalledWith('#F5F1E9');
+    unmount();
+    renderPanel(target());
+    const recent = screen.getByRole('group', { name: t().recent });
+    expect(within(recent).getAllByRole('button')[0]).toHaveStyle({ backgroundColor: '#F5F1E9' });
+  });
+
+  it('Vorschau legt keinen Recent-Eintrag an', () => {
+    const onPreview = vi.fn();
+    const { container, unmount } = renderPanel(target(), { onPreview });
+    const input = container.querySelector('input[type=color]') as HTMLInputElement;
+    fireEvent.input(input, { target: { value: '#123abc' } });
+    expect(onPreview).toHaveBeenCalledWith('#123ABC');
+    unmount();
+    renderPanel(target());
+    const recent = screen.queryByRole('group', { name: t().recent });
+    const buttons = recent ? within(recent).queryAllByRole('button') : [];
+    expect(buttons.some((b) => b.style.backgroundColor === 'rgb(18, 58, 188)')).toBe(false);
+  });
+
+  it('hat keine axe-Verstöße', async () => {
+    const { container } = renderPanel(target());
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('pushRecentColor import', () => {
+  it('ist verfügbar', () => expect(pushRecentColor([], '#000000')).toEqual(['#000000']));
+});

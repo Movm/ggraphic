@@ -9,6 +9,7 @@
  * second language fits the same type.
  */
 import type { RasterReason } from '../export/scene/types.js';
+import type { HueFamily } from '../utils/colorFamily.js';
 
 export const de = {
   common: {
@@ -26,6 +27,52 @@ export const de = {
     anonymous: 'Anonym',
     page: (n: number) => `Seite ${n}`,
     elements: (n: number) => (n === 1 ? '1 Element' : `${n} Elemente`),
+  },
+
+  colorPanel: {
+    title: { text: 'Textfarbe', fill: 'Farbe', background: 'Hintergrundfarbe' },
+    search: 'Farbe oder Hex-Wert suchen',
+    searchHint: 'z. B. „blau“ oder „#00c4cc“',
+    recent: 'Zuletzt verwendet',
+    inDocument: 'Farben in diesem Design',
+    brand: 'Markenfarben',
+    photo: 'Fotofarben',
+    standard: 'Standardfarben',
+    hexHit: (hex: string) => `Hex ${hex}`,
+    noResults: 'Keine Farbe gefunden. Ein Hex-Wert wie #00C4CC geht immer.',
+    eyedropper: 'Farbe vom Bildschirm aufnehmen',
+    replaceAll: (hex: string) => `${hex} überall ersetzen`,
+    families: {
+      blue: ['blau', 'hellblau', 'dunkelblau'],
+      green: ['grün', 'gruen', 'hellgrün', 'dunkelgrün'],
+      red: ['rot'],
+      orange: ['orange'],
+      yellow: ['gelb'],
+      cyan: ['türkis', 'tuerkis', 'cyan'],
+      purple: ['lila', 'violett'],
+      pink: ['pink', 'rosa', 'magenta'],
+      brown: ['braun'],
+      gray: ['grau'],
+      black: ['schwarz'],
+      white: ['weiß', 'weiss'],
+    } as Record<HueFamily, string[]>,
+    /** Names of the standard swatches, keyed by `STANDARD_COLORS` id. */
+    standardNames: {
+      black: 'Schwarz',
+      darkGray: 'Dunkelgrau',
+      gray: 'Grau',
+      lightGray: 'Hellgrau',
+      silver: 'Silber',
+      white: 'Weiß',
+      red: 'Rot',
+      orange: 'Orange',
+      yellow: 'Gelb',
+      green: 'Grün',
+      teal: 'Türkis',
+      blue: 'Blau',
+      purple: 'Lila',
+      pink: 'Pink',
+    } as Record<string, string>,
   },
 
   commands: {
