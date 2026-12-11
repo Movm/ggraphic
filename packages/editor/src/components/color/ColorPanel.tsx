@@ -69,8 +69,14 @@ export function ColorPanel({ target, documentColors, onPick, onPreview }: ColorP
     [brandOptions, target.paletteOnly, brand]
   );
 
-  const recentOptions = recent.colors.flatMap((hex) => asOption(hex, 'recent') ?? []);
-  const documentOptions = documentColors.flatMap(({ color }) => asOption(color, 'doc') ?? []);
+  const recentOptions = React.useMemo(
+    () => recent.colors.flatMap((hex) => asOption(hex, 'recent') ?? []),
+    [recent.colors, asOption]
+  );
+  const documentOptions = React.useMemo(
+    () => documentColors.flatMap(({ color }) => asOption(color, 'doc') ?? []),
+    [documentColors, asOption]
+  );
 
   const pick = (color: string, ref?: BindingRef) => {
     if (ref) onPick(color, ref);
@@ -98,8 +104,7 @@ export function ColorPanel({ target, documentColors, onPick, onPreview }: ColorP
       if (hit) seen.add(key);
       return hit;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- option lists derive from the deps below
-  }, [text, target.paletteOnly, brandOptions, standardOptions, recent.colors, documentColors, t]);
+  }, [text, target.paletteOnly, brandOptions, recentOptions, documentOptions, standardOptions, t]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter' && hexHit) {

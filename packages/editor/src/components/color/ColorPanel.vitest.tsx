@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { axe } from '../../test-utils';
-import { pushRecentColor, useRecentColors } from '../../hostServices.js';
+import { CanvasEditorProvider } from '../../CanvasEditorProvider.js';
+import { pushRecentColor, type CanvasRecentColorsState } from '../../hostServices.js';
 import { messages } from '../../i18n/catalogue.js';
 import { ColorPanel } from './ColorPanel.js';
 
@@ -27,12 +29,46 @@ function target(overrides: Partial<ColorTarget> = {}): ColorTarget {
   return { kind: 'fill', value: '#005538', palette: PALETTE, paletteOnly: false, ...overrides };
 }
 
+/** A recent-colours service of its own per test; it outlives unmount/remount within one test. */
+function createRecentService() {
+  let state: CanvasRecentColorsState = { colors: [], push };
+  const listeners = new Set<() => void>();
+  function push(color: string) {
+    state = { colors: pushRecentColor(state.colors, color), push };
+    listeners.forEach((l) => l());
+  }
+  return {
+    push,
+    useRecentColors: () =>
+      React.useSyncExternalStore(
+        (l) => {
+          listeners.add(l);
+          return () => listeners.delete(l);
+        },
+        () => state,
+        () => state
+      ),
+  };
+}
+
+let recentService = createRecentService();
+beforeEach(() => {
+  recentService = createRecentService();
+});
+afterEach(() => {
+  delete (window as { EyeDropper?: unknown }).EyeDropper;
+});
+
 function renderPanel(
   t0: ColorTarget,
   props: Partial<React.ComponentProps<typeof ColorPanel>> = {}
 ) {
   const onPick = vi.fn();
-  const view = render(<ColorPanel target={t0} documentColors={[]} onPick={onPick} {...props} />);
+  const view = render(
+    <CanvasEditorProvider services={{ recentColors: recentService }}>
+      <ColorPanel target={t0} documentColors={[]} onPick={onPick} {...props} />
+    </CanvasEditorProvider>
+  );
   return { onPick, ...view };
 }
 
@@ -83,10 +119,9 @@ describe('ColorPanel', () => {
   });
 
   it('paletteOnly: ein Recent-Wert außerhalb der Palette erscheint nicht', () => {
-    const service = renderHook(() => useRecentColors());
     act(() => {
-      service.result.current.push('#ABCDEF');
-      service.result.current.push('#005538');
+      recentService.push('#ABCDEF');
+      recentService.push('#005538');
     });
     renderPanel(target({ paletteOnly: true, palette: [PALETTE[0]!] }));
     const group = screen.getByRole('group', { name: t().recent });
@@ -120,8 +155,4 @@ describe('ColorPanel', () => {
     const { container } = renderPanel(target());
     expect(await axe(container)).toHaveNoViolations();
   });
-});
-
-describe('pushRecentColor import', () => {
-  it('ist verfügbar', () => expect(pushRecentColor([], '#000000')).toEqual(['#000000']));
 });
