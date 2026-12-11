@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { type BindingRef } from '@ggraphic/core';
+import React from 'react';
+
+import { cn } from '../../utils/cn.js';
+import { sameColor } from '../../utils/colorParse.js';
+
+import type { ColorOption } from '../../utils/colorOptions.js';
+
+interface SwatchGridProps {
+  options: readonly ColorOption[];
+  value: string | null | undefined;
+  onPick: (color: string, ref?: BindingRef) => void;
+  /** Accessible name of the group. */
+  label: string;
+  /** `sm` is 24 px (effects, tools, popover), `md` 32 px (panel). */
+  size?: 'sm' | 'md';
+  /** Appended after the swatches, e.g. a `CustomColorSwatch`. */
+  trailing?: React.ReactNode;
+}
+
+/* ::after gehört dem Auswahlring in anderen Reihen; hier ist der Ring ein outline,
+   ::before bleibt die 44px-Trefferfläche. 26px + 2 x 9px = 44px: die Reihe braucht
+   mobil gap >= 18px, sonst liegt die Fläche über dem Nachbarn. */
+const HIT_44 =
+  "max-canvas-mobile:before:content-[''] max-canvas-mobile:before:absolute max-canvas-mobile:before:inset-[-9px]";
+
+const SIZES = {
+  sm: 'size-6 max-canvas-mobile:size-[26px]',
+  md: 'size-8 max-canvas-mobile:size-[26px]',
+} as const;
+
+/** A row of colour swatches with roving focus and a pressed state for the chosen one. */
+export function SwatchGrid({
+  options,
+  value,
+  onPick,
+  label,
+  size = 'md',
+  trailing,
+}: SwatchGridProps) {
+  const selected = options.findIndex((o) => sameColor(o.value, value));
+  const [focusIndex, setFocusIndex] = React.useState(selected >= 0 ? selected : 0);
+  const buttons = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const tabbable = selected >= 0 ? selected : Math.min(focusIndex, options.length - 1);
+
+  const move = (to: number) => {
+    const next = Math.max(0, Math.min(options.length - 1, to));
+    setFocusIndex(next);
+    buttons.current[next]?.focus();
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent, index: number) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') move(index + 1);
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') move(index - 1);
+    else return;
+    event.preventDefault();
+  };
+
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-wrap items-center gap-2 max-canvas-mobile:gap-[18px]"
+    >
+      {options.map((option, index) => {
+        const pressed = index === selected;
+        return (
+          <button
+            key={option.id}
+            ref={(el) => {
+              buttons.current[index] = el;
+            }}
+            type="button"
+            title={option.name}
+            aria-label={option.name}
+            aria-pressed={pressed}
+            tabIndex={index === tabbable ? 0 : -1}
+            className={cn(
+              'rounded-full border border-black/10 cursor-pointer p-0 relative shrink-0 transition-transform duration-150 hover:-translate-y-0.5 active:scale-90',
+              SIZES[size],
+              HIT_44,
+              pressed && 'outline outline-2 outline-offset-2 outline-[var(--editor-accent)]'
+            )}
+            style={{ backgroundColor: option.value }}
+            onFocus={() => setFocusIndex(index)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onPick(option.value, option.ref);
+            }}
+            onKeyDown={(event) => onKeyDown(event, index)}
+          />
+        );
+      })}
+      {trailing}
+    </div>
+  );
+}
