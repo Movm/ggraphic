@@ -151,6 +151,32 @@ describe('ColorPanel', () => {
     expect(buttons.some((b) => b.style.backgroundColor === 'rgb(18, 58, 188)')).toBe(false);
   });
 
+  it('Pipette: ohne window.EyeDropper kein Knopf', () => {
+    renderPanel(target());
+    expect(screen.queryByRole('button', { name: t().eyedropper })).toBeNull();
+  });
+
+  it('Pipette: übernimmt die gewählte Farbe', async () => {
+    const open = vi.fn().mockResolvedValue({ sRGBHex: '#00c4cc' });
+    window.EyeDropper = class {
+      open = open;
+    };
+    const { onPick } = renderPanel(target());
+    await userEvent.click(screen.getByRole('button', { name: t().eyedropper }));
+    expect(onPick).toHaveBeenCalledWith('#00C4CC');
+  });
+
+  it('Pipette: Abbruch ändert nichts und wirft nicht', async () => {
+    const open = vi.fn().mockRejectedValue(new DOMException('abort', 'AbortError'));
+    window.EyeDropper = class {
+      open = open;
+    };
+    const { onPick } = renderPanel(target());
+    await userEvent.click(screen.getByRole('button', { name: t().eyedropper }));
+    expect(open).toHaveBeenCalled();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it('hat keine axe-Verstöße', async () => {
     const { container } = renderPanel(target());
     expect(await axe(container)).toHaveNoViolations();

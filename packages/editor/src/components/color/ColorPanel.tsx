@@ -8,7 +8,7 @@ import { useMessages } from '../../i18n/messages.js';
 import { hueFamily } from '../../utils/colorFamily.js';
 import { colorName } from '../../utils/colorNames.js';
 import { type ColorOption } from '../../utils/colorOptions.js';
-import { parseColorInput, sameColor } from '../../utils/colorParse.js';
+import { normalizeHex, parseColorInput, sameColor } from '../../utils/colorParse.js';
 import { type DocumentColor } from '../../utils/documentColors.js';
 import { STANDARD_COLORS } from '../../utils/standardColors.js';
 import { CustomColorSwatch } from '../CustomColorSwatch.js';
@@ -22,6 +22,12 @@ interface ColorPanelProps {
   onPick: (color: string, ref?: BindingRef) => void;
   /** Live preview from the native picker; never lands in "recent". */
   onPreview?: (color: string) => void;
+}
+
+declare global {
+  interface Window {
+    EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> };
+  }
 }
 
 const HEADING = 'mb-1.5 text-xs font-medium text-[var(--editor-text-muted)]';
@@ -106,6 +112,18 @@ export function ColorPanel({ target, documentColors, onPick, onPreview }: ColorP
     });
   }, [text, target.paletteOnly, brandOptions, recentOptions, documentOptions, standardOptions, t]);
 
+  const hasEyeDropper = typeof window !== 'undefined' && 'EyeDropper' in window;
+
+  const pipette = async () => {
+    try {
+      const result = await new window.EyeDropper!().open();
+      const hex = normalizeHex(result.sRGBHex);
+      if (hex) pick(hex);
+    } catch {
+      // The person cancelled (AbortError) or the browser refused: nothing to change.
+    }
+  };
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter' && hexHit) {
       event.preventDefault();
@@ -168,6 +186,27 @@ export function ColorPanel({ target, documentColors, onPick, onPreview }: ColorP
                     onPreview={onPreview}
                     className="size-8 max-canvas-mobile:size-[26px]"
                   />
+                )}
+                {!target.paletteOnly && hasEyeDropper && (
+                  <button
+                    type="button"
+                    aria-label={t.eyedropper}
+                    title={t.eyedropper}
+                    onClick={() => void pipette()}
+                    className="flex size-8 max-canvas-mobile:size-[26px] items-center justify-center rounded-full border border-black/10 cursor-pointer"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden
+                    >
+                      <path d="m2 22 1-1h3l9-9M3 21v-3l9-9" />
+                      <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+                    </svg>
+                  </button>
                 )}
                 {recentOptions.length > 0 && (
                   <SwatchGrid
