@@ -3,7 +3,9 @@ import { Slider } from 'radix-ui';
 import React from 'react';
 
 import { useDocumentBrand } from '../../../brand/documentBrand.js';
+import { SwatchGrid, withRecentColors } from '../../../components/color/SwatchGrid.js';
 import { CustomColorSwatch } from '../../../components/CustomColorSwatch.js';
+import { useRecentColors } from '../../../hostServices.js';
 import { useMessages } from '../../../i18n/messages.js';
 import { EffectCard } from './EffectCard.js';
 import { brandColors } from '../../../utils/colorOptions.js';
@@ -23,32 +25,29 @@ function StopSwatches({
   onSelect: (color: string) => void;
 }) {
   const brand = useDocumentBrand();
+  const t = useMessages();
+  const recent = useRecentColors();
+  const pick = (color: string) => {
+    onSelect(color);
+    recent.push(color);
+  };
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {brandColors(brand).map((c) => (
-        <button
-          key={c.id}
-          className="size-6 rounded-full border border-black/10 hover:scale-110 transition-transform"
-          style={{
-            backgroundColor: c.value,
-            outline: selected === c.value ? '2px solid var(--editor-accent)' : 'none',
-            outlineOffset: '1px',
-          }}
-          onClick={() => onSelect(c.value)}
-          title={c.name}
-          aria-label={c.name}
-          aria-pressed={selected === c.value}
-          type="button"
+    <SwatchGrid
+      size="sm"
+      label={t.sidebar.chart.color}
+      options={withRecentColors(brandColors(brand), recent.colors, brand)}
+      value={selected}
+      onPick={pick}
+      trailing={
+        <CustomColorSwatch
+          value={selected}
+          presets={brandColors(brand).map((c) => c.value)}
+          onPick={pick}
+          className="size-5"
+          outlineOffset={1}
         />
-      ))}
-      <CustomColorSwatch
-        value={selected}
-        presets={brandColors(brand).map((c) => c.value)}
-        onPick={onSelect}
-        className="size-5"
-        outlineOffset={1}
-      />
-    </div>
+      }
+    />
   );
 }
 

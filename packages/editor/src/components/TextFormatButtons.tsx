@@ -34,6 +34,7 @@ import { FiBold, FiItalic, FiList, FiUnderline } from 'react-icons/fi';
 import { MdBorderColor, MdFormatListNumbered, MdHighlight } from 'react-icons/md';
 
 import { useDocumentBrand } from '../brand/documentBrand.js';
+import { useRecentColors } from '../hostServices.js';
 import { useRovingToolbar } from '../hooks/useRovingToolbar.js';
 import { useMessages } from '../i18n/messages.js';
 import { KEEP_EDITING_ATTR } from '../utils/keyboardOwnership.js';
@@ -42,6 +43,7 @@ import { brandColors, type ColorOption } from '../utils/colorOptions.js';
 import { type FontMarkSupport } from '../utils/fontMarkSupport.js';
 import { defaultTextMarker, markerSwatches } from '../utils/markerColors.js';
 
+import { SwatchGrid, withRecentColors } from './color/SwatchGrid.js';
 import { CustomColorSwatch } from './CustomColorSwatch.js';
 import { EDITOR_SCOPE } from '../ui/editorScope.js';
 
@@ -241,6 +243,7 @@ export function TextFormatButtons({
         isActive={state.marker}
         color={state.markerColor ?? (marks.marker ? null : defaultTextMarker(brand).fill)}
         presets={markerColorPresets(brand)}
+        leading={markerSwatches(brand).length}
         hasTemplate={!!marks.marker}
         onPick={commands.setMarker}
         onPreview={commands.previewMarker}
@@ -285,8 +288,6 @@ const keepSelection = (e: ReactMouseEvent<HTMLButtonElement>) => e.preventDefaul
 /** Höhe des Popovers mit allen Zeilen, gerundet nach oben — für die Wahl oben/unten. */
 const POPOVER_MAX_HEIGHT = 200;
 
-const SWATCH_CLASS =
-  'size-6 shrink-0 cursor-pointer rounded-full border border-[var(--editor-border-strong)] p-0 transition-transform duration-150 hover:scale-110';
 const MENU_ITEM_CLASS =
   'w-full cursor-pointer rounded-sm border-none bg-transparent px-2 py-1 text-left text-xs text-[var(--editor-text)] hover:bg-[var(--editor-surface-hover)]';
 
@@ -298,6 +299,8 @@ interface MarkColorButtonProps {
   /** Die eigene Farbe der Auswahl; `null` = Farbe der Vorlage bzw. keine. */
   color: string | null;
   presets: ColorPreset[];
+  /** So viele Voreinstellungen stehen vor den zuletzt verwendeten Farben. */
+  leading?: number;
   /** Die Vorlage hat einen eigenen Stil: „Vorlagenfarbe" anbieten. */
   hasTemplate: boolean;
   onPick: (color: string | null) => void;
@@ -318,6 +321,7 @@ function MarkColorButton({
   isActive,
   color,
   presets,
+  leading = 0,
   hasTemplate,
   onPick,
   onPreview,
@@ -325,6 +329,8 @@ function MarkColorButton({
   onColorFieldBlur,
 }: MarkColorButtonProps) {
   const m = useMessages();
+  const brand = useDocumentBrand();
+  const recent = useRecentColors();
   // Fest positioniert und in den Body portiert: die Kontextleiste scrollt
   // waagerecht (`overflow-x-auto`) und schnitte ein Popover in ihr ab.
   const [position, setPosition] = useState<CSSProperties | null>(null);
@@ -361,6 +367,7 @@ function MarkColorButton({
 
   const pick = (next: string | null) => {
     onPick(next);
+    if (next) recent.push(next);
     setPosition(null);
   };
 
@@ -386,27 +393,14 @@ function MarkColorButton({
             style={{ ...position, width: POPOVER_WIDTH }}
             className="fixed z-[10001] flex flex-col gap-2 rounded-md border border-[var(--editor-border)] bg-[var(--editor-surface)] p-2 shadow-lg"
           >
-            <div className="grid grid-cols-6 gap-1.5">
-              {presets.map((preset) => {
-                // Der Text schreibt Farben in Großbuchstaben, die Marke vielleicht nicht.
-                const picked = isActive && color?.toLowerCase() === preset.value.toLowerCase();
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onMouseDown={keepSelection}
-                    title={preset.name}
-                    aria-label={preset.name}
-                    aria-pressed={picked}
-                    className={clsx(
-                      SWATCH_CLASS,
-                      picked && 'outline-2 outline-offset-1 outline-[var(--editor-active-fg)]'
-                    )}
-                    style={{ backgroundColor: preset.value }}
-                    onClick={() => pick(preset.value)}
-                  />
-                );
-              })}
+            <div onMouseDown={(e) => e.preventDefault()}>
+              <SwatchGrid
+                size="sm"
+                label={m.textFormat.colorOf(label)}
+                options={withRecentColors(presets, recent.colors, brand, leading)}
+                value={isActive ? color : null}
+                onPick={pick}
+              />
             </div>
             <div className="flex items-center gap-2 text-xs text-[var(--editor-text)]">
               <CustomColorSwatch

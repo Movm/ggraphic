@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useDocumentBrand } from '../../brand/documentBrand.js';
+import { SwatchGrid, withRecentColors } from '../../components/color/SwatchGrid.js';
 import { CustomColorSwatch } from '../../components/CustomColorSwatch.js';
+import { useRecentColors } from '../../hostServices.js';
 import { useMessages, type Messages } from '../../i18n/messages.js';
+import { colorName } from '../../utils/colorNames.js';
 import { Switch } from '../../ui/switch.js';
 import {
   addChartRow,
@@ -66,11 +69,16 @@ export function ChartSettingsSection({
   palette: ownPalette,
 }: ChartSettingsSectionProps) {
   const t = useMessages();
-  const documentChart = useDocumentBrand().chart;
-  const palette = ownPalette ?? documentChart;
+  const brand = useDocumentBrand();
+  const recent = useRecentColors();
+  const palette = ownPalette ?? brand.chart;
   const chart = selectedChart;
   if (!chart) return null;
   const update = (partial: Partial<ChartInstance>) => onUpdateChart(chart.id, partial);
+  const pickColor = (color: string) => {
+    update({ colors: [color, ...palette.filter((x) => x !== color)] });
+    recent.push(color);
+  };
 
   const round = isRoundChartType(chart.chartType);
   // Pies show the first series only; the table shows what the chart draws.
@@ -257,28 +265,28 @@ export function ChartSettingsSection({
         <span className="text-[11px] font-semibold uppercase tracking-wide text-foreground-muted">
           {t.sidebar.chart.color}
         </span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {palette.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => update({ colors: [c, ...palette.filter((x) => x !== c)] })}
-              title={c}
-              className="size-6 rounded-full border border-black/10 transition-transform hover:scale-110"
-              style={{
-                backgroundColor: c,
-                outline: chart.colors[0] === c ? '2px solid var(--editor-accent)' : 'none',
-                outlineOffset: '2px',
+        <SwatchGrid
+          size="sm"
+          label={t.sidebar.chart.color}
+          options={withRecentColors(
+            palette.map((c) => ({ id: c, name: colorName(c, brand), value: c })),
+            recent.colors,
+            brand
+          )}
+          value={chart.colors[0]}
+          onPick={pickColor}
+          trailing={
+            <CustomColorSwatch
+              value={chart.colors[0]}
+              presets={palette}
+              onPick={(color) => {
+                update({ colors: [color, ...palette] });
+                recent.push(color);
               }}
+              className="size-6"
             />
-          ))}
-          <CustomColorSwatch
-            value={chart.colors[0]}
-            presets={palette}
-            onPick={(color) => update({ colors: [color, ...palette] })}
-            className="size-6"
-          />
-        </div>
+          }
+        />
       </div>
 
       {/* Toggles */}
