@@ -1,11 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type BindingRef } from '@ggraphic/core';
+import { type BindingRef, type BrandPack } from '@ggraphic/core';
 import React from 'react';
 
 import { cn } from '../../utils/cn.js';
+import { colorName } from '../../utils/colorNames.js';
 import { sameColor } from '../../utils/colorParse.js';
 
 import type { ColorOption } from '../../utils/colorOptions.js';
+
+/** Recently used colours as picker entries, named like the brand names them. */
+export function recentAsOptions(colors: readonly string[], brand: BrandPack): ColorOption[] {
+  return colors.map((value) => ({
+    id: `recent-${value.toLowerCase()}`,
+    name: colorName(value, brand),
+    value,
+  }));
+}
+
+/** `options` with the recent colours in front (or after `lead`), no duplicates. */
+export function withRecentColors(
+  options: readonly ColorOption[],
+  colors: readonly string[],
+  brand: BrandPack,
+  lead = 0
+): ColorOption[] {
+  const recent = recentAsOptions(colors, brand).filter(
+    (r) => !options.some((o) => sameColor(o.value, r.value))
+  );
+  return [...options.slice(0, lead), ...recent, ...options.slice(lead)];
+}
 
 interface SwatchGridProps {
   options: readonly ColorOption[];

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useDocumentBrand } from '../../brand/documentBrand.js';
+import { SwatchGrid, withRecentColors } from '../../components/color/SwatchGrid.js';
 import { CustomColorSwatch } from '../../components/CustomColorSwatch.js';
+import { useRecentColors } from '../../hostServices.js';
 import { useMessages } from '../../i18n/messages.js';
 import { Switch } from '../../ui/switch.js';
 import {
@@ -56,6 +58,7 @@ export function ImageAdjustSection({
   const { tints, shadows } = brand.effects;
   const fallbackTint = fallbackTintOf(brand);
   const t = useMessages();
+  const recent = useRecentColors();
   const img = selectedImage;
   const adj: ImageAdjustments | null = img ?? backgroundPhoto?.adjustments ?? null;
   if (!adj) return null;
@@ -173,33 +176,35 @@ export function ImageAdjustSection({
       {/* Tint */}
       <div className="flex flex-col gap-2">
         <span className={GROUP_LABEL}>{t.sidebar.imageAdjust.tint}</span>
-        <div className="flex items-center gap-1.5">
-          {tints.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setTint({ tint: c, tintStrength: adj.tintStrength || 1 })}
-              title={colorName(c, brand)}
-              aria-label={t.sidebar.imageAdjust.tintIn(colorName(c, brand))}
-              aria-pressed={(adj.tint ?? fallbackTint) === c && !!adj.tintStrength}
-              className="size-6 rounded-full border border-black/10 transition-transform hover:scale-110"
-              style={{
-                backgroundColor: c,
-                outline:
-                  (adj.tint ?? fallbackTint) === c && adj.tintStrength
-                    ? '2px solid var(--editor-accent)'
-                    : 'none',
-                outlineOffset: '2px',
+        <SwatchGrid
+          size="sm"
+          label={t.sidebar.imageAdjust.tint}
+          options={withRecentColors(
+            tints.map((c) => ({
+              id: c,
+              name: t.sidebar.imageAdjust.tintIn(colorName(c, brand)),
+              value: c,
+            })),
+            recent.colors,
+            brand
+          )}
+          value={adj.tintStrength ? (adj.tint ?? fallbackTint) : null}
+          onPick={(color) => {
+            setTint({ tint: color, tintStrength: adj.tintStrength || 1 });
+            recent.push(color);
+          }}
+          trailing={
+            <CustomColorSwatch
+              value={adj.tintStrength ? adj.tint : null}
+              presets={tints}
+              onPick={(color) => {
+                setTint({ tint: color, tintStrength: adj.tintStrength || 1 });
+                recent.push(color);
               }}
+              className="size-6"
             />
-          ))}
-          <CustomColorSwatch
-            value={adj.tintStrength ? adj.tint : null}
-            presets={tints}
-            onPick={(color) => setTint({ tint: color, tintStrength: adj.tintStrength || 1 })}
-            className="size-6"
-          />
-        </div>
+          }
+        />
         <SidebarSlider
           label={t.sidebar.imageAdjust.intensity}
           value={adj.tintStrength ?? 0}
@@ -300,30 +305,31 @@ export function ImageAdjustSection({
           </div>
           {shadowOn && (
             <>
-              <div className="flex items-center gap-1.5">
-                {shadows.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setShadow({ shadowColor: c })}
-                    title={colorName(c, brand)}
-                    aria-label={colorName(c, brand)}
-                    aria-pressed={img.shadowColor === c}
-                    className="size-6 rounded-full border border-black/10 transition-transform hover:scale-110"
-                    style={{
-                      backgroundColor: c,
-                      outline: img.shadowColor === c ? '2px solid var(--editor-accent)' : 'none',
-                      outlineOffset: '2px',
+              <SwatchGrid
+                size="sm"
+                label={t.topBar.shadow}
+                options={withRecentColors(
+                  shadows.map((c) => ({ id: c, name: colorName(c, brand), value: c })),
+                  recent.colors,
+                  brand
+                )}
+                value={img.shadowColor}
+                onPick={(color) => {
+                  setShadow({ shadowColor: color });
+                  recent.push(color);
+                }}
+                trailing={
+                  <CustomColorSwatch
+                    value={img.shadowColor}
+                    presets={shadows}
+                    onPick={(color) => {
+                      setShadow({ shadowColor: color });
+                      recent.push(color);
                     }}
+                    className="size-6"
                   />
-                ))}
-                <CustomColorSwatch
-                  value={img.shadowColor}
-                  presets={shadows}
-                  onPick={(color) => setShadow({ shadowColor: color })}
-                  className="size-6"
-                />
-              </div>
+                }
+              />
               <SidebarSlider
                 label={t.sidebar.imageAdjust.softness}
                 value={img.shadowBlur ?? 0}
