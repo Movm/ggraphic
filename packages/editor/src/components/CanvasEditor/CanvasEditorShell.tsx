@@ -1484,7 +1484,7 @@ function CanvasEditorInner({
       const onPick =
         colorTarget.kind === 'background' && colorBackground
           ? backgroundPick(module, colorBackground, handleDeselectAll)
-          : (color: string) => handleColorSelect(color);
+          : handleColorSelect;
       return <ColorPanel target={colorTarget} documentColors={colorsInDocument} onPick={onPick} />;
     }
     if (activeTab === 'layers') {

@@ -6,13 +6,14 @@
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Konva from 'konva';
+import { brandDefault } from '@ggraphic/core';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CanvasEditorProvider, type CanvasEditorServices } from '../../CanvasEditorProvider.js';
 import { CanvasEditorShell } from './CanvasEditorShell.js';
 
-import '../../testing/fixtureTemplates';
+import { FIXTURE_ASSET_ID } from '../../testing/fixtureTemplates';
 
 Object.defineProperty(document, 'fonts', {
   configurable: true,
@@ -65,14 +66,18 @@ const page = {
 
 const STAR = 'Form: Stern, oben Mitte';
 
-async function mountEditor() {
+async function mountEditor(
+  initialPage: typeof page = page,
+  onPagesChange?: (pages: { state: Record<string, unknown> }[]) => void
+) {
   await act(async () => {
     render(
       <CanvasEditorProvider services={services}>
         <CanvasEditorShell
           initialConfigId="fixture-note"
           initialProps={{}}
-          initialPages={[page]}
+          initialPages={[initialPage]}
+          onPagesChange={onPagesChange}
           onExport={() => {}}
           onCancel={() => {}}
           showPageElements
@@ -115,5 +120,62 @@ describe('colour panel from the context bar', () => {
       await screen.findByRole('button', { name: 'Textfarbe ändern' }, { timeout: 3000 })
     );
     expect(await screen.findAllByRole('region', { name: 'Textfarbe' })).not.toHaveLength(0);
+  });
+
+  it('keeps the brand binding of a swatch picked from the panel', async () => {
+    let latest: { state: Record<string, unknown> }[] = [];
+    const list = await mountEditor(page, (pages) => {
+      latest = pages;
+    });
+    fireEvent.click(await within(list).findByRole('option', { name: STAR }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Farbe ändern' }, { timeout: 3000 }));
+    const swatch = brandDefault.palette.find((c) => c.ref)!;
+    fireEvent.click(await screen.findByRole('button', { name: swatch.label }));
+    await waitFor(() => {
+      const star = (latest[0]?.state.shapeInstances as { id: string; bind?: unknown }[]).find(
+        (i) => i.id === 'stern'
+      );
+      expect(star?.bind).toMatchObject({ fill: { ref: swatch.ref } });
+    });
+  });
+
+  it('follows the selection: text, then a shape, then an asset has no colour', async () => {
+    const withAsset = {
+      ...page,
+      state: {
+        ...page.state,
+        assetInstances: [
+          { id: 'logo', assetId: FIXTURE_ASSET_ID, x: 300, y: 600, width: 200, height: 200 },
+        ],
+      },
+    };
+    const reopenList = async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Seitenelemente/ }));
+      return screen.findByRole('listbox', { name: 'Seitenelemente' });
+    };
+    const list = await mountEditor(withAsset);
+    fireEvent.click(await within(list).findByRole('option', { name: /^Text: Klimaschutz/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Textfarbe ändern' }, { timeout: 3000 })
+    );
+    expect(await screen.findAllByRole('region', { name: 'Textfarbe' })).not.toHaveLength(0);
+
+    // Nothing selected any more: nothing to colour, the panel closes.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('searchbox')).toBeNull());
+
+    let next = await reopenList();
+    fireEvent.click(await within(next).findByRole('option', { name: STAR }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Farbe ändern' }, { timeout: 3000 }));
+    expect(await screen.findAllByRole('region', { name: 'Farbe' })).not.toHaveLength(0);
+
+    next = await reopenList();
+    const asset = within(next)
+      .getAllByRole('option')
+      .find((o) => !/^(Text|Form)/.test(o.textContent ?? ''))!;
+    fireEvent.click(asset);
+    await waitFor(() => expect(asset).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.queryByRole('button', { name: 'Farbe ändern' })).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
   });
 });

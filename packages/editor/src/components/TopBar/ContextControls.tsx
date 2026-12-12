@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type FontRole } from '@ggraphic/core';
+import { type BindingRef, type FontRole } from '@ggraphic/core';
 import { useCanvasEditorServices } from '../../CanvasEditorProvider.js';
 import { useDocumentBrand } from '../../brand/documentBrand.js';
 import { useCanvasTextFormatting, useIsCanvasTextEditing } from '../CanvasTextOverlay.js';
@@ -70,7 +70,7 @@ export interface ContextControlsProps {
   handlers: {
     handleMoveLayer: (direction: 'up' | 'down') => void;
     handleDuplicate: () => void;
-    handleColorSelect: (color: string) => void;
+    handleColorSelect: (color: string, ref?: BindingRef) => void;
     handleOpacityChange: (id: string, opacity: number, type: string) => void;
     handleFontSizeChange: (id: string, size: number) => void;
     /** Die Schrift eines freien Textes als Rolle der Marke (Überschrift, Text, Schmal, Akzent). */
