@@ -287,4 +287,21 @@ describe('ColorPanel', () => {
       expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#334455');
     });
   });
+
+  describe('Fotofarben', () => {
+    it('zeigt den Abschnitt mit den Farben des Fotos und übernimmt einen Klick', async () => {
+      const { onPick } = renderPanel(target(), { photoColors: ['#C0FFEE'] });
+      const group = screen.getByRole('group', { name: t().photo });
+      await userEvent.click(within(group).getAllByRole('button')[0]!);
+      expect(onPick).toHaveBeenCalledWith('#C0FFEE');
+    });
+
+    it('fehlt ohne Foto und bei paletteOnly', () => {
+      const { unmount } = renderPanel(target());
+      expect(screen.queryByRole('group', { name: t().photo })).toBeNull();
+      unmount();
+      renderPanel(target({ paletteOnly: true }), { photoColors: ['#C0FFEE'] });
+      expect(screen.queryByRole('group', { name: t().photo })).toBeNull();
+    });
+  });
 });

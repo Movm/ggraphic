@@ -102,6 +102,7 @@ import { SidebarTabBar } from '../../sidebar/SidebarTabBar.js';
 import { ColorPanel } from '../color/ColorPanel.js';
 import { backgroundPick, colorTargetOf } from '../color/colorTarget.js';
 import { documentColors, replaceColorInState } from '../../utils/documentColors.js';
+import { photoColors } from '../../utils/photoColors.js';
 import { hasEffects } from '../../sidebar/sections/effects/effectsFor.js';
 import { EffectsSection } from '../../sidebar/sections/EffectsSection.js';
 import { LayersSection } from '../../sidebar/sections/LayersSection.js';
@@ -1309,6 +1310,42 @@ function CanvasEditorInner({
   const handleColorSelect = toolbarHandlers.handleColorSelect;
   const colorsInDocument = useMemo(() => documentColors(pages), [pages]);
   const colorModule = toolbarState?.activeFloatingModule ?? null;
+
+  // The photos of the active page (its background image first), at most 3, read only while the
+  // colour panel is open. A photo that cannot be read adds nothing.
+  const photoSources = useMemo(() => {
+    const sources: string[] = [];
+    const background = activeState?.currentImageSrc;
+    if (typeof background === 'string' && background) sources.push(background);
+    const images = activeState?.userImageInstances;
+    if (Array.isArray(images)) {
+      for (const image of images as { src?: unknown }[]) {
+        if (typeof image?.src === 'string' && image.src) sources.push(image.src);
+      }
+    }
+    return [...new Set(sources)].slice(0, 3);
+  }, [activeState]);
+  const photoSourcesKey = photoSources.join('\n');
+  const colorPanelOpen = activeTab === 'color';
+  const [colorsOfPhotos, setColorsOfPhotos] = useState<string[]>([]);
+  useEffect(() => {
+    if (!colorPanelOpen || photoSources.length === 0) {
+      setColorsOfPhotos([]);
+      return;
+    }
+    let live = true;
+    void Promise.all(photoSources.map((src) => photoColors(src))).then((lists) => {
+      if (!live) return;
+      const seen = new Set<string>();
+      const merged = lists.flat().filter((hex) => !seen.has(hex) && !!seen.add(hex));
+      setColorsOfPhotos(merged.slice(0, 6));
+    });
+    return () => {
+      live = false;
+    };
+    // photoSources is derived from photoSourcesKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colorPanelOpen, photoSourcesKey]);
   const colorPick = useMemo(
     () =>
       colorTarget?.kind === 'background' && colorBackground
@@ -1504,6 +1541,7 @@ function CanvasEditorInner({
         <ColorPanel
           target={colorTarget}
           documentColors={colorsInDocument}
+          photoColors={colorsOfPhotos}
           onPick={colorPick}
           onReplaceAll={hasReplaceDeck ? handleReplaceAll : undefined}
           autoFocusSearch={!isMobileWeb}
@@ -1596,6 +1634,7 @@ function CanvasEditorInner({
     toolbarState?.activeFloatingModule,
     colorTarget,
     colorsInDocument,
+    colorsOfPhotos,
     colorPick,
     isMobileWeb,
     toolbarHandlers.handleGradientSelect,

@@ -27,6 +27,8 @@ interface ColorPanelProps {
   autoFocusSearch?: boolean;
   /** Replace a colour of the design with another: each colour in the design gets a "…" button. */
   onReplaceAll?: (from: string, to: string) => void;
+  /** Dominant colours of the photos on the page; the section is left out when there are none. */
+  photoColors?: readonly string[];
 }
 
 declare global {
@@ -54,6 +56,7 @@ export function ColorPanel({
   onPreview,
   autoFocusSearch = true,
   onReplaceAll,
+  photoColors = [],
 }: ColorPanelProps) {
   const t = useMessages().colorPanel;
   const brand = useDocumentBrand();
@@ -94,6 +97,11 @@ export function ColorPanel({
   const documentOptions = React.useMemo(
     () => documentColors.flatMap(({ color }) => asOption(color, 'doc') ?? []),
     [documentColors, asOption]
+  );
+
+  const photoOptions = React.useMemo(
+    () => (target.paletteOnly ? [] : photoColors.flatMap((hex) => asOption(hex, 'photo') ?? [])),
+    [photoColors, target.paletteOnly, asOption]
   );
 
   /** The design colour that waits for its replacement; the next pick becomes it. */
@@ -298,6 +306,16 @@ export function ColorPanel({
                       )
                     : undefined
                 }
+              />
+            </Section>
+          )}
+          {photoOptions.length > 0 && (
+            <Section title={t.photo}>
+              <SwatchGrid
+                options={photoOptions}
+                value={target.value}
+                onPick={pick}
+                label={t.photo}
               />
             </Section>
           )}
