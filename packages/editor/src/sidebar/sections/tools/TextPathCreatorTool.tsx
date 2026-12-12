@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type BrandPack } from '@ggraphic/core';
+import { SwatchGrid, withRecentColors } from '../../../components/color/SwatchGrid.js';
 import { CustomColorSwatch } from '../../../components/CustomColorSwatch.js';
+import { useRecentColors } from '../../../hostServices.js';
 import { headlineFontStack } from '../../../brand/brandRegistry.js';
 import { useDocumentBrand } from '../../../brand/documentBrand.js';
 import { useMessages } from '../../../i18n/messages.js';
@@ -105,6 +107,11 @@ export function TextPathCreatorTool({
   const [variant, setVariant] = useState<PathVariant>(VARIANTS[0]);
   const [fontSize, setFontSize] = useState(48);
   const [color, setColor] = useState(defaultColor(brand));
+  const recent = useRecentColors();
+  const pickColor = (next: string) => {
+    setColor(next);
+    recent.push(next);
+  };
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -194,30 +201,24 @@ export function TextPathCreatorTool({
 
           <div className="flex flex-col gap-1.5">
             <span className="text-xs text-foreground-muted">{t.sidebar.chart.color}</span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {brandColors(brand).map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => setColor(c.value)}
-                  title={c.name}
-                  className="size-6 rounded-full border border-black/10 transition-transform hover:scale-110 disabled:opacity-50"
-                  style={{
-                    backgroundColor: c.value,
-                    outline: color === c.value ? '2px solid var(--editor-accent)' : 'none',
-                    outlineOffset: '2px',
-                  }}
-                />
-              ))}
-              <CustomColorSwatch
+            <fieldset disabled={disabled} className="m-0 min-w-0 border-0 p-0">
+              <SwatchGrid
+                size="sm"
+                label={t.sidebar.chart.color}
+                options={withRecentColors(brandColors(brand), recent.colors, brand)}
                 value={color}
-                presets={brandColors(brand).map((c) => c.value)}
-                onPick={setColor}
-                className="size-6"
-                disabled={disabled}
+                onPick={pickColor}
+                trailing={
+                  <CustomColorSwatch
+                    value={color}
+                    presets={brandColors(brand).map((c) => c.value)}
+                    onPick={setColor}
+                    onCommit={(color) => recent.push(color)}
+                    className="size-6"
+                  />
+                }
               />
-            </div>
+            </fieldset>
           </div>
 
           <label className="flex flex-col gap-1.5 text-xs">

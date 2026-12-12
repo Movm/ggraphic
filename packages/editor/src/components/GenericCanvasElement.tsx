@@ -18,6 +18,7 @@ import {
   useCanvasStoreSelector,
   useIsElementSelected,
 } from '../stores/CanvasStoreProvider.js';
+import { imageElementSrc } from '../utils/pagePhotoSources.js';
 import { backgroundAdjustments } from '../utils/imageFilters.js';
 import { useImageRetry, useTrackPendingImage } from '../utils/pendingImages.js';
 import {
@@ -312,12 +313,7 @@ const MemoizedImageElement = memo(function MemoizedImageElement<
 }: MemoizedImageProps<TState>) {
   const { imageUrls = plainImageUrls } = useCanvasEditorServices();
   // Resolve image source
-  let imageSrc: string | undefined;
-  if (config.srcKey) {
-    imageSrc = getOptionalStateValue<string>(state, config.srcKey);
-  } else if (config.src) {
-    imageSrc = typeof config.src === 'function' ? config.src(state) : config.src;
-  }
+  const imageSrc = imageElementSrc(config, state);
 
   // `sizeStateKey` wurde bisher nur geschrieben (handleImageTransformEnd) und
   // nie gelesen — Groessenaenderungen an Profilbild und Deko-Grafik fielen

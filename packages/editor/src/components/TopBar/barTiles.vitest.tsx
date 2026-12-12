@@ -18,7 +18,7 @@ const t = messages();
 
 const freeText: FloatingModuleState = {
   type: 'text',
-  data: { id: 't1', fill: '#005538', isInstanceText: true, fontSize: 24, align: 'left' },
+  data: { id: 't1', fill: '#1B5E20', isInstanceText: true, fontSize: 24, align: 'left' },
 };
 
 const HANDLERS = {
@@ -29,6 +29,7 @@ const HANDLERS = {
   handleFontSizeChange: () => {},
   handleTextAlignChange: () => {},
   onOpenEffects: () => {},
+  onOpenColor: () => {},
 };
 
 function renderControls({
@@ -107,7 +108,7 @@ describe('Tiles of the mobile selection bar', () => {
 
   it('leaves the desktop bar as it is', () => {
     renderControls({ tiles: false });
-    expect(screen.getByRole('button', { name: t.topBar.openPalette })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t.topBar.changeTextColor })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: t.topBar.textAlignLabel(t.topBar.textAlign.left) })
     ).toBeInTheDocument();

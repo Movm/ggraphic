@@ -54,7 +54,7 @@ import {
 } from '../../hooks/index.js';
 import { AnnouncerContext, useLiveAnnouncer } from '../../hooks/useAnnounce.js';
 import { useDeckAutoSave } from '../../hooks/useDeckAutoSave.js';
-import { browserFileDelivery } from '../../hostServices.js';
+import { browserFileDelivery, plainImageUrls } from '../../hostServices.js';
 import { UserUploadsProvider } from '../../sidebar/UserUploadsProvider.js';
 import { useCanvasStoreSelector } from '../../stores/CanvasStoreProvider.js';
 import { AutoSaveStoreProvider } from '../../stores/useAutoSaveStore.js';
@@ -99,6 +99,11 @@ import { useZoomGestures } from '../../hooks/useZoomGestures.js';
 import { CanvasEditorLayout } from '../../layouts/index.js';
 import { SidebarPanel } from '../../sidebar/SidebarPanel.js';
 import { SidebarTabBar } from '../../sidebar/SidebarTabBar.js';
+import { ColorPanel } from '../color/ColorPanel.js';
+import { backgroundPick, colorTargetOf } from '../color/colorTarget.js';
+import { documentColors, replaceColorInState } from '../../utils/documentColors.js';
+import { pagePhotoSources } from '../../utils/pagePhotoSources.js';
+import { photoColors } from '../../utils/photoColors.js';
 import { hasEffects } from '../../sidebar/sections/effects/effectsFor.js';
 import { EffectsSection } from '../../sidebar/sections/EffectsSection.js';
 import { LayersSection } from '../../sidebar/sections/LayersSection.js';
@@ -148,7 +153,7 @@ import { isPageElementsShortcut, layersTab, pageElementsTab, withLayersTab } fro
 import { getMobileSelectionArea } from './mobileSelectionArea.js';
 import { PageWrapper } from './PageWrapper.js';
 
-import type { BrandPack } from '@ggraphic/core';
+import type { BindingRef, BrandPack } from '@ggraphic/core';
 import { stripInlineMarks } from '@ggraphic/schema';
 import type { CanvasEditorExportApi, CanvasEditorProps, PageWrapperProps } from './types.js';
 import type { SidebarTabId } from '../../sidebar/types.js';
@@ -1288,6 +1293,76 @@ function CanvasEditorInner({
     if (!selectionHasEffects) setActiveTab((current) => (current === 'effects' ? null : current));
   }, [selectionHasEffects]);
 
+  // Die Farbtafel gilt ebenfalls der Auswahl: gibt es nichts zu färben, schließt sie.
+  const documentBrand = activeConfig?.brand ?? activeBrand();
+  const colorBackground =
+    activeConfig?.background && activeState && activeActions
+      ? activeConfig.background(activeState, activeActions)
+      : null;
+  const colorTarget = colorTargetOf(
+    toolbarState?.activeFloatingModule ?? null,
+    colorBackground,
+    documentBrand
+  );
+  const hasColorTarget = colorTarget !== null;
+  useEffect(() => {
+    if (!hasColorTarget) setActiveTab((current) => (current === 'color' ? null : current));
+  }, [hasColorTarget]);
+  const handleColorSelect = toolbarHandlers.handleColorSelect;
+  const colorsInDocument = useMemo(() => documentColors(pages), [pages]);
+  const colorModule = toolbarState?.activeFloatingModule ?? null;
+
+  // The photos of the active page (its background image first), at most 3, read only while the
+  // colour panel is open. A photo that cannot be read adds nothing.
+  const imageUrls = services.imageUrls ?? plainImageUrls;
+  const photoSources = useMemo(
+    () =>
+      activeConfig && activeState
+        ? pagePhotoSources(activeConfig.elements, activeState, imageUrls)
+        : [],
+    [activeConfig, activeState, imageUrls]
+  );
+  const photoSourcesKey = photoSources.join('\n');
+  const colorPanelOpen = activeTab === 'color';
+  const [colorsOfPhotos, setColorsOfPhotos] = useState<string[]>([]);
+  useEffect(() => {
+    if (!colorPanelOpen || photoSources.length === 0) {
+      setColorsOfPhotos([]);
+      return;
+    }
+    let live = true;
+    void Promise.all(photoSources.map((src) => photoColors(src))).then((lists) => {
+      if (!live) return;
+      const seen = new Set<string>();
+      const merged = lists.flat().filter((hex) => !seen.has(hex) && !!seen.add(hex));
+      setColorsOfPhotos(merged.slice(0, 6));
+    });
+    return () => {
+      live = false;
+    };
+    // photoSources is derived from photoSourcesKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colorPanelOpen, photoSourcesKey]);
+  const colorPick = useMemo(
+    () =>
+      colorTarget?.kind === 'background' && colorBackground
+        ? backgroundPick(colorModule, colorBackground, handleDeselectAll)
+        : handleColorSelect,
+    [colorTarget?.kind, colorBackground, colorModule, handleDeselectAll, handleColorSelect]
+  );
+
+  // One `replaceDeck` = one undo step across the pages. It exists whenever the doc may be written
+  // (a local doc counts); without it (unsynced, refused) nothing may be written, so no panel hook.
+  const handleReplaceAll = useCallback((from: string, to: string, ref?: BindingRef) => {
+    const { pages: all, replaceDeck: replaceAcross } = specEditRef.current;
+    if (!replaceAcross) return;
+    const updates = all.flatMap((page) => {
+      const state = replaceColorInState(page.state, from, to, ref);
+      return state ? [{ pageId: page.id, state }] : [];
+    });
+    if (updates.length > 0) replaceAcross({ updates, inserts: [], removes: [] });
+  }, []);
+
   const isPanelOpen = activeTab !== null;
   const isMobileSheetOpen = isMobileWeb && isPanelOpen;
   const activeEditorTab = editorTabs.find((def) => def.tab.id === activeTab) ?? null;
@@ -1299,8 +1374,10 @@ function CanvasEditorInner({
         ? pageElementsTab.label
         : activeTab === 'effects'
           ? messages().sidebar.effects.title
-          : (activeTab && activeConfig?.tabs.find((tab) => tab.id === activeTab)?.label) ||
-            messages().topBar.selection;
+          : activeTab === 'color' && colorTarget
+            ? messages().colorPanel.title[colorTarget.kind]
+            : (activeTab && activeConfig?.tabs.find((tab) => tab.id === activeTab)?.label) ||
+              messages().topBar.selection;
   useMobileSheetFit({
     enabled: isMobileSheetOpen,
     zoom,
@@ -1456,6 +1533,18 @@ function CanvasEditorInner({
         />
       );
     }
+    if (activeTab === 'color' && colorTarget) {
+      return (
+        <ColorPanel
+          target={colorTarget}
+          documentColors={colorsInDocument}
+          photoColors={colorsOfPhotos}
+          onPick={colorPick}
+          onReplaceAll={hasReplaceDeck ? handleReplaceAll : undefined}
+          autoFocusSearch={!isMobileWeb}
+        />
+      );
+    }
     if (activeTab === 'layers') {
       return (
         <LayersSection
@@ -1523,6 +1612,8 @@ function CanvasEditorInner({
     );
   }, [
     activeTab,
+    handleReplaceAll,
+    hasReplaceDeck,
     sectionSource,
     activeConfig,
     documentAudience,
@@ -1538,6 +1629,11 @@ function CanvasEditorInner({
     toolbarState?.pageElements,
     toolbarState?.selectedLayerIds,
     toolbarState?.activeFloatingModule,
+    colorTarget,
+    colorsInDocument,
+    colorsOfPhotos,
+    colorPick,
+    isMobileWeb,
     toolbarHandlers.handleGradientSelect,
     toolbarHandlers.handleOutlineChange,
     toolbarHandlers.handleShadowChange,
@@ -1734,10 +1830,7 @@ function CanvasEditorInner({
   // in the desktop card it sat next to the element actions and deleted the
   // page instead of the element. Only one of the two bars is mounted per
   // viewport to avoid a hidden duplicate React tree.
-  const backgroundControls =
-    activeConfig?.background && activeState && activeActions
-      ? activeConfig.background(activeState, activeActions)
-      : null;
+  const backgroundControls = colorBackground;
   const contextControlsProps = toolbarState
     ? {
         selectedElement: toolbarState.selectedElement ?? null,
@@ -1758,6 +1851,7 @@ function CanvasEditorInner({
           ...toolbarHandlers,
           onEditImage: () => setActiveTab('image-adjust'),
           onOpenEffects: () => setActiveTab('effects'),
+          onOpenColor: () => setActiveTab('color'),
         },
         background: backgroundControls,
         // Boundary: page actions arrive as Record<string, unknown>.
@@ -1807,6 +1901,8 @@ function CanvasEditorInner({
       {...contextControlsProps}
       onOpenArea={openSelectionArea}
       onDone={handleDeselectAll}
+      documentColors={colorsInDocument}
+      onColorPick={colorPick}
     />
   ) : (
     areaTabBar

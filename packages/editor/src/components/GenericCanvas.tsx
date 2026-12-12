@@ -114,7 +114,7 @@ import type { PageCommandId } from '../utils/canvasCommandRegistry.js';
 import type { ImageLookId } from '../utils/imageLook.js';
 import type { GradientFill } from '../utils/gradientFill.js';
 import type { TextAlign } from '../utils/textAlign.js';
-import type { FontRole } from '@ggraphic/core';
+import type { BindingRef, FontRole } from '@ggraphic/core';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type * as Y from 'yjs';
 
@@ -380,7 +380,7 @@ export interface GenericCanvasRef {
   /** Meldet Beginn (`true`) und Ende (`false`) von Ziehen und Transformieren;
    *  gibt das Abmelden zurück. */
   subscribeManipulation?: (listener: (active: boolean) => void) => () => void;
-  handleColorSelect?: (color: string) => void;
+  handleColorSelect?: (color: string, ref?: BindingRef) => void;
   handleOpacityChange?: (id: string, opacity: number, type: string) => void;
   handleFontSizeChange?: (id: string, size: number) => void;
   handleFontRoleChange?: (id: string, role: FontRole) => void;
@@ -1185,7 +1185,7 @@ function GenericCanvasWithRef<
           stage.find('Transformer').forEach((t) => t.off('transformend', onTransformerEnd));
         };
       },
-      handleColorSelect: (color) => bridgeRef.current?.handleColorSelect(color),
+      handleColorSelect: (color, ref) => bridgeRef.current?.handleColorSelect(color, ref),
       handleOpacityChange: (id, op, type) => bridgeRef.current?.handleOpacityChange(id, op, type),
       handleFontSizeChange: elementHandlers.handleFontSizeChange,
       handleFontRoleChange: elementHandlers.handleFontRoleChange,

@@ -114,15 +114,15 @@ describe('the colour button of a text', () => {
           handleColorSelect: () => {},
           handleOpacityChange: () => {},
           handleFontSizeChange: () => {},
+          onOpenColor: () => {},
         }}
       />
     );
 
   const swatchColour = () =>
     screen
-      .getAllByRole('button')
-      .map((b) => b.querySelector<HTMLElement>('[style*="background"]')?.style.backgroundColor)
-      .find(Boolean);
+      .getByRole('button', { name: 'Textfarbe ändern' })
+      .querySelector<HTMLElement>('[style*="background"]')?.style.backgroundColor;
 
   it('shows the colour of an accent that covers the whole text', () => {
     renderBar(textModule('t1', COVERED, '#FFFFFF'));

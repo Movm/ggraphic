@@ -33,6 +33,8 @@ interface CustomColorSwatchProps {
   /** Die Farben der Palette; ist `value` keine davon, gilt sie als eigene Farbe. */
   presets: readonly string[];
   onPick: (color: string) => void;
+  /** Genau einmal pro Wahl, wenn sie feststeht (nativer `change`, Abbau); nie beim Ziehen. */
+  onCommit?: (color: string) => void;
   /** Live-Vorschau beim Ziehen im Wähler, ohne Rückgängig-Schritt. */
   onPreview?: (color: string) => void;
   /** Größe und Rand — die Swatches der Paletten sind verschieden groß. */
@@ -47,6 +49,7 @@ export function CustomColorSwatch({
   value,
   presets,
   onPick,
+  onCommit,
   onPreview,
   className,
   outlineOffset = 2,
@@ -59,10 +62,12 @@ export function CustomColorSwatch({
   const hex = value && HEX6.test(value) ? value.toUpperCase() : null;
   const pickRef = useRef(onPick);
   const hexRef = useRef(hex);
+  const commitRef = useRef(onCommit);
   useEffect(() => {
     pickRef.current = onPick;
+    commitRef.current = onCommit;
     hexRef.current = hex;
-  }, [onPick, hex]);
+  }, [onPick, onCommit, hex]);
   const hasPreview = !!onPreview;
 
   // React's onChange is the `input` event; the commit belongs on the native `change`.
@@ -70,23 +75,25 @@ export function CustomColorSwatch({
     const input = inputRef.current;
     if (!input) return;
     let pending: ReturnType<typeof setTimeout> | null = null;
-    const commit = () => {
+    const commit = (settled: boolean) => {
       if (pending) clearTimeout(pending);
       pending = null;
       const picked = input.value.toUpperCase();
       // With a preview the value already shows the pick; the commit must still run.
       if (hasPreview || picked !== hexRef.current) pickRef.current(picked);
+      if (settled) commitRef.current?.(picked);
     };
     const onInput = () => {
       if (pending) clearTimeout(pending);
-      pending = setTimeout(commit, DRAG_COMMIT_MS);
+      pending = setTimeout(() => commit(false), DRAG_COMMIT_MS);
     };
-    input.addEventListener('change', commit);
+    const onChange = () => commit(true);
+    input.addEventListener('change', onChange);
     if (!hasPreview) input.addEventListener('input', onInput);
     return () => {
-      input.removeEventListener('change', commit);
+      input.removeEventListener('change', onChange);
       input.removeEventListener('input', onInput);
-      if (pending) commit();
+      if (pending) commit(true);
     };
   }, [hasPreview]);
 

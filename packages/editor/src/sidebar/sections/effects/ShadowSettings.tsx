@@ -3,7 +3,9 @@ import { Slider } from 'radix-ui';
 import React from 'react';
 
 import { useDocumentBrand } from '../../../brand/documentBrand.js';
+import { SwatchGrid, withRecentColors } from '../../../components/color/SwatchGrid.js';
 import { CustomColorSwatch } from '../../../components/CustomColorSwatch.js';
+import { useRecentColors } from '../../../hostServices.js';
 import { useMessages } from '../../../i18n/messages.js';
 import { EffectCard } from './EffectCard.js';
 import { colorName } from '../../../utils/colorNames.js';
@@ -83,6 +85,12 @@ export function ShadowSettings({
   const brand = useDocumentBrand();
   const { shadows } = brand.effects;
   const t = useMessages();
+  const recent = useRecentColors();
+  const apply = (color: string) => onChange({ shadowColor: color });
+  const pick = (color: string) => {
+    apply(color);
+    recent.push(color);
+  };
   const enabled = !!shadowColor;
 
   const toggle = () => {
@@ -95,30 +103,26 @@ export function ShadowSettings({
 
   return (
     <EffectCard title={t.topBar.shadow} enabled={enabled} onToggle={toggle}>
-      <div className="flex items-center gap-2">
-        {shadows.map((c) => (
-          <button
-            key={c}
-            className="size-6 rounded-full border border-black/10 hover:scale-110 transition-transform"
-            style={{
-              backgroundColor: c,
-              outline: shadowColor === c ? '2px solid var(--editor-accent)' : 'none',
-              outlineOffset: '2px',
-            }}
-            onClick={() => onChange({ shadowColor: c })}
-            title={colorName(c, brand)}
-            aria-label={colorName(c, brand)}
-            aria-pressed={shadowColor === c}
-            type="button"
+      <SwatchGrid
+        size="sm"
+        label={t.sidebar.chart.color}
+        options={withRecentColors(
+          shadows.map((c) => ({ id: c, name: colorName(c, brand), value: c })),
+          recent.colors,
+          brand
+        )}
+        value={shadowColor}
+        onPick={pick}
+        trailing={
+          <CustomColorSwatch
+            value={shadowColor}
+            presets={shadows}
+            onPick={apply}
+            onCommit={(color) => recent.push(color)}
+            className="size-6"
           />
-        ))}
-        <CustomColorSwatch
-          value={shadowColor}
-          presets={shadows}
-          onPick={(color) => onChange({ shadowColor: color })}
-          className="size-6"
-        />
-      </div>
+        }
+      />
       <LabeledSlider
         label={t.sidebar.imageAdjust.softness}
         value={shadowBlur ?? 0}

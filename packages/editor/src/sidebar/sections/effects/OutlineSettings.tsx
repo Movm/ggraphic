@@ -3,7 +3,9 @@ import { Slider } from 'radix-ui';
 import React from 'react';
 
 import { useDocumentBrand } from '../../../brand/documentBrand.js';
+import { SwatchGrid, withRecentColors } from '../../../components/color/SwatchGrid.js';
 import { CustomColorSwatch } from '../../../components/CustomColorSwatch.js';
+import { useRecentColors } from '../../../hostServices.js';
 import { useMessages } from '../../../i18n/messages.js';
 import { EffectCard } from './EffectCard.js';
 import { colorName } from '../../../utils/colorNames.js';
@@ -21,6 +23,12 @@ export function OutlineSettings({ stroke, strokeWidth, onChange }: OutlineSettin
   const brand = useDocumentBrand();
   const { outlines } = brand.effects;
   const t = useMessages();
+  const recent = useRecentColors();
+  const apply = (color: string) => onChange({ stroke: color });
+  const pick = (color: string) => {
+    apply(color);
+    recent.push(color);
+  };
   const enabled = !!stroke && (strokeWidth ?? 0) > 0;
 
   const toggle = () => {
@@ -33,30 +41,26 @@ export function OutlineSettings({ stroke, strokeWidth, onChange }: OutlineSettin
 
   return (
     <EffectCard title={t.topBar.outline} enabled={enabled} onToggle={toggle}>
-      <div className="flex items-center gap-2">
-        {outlines.map((c) => (
-          <button
-            key={c}
-            className="size-6 rounded-full border border-black/10 hover:scale-110 transition-transform"
-            style={{
-              backgroundColor: c,
-              outline: stroke === c ? '2px solid var(--editor-accent)' : 'none',
-              outlineOffset: '2px',
-            }}
-            onClick={() => onChange({ stroke: c })}
-            title={colorName(c, brand)}
-            aria-label={colorName(c, brand)}
-            aria-pressed={stroke === c}
-            type="button"
+      <SwatchGrid
+        size="sm"
+        label={t.sidebar.chart.color}
+        options={withRecentColors(
+          outlines.map((c) => ({ id: c, name: colorName(c, brand), value: c })),
+          recent.colors,
+          brand
+        )}
+        value={stroke}
+        onPick={pick}
+        trailing={
+          <CustomColorSwatch
+            value={stroke}
+            presets={outlines}
+            onPick={apply}
+            onCommit={(color) => recent.push(color)}
+            className="size-6"
           />
-        ))}
-        <CustomColorSwatch
-          value={stroke}
-          presets={outlines}
-          onPick={(color) => onChange({ stroke: color })}
-          className="size-6"
-        />
-      </div>
+        }
+      />
       <div className="flex items-center gap-2">
         <span className="text-[11px] w-12 text-[var(--editor-text-muted)]">
           {t.topBar.strength}

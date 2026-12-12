@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type BrandPack } from '@ggraphic/core';
 import { useDocumentBrand } from '../../../brand/documentBrand.js';
+import { SwatchGrid, withRecentColors } from '../../../components/color/SwatchGrid.js';
 import { CustomColorSwatch } from '../../../components/CustomColorSwatch.js';
+import { useRecentColors } from '../../../hostServices.js';
 import { useMessages } from '../../../i18n/messages.js';
 import { brandColors } from '../../../utils/colorOptions.js';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -62,33 +64,32 @@ function ColorRow({
 }) {
   const t = useMessages();
   const brand = useDocumentBrand();
+  const recent = useRecentColors();
+  const pick = (color: string) => {
+    onSelect(color);
+    recent.push(color);
+  };
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-foreground-muted">{t.sidebar.chart.color}</span>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {brandColors(brand).map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            disabled={disabled}
-            onClick={() => onSelect(c.value)}
-            title={c.name}
-            className="size-6 rounded-full border border-black/10 transition-transform hover:scale-110 disabled:opacity-50"
-            style={{
-              backgroundColor: c.value,
-              outline: selected === c.value ? '2px solid var(--editor-accent)' : 'none',
-              outlineOffset: '2px',
-            }}
-          />
-        ))}
-        <CustomColorSwatch
+      <fieldset disabled={disabled} className="m-0 min-w-0 border-0 p-0">
+        <SwatchGrid
+          size="sm"
+          label={t.sidebar.chart.color}
+          options={withRecentColors(brandColors(brand), recent.colors, brand)}
           value={selected}
-          presets={brandColors(brand).map((c) => c.value)}
-          onPick={onSelect}
-          className="size-6"
-          disabled={disabled}
+          onPick={pick}
+          trailing={
+            <CustomColorSwatch
+              value={selected}
+              presets={brandColors(brand).map((c) => c.value)}
+              onPick={onSelect}
+              onCommit={(color) => recent.push(color)}
+              className="size-6"
+            />
+          }
         />
-      </div>
+      </fieldset>
     </div>
   );
 }

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { bindPatch } from '../../brand/bindPick.js';
 import { useDocumentBrand } from '../../brand/documentBrand.js';
+import { SwatchGrid, withRecentColors } from '../../components/color/SwatchGrid.js';
 import { CustomColorSwatch } from '../../components/CustomColorSwatch.js';
+import { useRecentColors } from '../../hostServices.js';
+import { asColorOptions } from '../../utils/colorOptions.js';
 import { useMessages } from '../../i18n/messages.js';
 import { cn } from '../../utils/cn.js';
 import { PiTrash, PiCopy } from 'react-icons/pi';
@@ -39,6 +42,7 @@ export function IllustrationSettings({
 }: IllustrationSettingsProps) {
   const t = useMessages();
   const brand = useDocumentBrand();
+  const recent = useRecentColors();
   const isKawaiiSelected = selectedIllustration.source === 'kawaii';
   const kawaiiInstance = isKawaiiSelected ? (selectedIllustration as KawaiiInstance) : null;
 
@@ -97,38 +101,34 @@ export function IllustrationSettings({
           <span className="text-[length:var(--font-size-sm)] text-foreground-muted mb-xs">
             {t.sidebar.chart.color}
           </span>
-          <div className="flex gap-[var(--spacing-small)] flex-wrap">
-            {brand.palette.map((color) => (
-              <button
-                key={color.id}
-                className={cn(
-                  'w-7 h-7 rounded-full border border-black/10 cursor-pointer transition-transform duration-150 relative p-0 hover:border-[var(--border-default,rgba(0,0,0,0.2))]',
-                  selectedIllustration.color === color.color &&
-                    'after:content-[""] after:absolute after:-top-1 after:-left-1 after:-right-1 after:-bottom-1 after:border-2 after:border-primary-600 after:rounded-full'
-                )}
-                style={{ backgroundColor: color.color }}
-                onClick={() =>
+          <SwatchGrid
+            size="sm"
+            label={t.sidebar.chart.color}
+            options={withRecentColors(asColorOptions(brand.palette), recent.colors, brand)}
+            value={selectedIllustration.color}
+            onPick={(color, ref) => {
+              onUpdateIllustration(selectedIllustration.id, {
+                color,
+                ...bindPatch(selectedIllustration.bind, 'color', color, ref),
+              });
+              recent.push(color);
+            }}
+            trailing={
+              <CustomColorSwatch
+                value={selectedIllustration.color}
+                presets={brand.palette.map((color) => color.color)}
+                onPick={(color) =>
                   onUpdateIllustration(selectedIllustration.id, {
-                    color: color.color,
-                    ...bindPatch(selectedIllustration.bind, 'color', color.color, color.ref),
+                    color,
+                    ...bindPatch(selectedIllustration.bind, 'color', color),
                   })
                 }
-                title={color.label}
+                onCommit={(color) => recent.push(color)}
+                className="size-7"
+                outlineOffset={3}
               />
-            ))}
-            <CustomColorSwatch
-              value={selectedIllustration.color}
-              presets={brand.palette.map((color) => color.color)}
-              onPick={(color) =>
-                onUpdateIllustration(selectedIllustration.id, {
-                  color,
-                  ...bindPatch(selectedIllustration.bind, 'color', color),
-                })
-              }
-              className="size-7"
-              outlineOffset={3}
-            />
-          </div>
+            }
+          />
         </div>
       )}
 

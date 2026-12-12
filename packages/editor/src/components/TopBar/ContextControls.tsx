@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type BindingRef, type FontRole } from '@ggraphic/core';
-import { wholeTextFormat } from '@ggraphic/schema';
 import { useCanvasEditorServices } from '../../CanvasEditorProvider.js';
 import { useDocumentBrand } from '../../brand/documentBrand.js';
 import { useCanvasTextFormatting, useIsCanvasTextEditing } from '../CanvasTextOverlay.js';
@@ -10,14 +9,14 @@ import { useMessages } from '../../i18n/messages.js';
 import { hasEffects } from '../../sidebar/sections/effects/effectsFor.js';
 import { useOptionalUserUploads } from '../../sidebar/UserUploadsProvider.js';
 import { type SelectionGeometry } from '../../utils/canvasCommands.js';
-import { brandColors, fontColors } from '../../utils/colorOptions.js';
+import { colorTargetOf } from '../color/colorTarget.js';
 import { type CropAspectId } from '../../utils/cropAspect.js';
 import { focusPage, isKeyboardModality } from '../../utils/editorFocus.js';
 import { type ImageLookId, type LookFields } from '../../utils/imageLook.js';
 import { type LockState } from '../../utils/layerLock.js';
 import { useUnsplashHome } from '../../utils/unsplashLinks.js';
 import { type TextAlign } from '../../utils/textAlign.js';
-import React, { useState } from 'react';
+import React from 'react';
 import { PiCopy, PiLockSimple, PiLockSimpleOpen, PiSparkle } from 'react-icons/pi';
 
 import { fontMarkSupport } from '../../utils/fontMarkSupport.js';
@@ -71,7 +70,7 @@ export interface ContextControlsProps {
   handlers: {
     handleMoveLayer: (direction: 'up' | 'down') => void;
     handleDuplicate: () => void;
-    handleColorSelect: (color: string) => void;
+    handleColorSelect: (color: string, ref?: BindingRef) => void;
     handleOpacityChange: (id: string, opacity: number, type: string) => void;
     handleFontSizeChange: (id: string, size: number) => void;
     /** Die Schrift eines freien Textes als Rolle der Marke (Überschrift, Text, Schmal, Akzent). */
@@ -107,6 +106,8 @@ export interface ContextControlsProps {
     onEditImage?: () => void;
     /** Opens the „Effekte“ area: gradient, outline and shadow of the selection. */
     onOpenEffects?: () => void;
+    /** Opens the colour panel for the selection (`colorTargetOf`). */
+    onOpenColor?: () => void;
   };
   /** The page's background controls (colour plane and photo), if the template has them. */
   background?: BackgroundControls | null;
@@ -120,6 +121,8 @@ export interface ContextControlsProps {
   hideObjectActions?: boolean;
   /** Anordnung der Zuschneide-Leiste; mobil mit eigener Begradigen-Zeile und festen Ausgängen. */
   cropLayout?: 'inline' | 'mobile';
+  /** Mobile: is the colour strip open? Sets `aria-expanded` on the colour tile. */
+  colorExpanded?: boolean;
 }
 
 /**
@@ -157,8 +160,7 @@ const SEP = 'w-px h-[22px] bg-[var(--editor-border-soft)] mx-1 shrink-0';
  * ContextControls — the selection-driven formatting controls (color, font size,
  * alignment, opacity, layer order, duplicate, lock, delete; delete page in the
  * mobile sheet). Shared between the desktop
- * floating ContextToolbar and the mobile bottom context row; owns its own
- * color-picker expansion state. Renders nothing when there is no active module.
+ * floating ContextToolbar and the mobile bottom context row. Renders nothing when there is no active module.
  */
 export function ContextControls({
   selectedElement,
@@ -182,12 +184,12 @@ export function ContextControls({
   onDeselect,
   hideObjectActions = false,
   cropLayout = 'inline',
+  colorExpanded,
 }: ContextControlsProps) {
   const brand = useDocumentBrand();
   const t = useMessages();
   const tiles = useBarTiles();
   const unsplashHome = useUnsplashHome();
-  const [isColorPickerExpanded, setIsColorPickerExpanded] = useState(false);
   // Fett/Kursiv/… bedienen im Editor die Auswahl IM Text; ohne offenen Editor
   // gibt es keine, und die Knöpfe gelten für den ganzen Text.
   const formatting = useCanvasTextFormatting();
@@ -224,36 +226,7 @@ export function ContextControls({
     );
   }
 
-  const showColorFor = (type: FloatingModuleState['type']) => {
-    if (type === 'text') {
-      // An accent in its own colour over the whole text is the colour the text shows; `fill` is
-      // hidden beneath it. The swatch names what is on the page, and a pick recolours both.
-      const text = activeFloatingModule?.data.text;
-      const shown = typeof text === 'string' ? wholeTextFormat(text).accentColor : null;
-      return {
-        color: shown ?? (activeFloatingModule?.data.fill || '#000000'),
-        variant: 'font' as const,
-      };
-    }
-    // The colour plane takes the template's palette, below.
-    if (type === 'background') return null;
-    if (type === 'image') {
-      return activeFloatingModule?.data.fill !== undefined
-        ? { color: activeFloatingModule?.data.fill || '#FFFFFF', variant: 'swatch' as const }
-        : null;
-    }
-    if (type === 'shape' || type === 'pill-badge' || type === 'circle-badge') {
-      return { color: activeFloatingModule?.data.fill ?? '#000000', variant: 'swatch' as const };
-    }
-    // Assets are fixed-color brand graphics (PNG/SVG files) — AssetPrimitive
-    // has no color to set, so a swatch there would be a dead control.
-    if (type === 'icon' || type === 'illustration') {
-      return { color: activeFloatingModule?.data.color ?? '#000000', variant: 'swatch' as const };
-    }
-    return null;
-  };
-
-  const colorConfig = activeFloatingModule ? showColorFor(activeFloatingModule.type) : null;
+  const colorTarget = colorTargetOf(activeFloatingModule, background ?? null, brand);
   const isPlane = activeFloatingModule?.type === 'background';
   const isPhoto = activeFloatingModule?.type === 'image' && !!activeFloatingModule.data.isPhoto;
   // The background is not an object on the page: no opacity, layer order or copy.
@@ -268,55 +241,14 @@ export function ContextControls({
   // regardless of which groups are visible).
   const groups: React.ReactNode[] = [];
 
-  if (colorConfig) {
+  if (colorTarget && handlers.onOpenColor) {
     groups.push(
       <FloatingColorPicker
         key="color"
-        currentColor={colorConfig.color}
-        onColorSelect={handlers.handleColorSelect}
-        isExpanded={isColorPickerExpanded}
-        onExpandChange={setIsColorPickerExpanded}
-        variant={colorConfig.variant}
-        {...(isText ? { colors: fontColors(brand) } : {})}
-      />
-    );
-  }
-
-  // On the photo too: the photo covers the plane, so this is the only way to a colour.
-  if ((isPlane || isPhoto) && background?.colors?.length && background.onColorChange) {
-    const { onColorChange, onImageChange, colorReplacesImage, paletteOnly } = background;
-    const own = background.colors.map((c) => ({
-      id: c.id,
-      name: c.label,
-      value: c.color,
-      ...(c.ref && { ref: c.ref }),
-    }));
-    const known = new Set(own.map((c) => c.value.toLowerCase()));
-    const palette = paletteOnly
-      ? own
-      : [...own, ...brandColors(brand).filter((c) => !known.has(c.value.toLowerCase()))];
-    const pickColor =
-      isPhoto && !colorReplacesImage && onImageChange
-        ? (color: string, ref?: BindingRef) => {
-            onImageChange(null, undefined, null);
-            onColorChange(color, ref);
-            onDeselect?.();
-          }
-        : isPhoto
-          ? (color: string, ref?: BindingRef) => {
-              onColorChange(color, ref);
-              onDeselect?.();
-            }
-          : onColorChange;
-    groups.push(
-      <FloatingColorPicker
-        key="background-color"
-        currentColor={(isPhoto ? '' : background.currentColor) || '#FFFFFF'}
-        onColorSelect={pickColor}
-        isExpanded={isColorPickerExpanded}
-        onExpandChange={setIsColorPickerExpanded}
-        colors={palette}
-        allowCustom={!paletteOnly}
+        currentColor={colorTarget.value}
+        onOpen={handlers.onOpenColor}
+        expanded={colorExpanded}
+        variant={colorTarget.kind === 'text' ? 'font' : 'swatch'}
       />
     );
   }
