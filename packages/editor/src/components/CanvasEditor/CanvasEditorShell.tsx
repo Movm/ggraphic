@@ -54,7 +54,7 @@ import {
 } from '../../hooks/index.js';
 import { AnnouncerContext, useLiveAnnouncer } from '../../hooks/useAnnounce.js';
 import { useDeckAutoSave } from '../../hooks/useDeckAutoSave.js';
-import { browserFileDelivery } from '../../hostServices.js';
+import { browserFileDelivery, plainImageUrls } from '../../hostServices.js';
 import { UserUploadsProvider } from '../../sidebar/UserUploadsProvider.js';
 import { useCanvasStoreSelector } from '../../stores/CanvasStoreProvider.js';
 import { AutoSaveStoreProvider } from '../../stores/useAutoSaveStore.js';
@@ -102,6 +102,7 @@ import { SidebarTabBar } from '../../sidebar/SidebarTabBar.js';
 import { ColorPanel } from '../color/ColorPanel.js';
 import { backgroundPick, colorTargetOf } from '../color/colorTarget.js';
 import { documentColors, replaceColorInState } from '../../utils/documentColors.js';
+import { pagePhotoSources } from '../../utils/pagePhotoSources.js';
 import { photoColors } from '../../utils/photoColors.js';
 import { hasEffects } from '../../sidebar/sections/effects/effectsFor.js';
 import { EffectsSection } from '../../sidebar/sections/EffectsSection.js';
@@ -1313,18 +1314,14 @@ function CanvasEditorInner({
 
   // The photos of the active page (its background image first), at most 3, read only while the
   // colour panel is open. A photo that cannot be read adds nothing.
-  const photoSources = useMemo(() => {
-    const sources: string[] = [];
-    const background = activeState?.currentImageSrc;
-    if (typeof background === 'string' && background) sources.push(background);
-    const images = activeState?.userImageInstances;
-    if (Array.isArray(images)) {
-      for (const image of images as { src?: unknown }[]) {
-        if (typeof image?.src === 'string' && image.src) sources.push(image.src);
-      }
-    }
-    return [...new Set(sources)].slice(0, 3);
-  }, [activeState]);
+  const imageUrls = services.imageUrls ?? plainImageUrls;
+  const photoSources = useMemo(
+    () =>
+      activeConfig && activeState
+        ? pagePhotoSources(activeConfig.elements, activeState, imageUrls)
+        : [],
+    [activeConfig, activeState, imageUrls]
+  );
   const photoSourcesKey = photoSources.join('\n');
   const colorPanelOpen = activeTab === 'color';
   const [colorsOfPhotos, setColorsOfPhotos] = useState<string[]>([]);

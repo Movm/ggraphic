@@ -43,6 +43,8 @@ export function dominantColors(pixels: Uint8ClampedArray, max = 6): string[] {
   return chosen.map(([r, g, b]) => `#${hex2(r)}${hex2(g)}${hex2(b)}`);
 }
 
+/** Most pictures whose colours are kept; the oldest goes first. */
+export const PHOTO_CACHE_LIMIT = 50;
 const cache = new Map<string, string[]>();
 
 /**
@@ -55,6 +57,7 @@ export function photoColors(src: string, max = 6): Promise<string[]> {
   return new Promise((resolve) => {
     const done = (colors: string[]) => {
       cache.set(src, colors);
+      if (cache.size > PHOTO_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
       resolve(colors.slice(0, max));
     };
     try {
