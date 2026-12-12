@@ -49,6 +49,11 @@ export function MobileSelectionBar({
   const showStrip = stripOpen && colorTarget !== null && !!openColorPanel;
   // Another selection (or none) ends the strip: it belongs to the colour of one thing.
   React.useEffect(() => setStripOpen(false), [rest.selectedElement]);
+  // Without a colour target there is nothing to show; it must not come back with the next one.
+  const hasColorTarget = colorTarget !== null;
+  React.useEffect(() => {
+    if (!hasColorTarget) setStripOpen(false);
+  }, [hasColorTarget]);
   const closeStrip = React.useCallback(() => setStripOpen(false), []);
   const controls: ContextControlsProps = {
     ...rest,
@@ -76,8 +81,8 @@ export function MobileSelectionBar({
             onPick={(color, ref) => {
               if (ref) pick(color, ref);
               else pick(color);
-              recent.push(color);
             }}
+            onCommit={(color) => recent.push(color)}
             onExpand={() => {
               setStripOpen(false);
               openColorPanel();

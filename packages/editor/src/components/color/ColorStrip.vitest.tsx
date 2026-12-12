@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { messages } from '../../i18n/catalogue.js';
 import { ColorStrip, stripOptions } from './ColorStrip.js';
@@ -113,5 +113,37 @@ describe('ColorStrip', () => {
   it('sonst gibt es den Farbwähler', () => {
     const { container } = renderStrip();
     expect(container.querySelector('input[type=color]')).not.toBeNull();
+  });
+});
+
+describe('ColorStrip: eigene Farbe', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('Ziehen färbt live, gemerkt wird die Farbe einmal beim Abschluss', () => {
+    vi.useFakeTimers();
+    const onPick = vi.fn();
+    const onCommit = vi.fn();
+    render(
+      <ColorStrip
+        target={target()}
+        lead={[]}
+        rest={PALETTE}
+        onPick={onPick}
+        onCommit={onCommit}
+        onExpand={() => {}}
+        onClose={() => {}}
+      />
+    );
+    const input = screen.getByLabelText(messages().common.ownColor);
+    for (const value of ['#112233', '#223344', '#334455']) {
+      fireEvent.input(input, { target: { value } });
+      vi.advanceTimersByTime(300);
+    }
+    expect(onPick).toHaveBeenCalled();
+    expect(onCommit).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: '#445566' } });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith('#445566');
   });
 });

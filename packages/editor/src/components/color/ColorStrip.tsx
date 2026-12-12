@@ -58,6 +58,8 @@ interface ColorStripProps {
   rest: readonly ColorOption[];
   /** Called for every adoption; the strip stays open for the next try. */
   onPick: (color: string, ref?: BindingRef) => void;
+  /** A colour that is settled: a swatch tap, or the end of a drag in the native picker. */
+  onCommit?: (color: string) => void;
   /** The ↑ button: the person wants the full panel. */
   onExpand: () => void;
   onClose: () => void;
@@ -67,7 +69,15 @@ interface ColorStripProps {
  * The quick colour strip of the phone: a floating pill above the selection bar with one row of
  * swatches that scrolls sideways, and ↑ fixed at its end to open the whole panel.
  */
-export function ColorStrip({ target, lead, rest, onPick, onExpand, onClose }: ColorStripProps) {
+export function ColorStrip({
+  target,
+  lead,
+  rest,
+  onPick,
+  onCommit,
+  onExpand,
+  onClose,
+}: ColorStripProps) {
   const t = useMessages().colorPanel;
   const root = React.useRef<HTMLDivElement>(null);
   const scroller = React.useRef<HTMLDivElement>(null);
@@ -97,6 +107,10 @@ export function ColorStrip({ target, lead, rest, onPick, onExpand, onClose }: Co
       ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   }, []);
 
+  const pickSwatch = (color: string, ref?: BindingRef) => {
+    onPick(color, ref);
+    onCommit?.(color);
+  };
   const presets = [...lead, ...rest].map((o) => o.value);
 
   return (
@@ -116,6 +130,7 @@ export function ColorStrip({ target, lead, rest, onPick, onExpand, onClose }: Co
             value={target.value}
             presets={presets}
             onPick={(color) => onPick(color)}
+            onCommit={onCommit}
             className="size-11 shrink-0"
           />
         )}
@@ -123,7 +138,7 @@ export function ColorStrip({ target, lead, rest, onPick, onExpand, onClose }: Co
           <SwatchGrid
             options={lead}
             value={target.value}
-            onPick={onPick}
+            onPick={pickSwatch}
             label={t.recent}
             size="lg"
             nowrap
@@ -140,7 +155,7 @@ export function ColorStrip({ target, lead, rest, onPick, onExpand, onClose }: Co
           <SwatchGrid
             options={rest}
             value={target.value}
-            onPick={onPick}
+            onPick={pickSwatch}
             label={t.brand}
             size="lg"
             nowrap
