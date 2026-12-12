@@ -17,6 +17,7 @@ const HANDLERS = {
   handleColorSelect: () => {},
   handleOpacityChange: () => {},
   handleFontSizeChange: () => {},
+  onOpenColor: () => {},
 };
 
 function renderBar(props: { onOpenArea?: () => void; onDone?: () => void } = {}) {

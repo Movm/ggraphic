@@ -68,9 +68,9 @@ describe('backgroundPick', () => {
     const onImageChange = vi.fn();
     const onDeselect = vi.fn();
     const photo = { type: 'image', data: { id: 'p', isPhoto: true } } as FloatingModuleState;
-    backgroundPick(photo, { onColorChange, onImageChange }, onDeselect)('#112233', 'brand.x');
+    backgroundPick(photo, { onColorChange, onImageChange }, onDeselect)('#112233', 'brand.primary');
     expect(onImageChange).toHaveBeenCalledWith(null, undefined, null);
-    expect(onColorChange).toHaveBeenCalledWith('#112233', 'brand.x');
+    expect(onColorChange).toHaveBeenCalledWith('#112233', 'brand.primary');
     expect(onDeselect).toHaveBeenCalledOnce();
   });
 
