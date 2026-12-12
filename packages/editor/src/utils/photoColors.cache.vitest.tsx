@@ -54,11 +54,14 @@ describe('photoColors cache', () => {
     expect(loads).toEqual(['cap-0']);
   });
 
-  it.each(['error', 'taint'] as const)('does not keep a failed load (%s), so a retry can succeed', async (kind) => {
-    outcome = kind;
-    expect(await photoColors(`retry-${kind}`)).toEqual([]);
-    outcome = 'ok';
-    expect(await photoColors(`retry-${kind}`)).toEqual(['#FF0000']);
-    expect(loads).toEqual([`retry-${kind}`, `retry-${kind}`]);
-  });
+  it.each(['error', 'taint'] as const)(
+    'does not keep a failed load (%s), so a retry can succeed',
+    async (kind) => {
+      outcome = kind;
+      expect(await photoColors(`retry-${kind}`)).toEqual([]);
+      outcome = 'ok';
+      expect(await photoColors(`retry-${kind}`)).toEqual(['#FF0000']);
+      expect(loads).toEqual([`retry-${kind}`, `retry-${kind}`]);
+    }
+  );
 });

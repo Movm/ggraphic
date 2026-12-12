@@ -211,7 +211,12 @@ describe('ColorPanel', () => {
 
     it('trägt die Rolle der Markenfarbe in den Ersatz mit', async () => {
       const onReplaceAll = vi.fn();
-      const branded: ColorOption = { id: 'p', name: 'Brand', value: '#0BA1DD', ref: 'brand.primary' };
+      const branded: ColorOption = {
+        id: 'p',
+        name: 'Brand',
+        value: '#0BA1DD',
+        ref: 'brand.primary',
+      };
       renderPanel(target({ palette: [branded] }), { documentColors: DOC, onReplaceAll });
       await userEvent.click(screen.getByRole('button', { name: t().replaceAll('#1B5E20') }));
       const brand = screen.getByRole('group', { name: t().brand });
