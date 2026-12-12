@@ -28,3 +28,10 @@ describe('useRecentColors ohne Host', () => {
     expect(second.result.current.colors[0]).toBe('#123456');
   });
 });
+
+describe('the services entry', () => {
+  it('exports the recent-colours API a host implements', async () => {
+    const entry = await import('./entries/services.js');
+    expect(entry.pushRecentColor).toBe(pushRecentColor);
+  });
+});

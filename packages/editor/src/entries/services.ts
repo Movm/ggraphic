@@ -20,7 +20,10 @@ export {
   type CanvasMediaUploadResult,
   type CanvasMediaUploadState,
   type CanvasPrintService,
+  type CanvasRecentColorsService,
+  type CanvasRecentColorsState,
   plainImageUrls,
+  pushRecentColor,
 } from '../hostServices.js';
 export {
   type EditorToast,
