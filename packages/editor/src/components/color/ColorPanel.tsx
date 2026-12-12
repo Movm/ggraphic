@@ -307,10 +307,7 @@ export function ColorPanel({
                           title={t.replaceAll(normalizeHex(option.value) ?? option.value)}
                           aria-pressed={replacing !== null && sameColor(replacing, option.value)}
                           onClick={() => startReplace(option)}
-                          className={cn(
-                            'relative -ml-1 max-canvas-mobile:ml-0 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 text-xs leading-none text-[var(--editor-text-muted)] hover:bg-[var(--editor-surface-hover)] max-canvas-mobile:size-[26px]',
-                            HIT_44
-                          )}
+                          className="absolute -bottom-1 -right-1 z-10 flex size-4 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-[var(--editor-surface)] p-0 text-[10px] leading-none text-[var(--editor-text)] hover:bg-[var(--editor-surface-hover)] aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-[var(--editor-accent)]"
                         >
                           <span aria-hidden>…</span>
                         </button>

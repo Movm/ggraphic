@@ -42,7 +42,7 @@ interface SwatchGridProps {
   nowrap?: boolean;
   /** Appended after the swatches, e.g. a `CustomColorSwatch`. */
   trailing?: React.ReactNode;
-  /** Rendered right after an option's swatch, outside the roving focus. */
+  /** Rendered inside the option's unit with its swatch (position it absolutely), outside the roving focus. */
   renderAfter?: (option: ColorOption) => React.ReactNode;
   /** Right click on an option's swatch; the browser's own menu is suppressed. */
   onOptionContextMenu?: (option: ColorOption) => void;
@@ -59,6 +59,11 @@ const SIZES = {
   md: 'size-8 max-canvas-mobile:size-[26px]',
   lg: 'size-11',
 } as const;
+
+/** A swatch and what hangs on it (a badge) as one unit that wraps together; else no wrapper. */
+function Unit({ wrap, children }: { wrap: boolean; children: React.ReactNode }) {
+  return wrap ? <span className="relative inline-flex shrink-0">{children}</span> : <>{children}</>;
+}
 
 /** A row of colour swatches with roving focus and a pressed state for the chosen one. */
 export function SwatchGrid({
@@ -103,7 +108,7 @@ export function SwatchGrid({
       {options.map((option, index) => {
         const pressed = index === selected;
         return (
-          <React.Fragment key={option.id}>
+          <Unit key={option.id} wrap={!!renderAfter}>
             <button
               ref={(el) => {
                 buttons.current[index] = el;
@@ -136,7 +141,7 @@ export function SwatchGrid({
               }
             />
             {renderAfter?.(option)}
-          </React.Fragment>
+          </Unit>
         );
       })}
       {trailing}

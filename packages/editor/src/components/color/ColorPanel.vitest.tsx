@@ -236,10 +236,15 @@ describe('ColorPanel', () => {
       expect(onPick).toHaveBeenCalledWith('#E53935');
     });
 
-    it('der „…“-Knopf rückt mobil nicht in die Trefferfläche seines Swatches', () => {
+    it('der Knopf „…“ sitzt in der Einheit seines Swatches und bricht nicht allein um', () => {
       renderPanel(target(), { documentColors: DOC, onReplaceAll: vi.fn() });
-      const more = screen.getByRole('button', { name: t().replaceAll('#1B5E20') });
-      expect(more.className).toContain('max-canvas-mobile:ml-0');
+      const hex = DOC[0]!.color.toUpperCase();
+      const more = screen.getByRole('button', { name: t().replaceAll(hex) });
+      const unit = more.parentElement!;
+      expect(unit.children).toHaveLength(2);
+      expect(unit.className).toMatch(/\brelative\b/);
+      expect(more.className).toMatch(/\babsolute\b/);
+      expect(unit.firstElementChild).toHaveStyle({ backgroundColor: hex });
     });
 
     it('Rechtsklick auf den Swatch stellt ebenfalls nach', async () => {
