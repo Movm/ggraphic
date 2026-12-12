@@ -72,7 +72,11 @@ describe.each([
 ] as const)('%s colour row', (_name, ui) => {
   it('remembers the dragged colour once, when the pick settles', () => {
     const onChange = vi.fn();
-    render(<CanvasEditorProvider services={{ recentColors: service }}>{ui(onChange)}</CanvasEditorProvider>);
+    render(
+      <CanvasEditorProvider services={{ recentColors: service }}>
+        {ui(onChange)}
+      </CanvasEditorProvider>
+    );
     drag(onChange);
   });
 });
