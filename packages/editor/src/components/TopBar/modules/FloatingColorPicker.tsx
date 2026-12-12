@@ -39,7 +39,6 @@ export function FloatingColorPicker({
           }}
           title={title}
           type="button"
-          aria-haspopup="dialog"
           {...toggle}
         >
           {variant === 'font' ? (
@@ -74,7 +73,6 @@ export function FloatingColorPicker({
           }}
           title={title}
           type="button"
-          aria-haspopup="dialog"
           {...toggle}
           aria-label={title}
         >
@@ -94,7 +92,6 @@ export function FloatingColorPicker({
           }}
           title={title}
           type="button"
-          aria-haspopup="dialog"
           {...toggle}
           aria-label={title}
         />

@@ -13,7 +13,7 @@ describe('FloatingColorPicker', () => {
       <FloatingColorPicker currentColor="#008939" onOpen={onOpen} variant="font" />
     );
     const button = screen.getByRole('button', { name: 'Textfarbe ändern' });
-    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(button).not.toHaveAttribute('aria-haspopup');
     expect(button).not.toHaveAttribute('aria-expanded');
     await userEvent.click(button);
     expect(onOpen).toHaveBeenCalledOnce();
