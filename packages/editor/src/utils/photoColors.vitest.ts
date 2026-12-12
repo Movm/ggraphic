@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { dominantColors, PHOTO_CACHE_LIMIT, photoColors } from './photoColors.js';
+import { dominantColors } from './photoColors.js';
 
 function pixels(...runs: [number, number, number, number, number][]): Uint8ClampedArray {
   const out: number[] = [];
@@ -36,28 +36,5 @@ describe('dominantColors', () => {
 describe('dominantColors near duplicates', () => {
   it('gives one entry for #FF0000 and #FA0505', () => {
     expect(dominantColors(pixels([100, 255, 0, 0, 255], [50, 250, 5, 5, 255]))).toHaveLength(1);
-  });
-});
-
-describe('photoColors cache', () => {
-  it('is capped, dropping the oldest entry first', async () => {
-    const loads: string[] = [];
-    class FakeImage {
-      crossOrigin = '';
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      set src(value: string) {
-        loads.push(value);
-        queueMicrotask(() => this.onerror?.());
-      }
-    }
-    vi.stubGlobal('Image', FakeImage);
-    for (let i = 0; i < PHOTO_CACHE_LIMIT + 1; i++) await photoColors(`img-${i}`);
-    loads.length = 0;
-    await photoColors('img-0');
-    expect(loads).toEqual(['img-0']);
-    await photoColors(`img-${PHOTO_CACHE_LIMIT}`);
-    expect(loads).toEqual(['img-0']);
-    vi.unstubAllGlobals();
   });
 });

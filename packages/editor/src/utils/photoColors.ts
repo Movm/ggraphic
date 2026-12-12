@@ -55,9 +55,12 @@ export function photoColors(src: string, max = 6): Promise<string[]> {
   const cached = cache.get(src);
   if (cached) return Promise.resolve(cached.slice(0, max));
   return new Promise((resolve) => {
-    const done = (colors: string[]) => {
-      cache.set(src, colors);
-      if (cache.size > PHOTO_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+    const done = (colors: string[], failed = false) => {
+      // A failed load is not kept: a later attempt (the network is back, CORS is fixed) may work.
+      if (!failed) {
+        cache.set(src, colors);
+        if (cache.size > PHOTO_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+      }
       resolve(colors.slice(0, max));
     };
     try {
@@ -69,17 +72,17 @@ export function photoColors(src: string, max = 6): Promise<string[]> {
           canvas.width = SAMPLE_SIZE;
           canvas.height = SAMPLE_SIZE;
           const context = canvas.getContext('2d', { willReadFrequently: true });
-          if (!context) return done([]);
+          if (!context) return done([], true);
           context.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
           done(dominantColors(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data, 6));
         } catch {
-          done([]);
+          done([], true);
         }
       };
-      image.onerror = () => done([]);
+      image.onerror = () => done([], true);
       image.src = src;
     } catch {
-      done([]);
+      done([], true);
     }
   });
 }
