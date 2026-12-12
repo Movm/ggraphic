@@ -30,6 +30,8 @@ export type CoreSidebarTabId =
   | 'page-elements'
   // Editor-level, opened from the context bar's "Effekte" (sidebar/sections/EffectsSection.tsx)
   | 'effects'
+  // Editor-level, opened from the context bar's colour button (components/color/ColorPanel.tsx)
+  | 'color'
   // Legacy/template-specific tab IDs (for backwards compatibility)
   | 'fontsize'
   | 'assets'

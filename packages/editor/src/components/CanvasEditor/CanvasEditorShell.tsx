@@ -99,6 +99,9 @@ import { useZoomGestures } from '../../hooks/useZoomGestures.js';
 import { CanvasEditorLayout } from '../../layouts/index.js';
 import { SidebarPanel } from '../../sidebar/SidebarPanel.js';
 import { SidebarTabBar } from '../../sidebar/SidebarTabBar.js';
+import { ColorPanel } from '../color/ColorPanel.js';
+import { backgroundPick, colorTargetOf } from '../color/colorTarget.js';
+import { documentColors } from '../../utils/documentColors.js';
 import { hasEffects } from '../../sidebar/sections/effects/effectsFor.js';
 import { EffectsSection } from '../../sidebar/sections/EffectsSection.js';
 import { LayersSection } from '../../sidebar/sections/LayersSection.js';
@@ -1288,6 +1291,24 @@ function CanvasEditorInner({
     if (!selectionHasEffects) setActiveTab((current) => (current === 'effects' ? null : current));
   }, [selectionHasEffects]);
 
+  // Die Farbtafel gilt ebenfalls der Auswahl: gibt es nichts zu färben, schließt sie.
+  const documentBrand = activeConfig?.brand ?? activeBrand();
+  const colorBackground =
+    activeConfig?.background && activeState && activeActions
+      ? activeConfig.background(activeState, activeActions)
+      : null;
+  const colorTarget = colorTargetOf(
+    toolbarState?.activeFloatingModule ?? null,
+    colorBackground,
+    documentBrand
+  );
+  const hasColorTarget = colorTarget !== null;
+  useEffect(() => {
+    if (!hasColorTarget) setActiveTab((current) => (current === 'color' ? null : current));
+  }, [hasColorTarget]);
+  const handleColorSelect = toolbarHandlers.handleColorSelect;
+  const colorsInDocument = useMemo(() => documentColors(pages), [pages]);
+
   const isPanelOpen = activeTab !== null;
   const isMobileSheetOpen = isMobileWeb && isPanelOpen;
   const activeEditorTab = editorTabs.find((def) => def.tab.id === activeTab) ?? null;
@@ -1299,8 +1320,10 @@ function CanvasEditorInner({
         ? pageElementsTab.label
         : activeTab === 'effects'
           ? messages().sidebar.effects.title
-          : (activeTab && activeConfig?.tabs.find((tab) => tab.id === activeTab)?.label) ||
-            messages().topBar.selection;
+          : activeTab === 'color' && colorTarget
+            ? messages().colorPanel.title[colorTarget.kind]
+            : (activeTab && activeConfig?.tabs.find((tab) => tab.id === activeTab)?.label) ||
+              messages().topBar.selection;
   useMobileSheetFit({
     enabled: isMobileSheetOpen,
     zoom,
@@ -1456,6 +1479,14 @@ function CanvasEditorInner({
         />
       );
     }
+    if (activeTab === 'color' && colorTarget) {
+      const module = toolbarState?.activeFloatingModule ?? null;
+      const onPick =
+        colorTarget.kind === 'background' && colorBackground
+          ? backgroundPick(module, colorBackground, handleDeselectAll)
+          : handleColorSelect;
+      return <ColorPanel target={colorTarget} documentColors={colorsInDocument} onPick={onPick} />;
+    }
     if (activeTab === 'layers') {
       return (
         <LayersSection
@@ -1538,6 +1569,11 @@ function CanvasEditorInner({
     toolbarState?.pageElements,
     toolbarState?.selectedLayerIds,
     toolbarState?.activeFloatingModule,
+    colorTarget,
+    colorBackground,
+    colorsInDocument,
+    handleDeselectAll,
+    handleColorSelect,
     toolbarHandlers.handleGradientSelect,
     toolbarHandlers.handleOutlineChange,
     toolbarHandlers.handleShadowChange,
@@ -1734,10 +1770,7 @@ function CanvasEditorInner({
   // in the desktop card it sat next to the element actions and deleted the
   // page instead of the element. Only one of the two bars is mounted per
   // viewport to avoid a hidden duplicate React tree.
-  const backgroundControls =
-    activeConfig?.background && activeState && activeActions
-      ? activeConfig.background(activeState, activeActions)
-      : null;
+  const backgroundControls = colorBackground;
   const contextControlsProps = toolbarState
     ? {
         selectedElement: toolbarState.selectedElement ?? null,
@@ -1758,6 +1791,7 @@ function CanvasEditorInner({
           ...toolbarHandlers,
           onEditImage: () => setActiveTab('image-adjust'),
           onOpenEffects: () => setActiveTab('effects'),
+          onOpenColor: () => setActiveTab('color'),
         },
         background: backgroundControls,
         // Boundary: page actions arrive as Record<string, unknown>.

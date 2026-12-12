@@ -11,6 +11,7 @@
  * exposes bridge handlers via a mutable ref for GenericCanvasInner's useImperativeHandle.
  */
 
+import { type BindingRef } from '@ggraphic/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 
 import { messages } from '../i18n/messages.js';
@@ -65,7 +66,7 @@ import type Konva from 'konva';
 
 export interface ToolbarBridgeState {
   activeFloatingModule: FloatingModuleState | null;
-  handleColorSelect: (color: string) => void;
+  handleColorSelect: (color: string, ref?: BindingRef) => void;
   handleOpacityChange: (id: string, opacity: number, type: string) => void;
   handleShadowChange: (id: string, patch: ShadowPatch, type: string) => void;
   handleOutlineChange: (id: string, patch: { stroke?: string; strokeWidth?: number }) => void;

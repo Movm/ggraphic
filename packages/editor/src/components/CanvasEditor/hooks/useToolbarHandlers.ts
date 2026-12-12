@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { type HistoryStamps, routeHistory } from '../../../utils/historyStamp.js';
 
 import type { GenericCanvasRef } from '../../GenericCanvas.js';
-import type { FontRole } from '@ggraphic/core';
+import type { BindingRef, FontRole } from '@ggraphic/core';
 import type { ShadowPatch } from '../../../hooks/useFloatingModuleHandlers.js';
 import type { PageCommandId } from '../../../utils/canvasCommandRegistry.js';
 import { type SelectionGeometry } from '../../../utils/canvasCommands.js';
@@ -69,7 +69,8 @@ export function useToolbarHandlers({
       handleToggleLock: () => page()?.runCommand?.('toggleLock', null),
       handleFlip: (axis: 'x' | 'y') =>
         page()?.runCommand?.(axis === 'x' ? 'flipHorizontal' : 'flipVertical', null),
-      handleColorSelect: (color: string) => page()?.handleColorSelect?.(color),
+      handleColorSelect: (color: string, ref?: BindingRef) =>
+        page()?.handleColorSelect?.(color, ref),
       handleOpacityChange: (id: string, opacity: number, type: string) =>
         page()?.handleOpacityChange?.(id, opacity, type),
       handleFontSizeChange: (id: string, size: number) => page()?.handleFontSizeChange?.(id, size),
