@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { FloatingModuleState } from '../../hooks/useFloatingModuleState.js';
 
-const text: FloatingModuleState = { type: 'text', data: { id: 't1', fill: '#005538' } };
+const text: FloatingModuleState = { type: 'text', data: { id: 't1', fill: '#1B5E20' } };
 const asset = { type: 'asset', data: { id: 'a1' } } as unknown as FloatingModuleState;
 
 const HANDLERS = {

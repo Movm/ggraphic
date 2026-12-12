@@ -18,7 +18,7 @@ const t = messages();
 
 const freeText: FloatingModuleState = {
   type: 'text',
-  data: { id: 't1', fill: '#005538', isInstanceText: true, fontSize: 24, align: 'left' },
+  data: { id: 't1', fill: '#1B5E20', isInstanceText: true, fontSize: 24, align: 'left' },
 };
 
 const HANDLERS = {

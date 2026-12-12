@@ -7,7 +7,7 @@ import { STANDARD_COLORS } from './standardColors.js';
 describe('hueFamily', () => {
   it.each([
     ['#0BA1DD', 'blue'],
-    ['#005538', 'green'],
+    ['#1B5E20', 'green'],
     ['#2E2E3D', 'gray'],
     ['#000000', 'black'],
     ['#FFFFFF', 'white'],

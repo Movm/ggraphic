@@ -8,7 +8,7 @@ describe('documentColors', () => {
     const pages = [
       {
         state: {
-          additionalTexts: [{ fill: '#005538', fontFamily: 'Raleway' }, { fill: '#005538' }],
+          additionalTexts: [{ fill: '#1B5E20', fontFamily: 'Raleway' }, { fill: '#1B5E20' }],
           shapeInstances: [{ fill: '#fff' }],
           backgroundColor: '#F5F1E9',
         },
@@ -16,7 +16,7 @@ describe('documentColors', () => {
       { state: {} },
     ];
     expect(documentColors(pages)).toEqual([
-      { color: '#005538', count: 2 },
+      { color: '#1B5E20', count: 2 },
       { color: '#FFFFFF', count: 1 },
       { color: '#F5F1E9', count: 1 },
     ]);
@@ -37,22 +37,22 @@ describe('replaceColorInState', () => {
     additionalTexts: [
       {
         id: 't',
-        fill: '#005538',
+        fill: '#1B5E20',
         bind: {
-          fill: { ref: 'primary', value: '#005538' },
+          fill: { ref: 'primary', value: '#1B5E20' },
           stroke: { ref: 'x', value: '#111111' },
         },
       },
     ],
     shapeInstances: [
-      { id: 's', fill: '#005538' },
+      { id: 's', fill: '#1B5E20' },
       { id: 'o', fill: '#111111' },
     ],
-    backgroundColor: '#005538',
+    backgroundColor: '#1B5E20',
   });
 
   it('ersetzt jedes Feld mit der Farbe und löst dessen Bindung', () => {
-    const next = replaceColorInState(page(), '#005538', '#FF0000') as ReturnType<typeof page>;
+    const next = replaceColorInState(page(), '#1B5E20', '#FF0000') as ReturnType<typeof page>;
     expect(next.additionalTexts[0]?.fill).toBe('#FF0000');
     expect(next.additionalTexts[0]?.bind).toEqual({ stroke: { ref: 'x', value: '#111111' } });
     expect(next.shapeInstances.map((s) => s.fill)).toEqual(['#FF0000', '#111111']);
@@ -61,8 +61,8 @@ describe('replaceColorInState', () => {
 
   it('lässt keine leere Bindung zurück, auch nicht an der Seite', () => {
     const next = replaceColorInState(
-      { backgroundColor: '#005538', bind: { backgroundColor: { ref: 'p', value: '#005538' } } },
-      '#005538',
+      { backgroundColor: '#1B5E20', bind: { backgroundColor: { ref: 'p', value: '#1B5E20' } } },
+      '#1B5E20',
       '#FF0000'
     );
     expect(next).toEqual({ backgroundColor: '#FF0000' });
@@ -70,7 +70,7 @@ describe('replaceColorInState', () => {
 
   it('lässt den Eingang unverändert', () => {
     const input = page();
-    replaceColorInState(input, '#005538', '#FF0000');
+    replaceColorInState(input, '#1B5E20', '#FF0000');
     expect(input).toEqual(page());
   });
 
@@ -80,8 +80,8 @@ describe('replaceColorInState', () => {
 
   it('vergleicht ohne Schreibweise', () => {
     const next = replaceColorInState(
-      { shapeInstances: [{ fill: '#56AF31' }] },
-      '#56af31',
+      { shapeInstances: [{ fill: '#43A047' }] },
+      '#43a047',
       '#000000'
     );
     expect(next).toEqual({ shapeInstances: [{ fill: '#000000' }] });

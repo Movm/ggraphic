@@ -9,14 +9,14 @@ import { SwatchGrid } from './SwatchGrid.js';
 import type { ColorOption } from '../../utils/colorOptions.js';
 
 const OPTIONS: ColorOption[] = [
-  { id: 'g', name: 'Grün', value: '#56af31', ref: 'brand.primary' as ColorOption['ref'] },
+  { id: 'g', name: 'Grün', value: '#43a047', ref: 'brand.primary' as ColorOption['ref'] },
   { id: 'b', name: 'Blau', value: '#0BA1DD' },
   { id: 'r', name: 'Rot', value: '#E53935' },
 ];
 
 describe('SwatchGrid', () => {
   it('markiert die gewählte Farbe trotz anderer Schreibweise', () => {
-    render(<SwatchGrid options={OPTIONS} value="#56AF31" onPick={() => {}} label="Farben" />);
+    render(<SwatchGrid options={OPTIONS} value="#43A047" onPick={() => {}} label="Farben" />);
     expect(screen.getByRole('button', { name: 'Grün' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Blau' })).toHaveAttribute('aria-pressed', 'false');
   });
@@ -25,11 +25,11 @@ describe('SwatchGrid', () => {
     const onPick = vi.fn();
     render(<SwatchGrid options={OPTIONS} value={null} onPick={onPick} label="Farben" />);
     await userEvent.click(screen.getByRole('button', { name: 'Grün' }));
-    expect(onPick).toHaveBeenCalledWith('#56af31', 'brand.primary');
+    expect(onPick).toHaveBeenCalledWith('#43a047', 'brand.primary');
   });
 
   it('Pfeil rechts fokussiert den nächsten Swatch', async () => {
-    render(<SwatchGrid options={OPTIONS} value="#56AF31" onPick={() => {}} label="Farben" />);
+    render(<SwatchGrid options={OPTIONS} value="#43A047" onPick={() => {}} label="Farben" />);
     screen.getByRole('button', { name: 'Grün' }).focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(screen.getByRole('button', { name: 'Blau' })).toHaveFocus();
@@ -44,7 +44,7 @@ describe('SwatchGrid', () => {
 
   it('hat keine axe-Verstöße', async () => {
     const { container } = render(
-      <SwatchGrid options={OPTIONS} value="#56AF31" onPick={() => {}} label="Farben" />
+      <SwatchGrid options={OPTIONS} value="#43A047" onPick={() => {}} label="Farben" />
     );
     expect(await axe(container)).toHaveNoViolations();
   });

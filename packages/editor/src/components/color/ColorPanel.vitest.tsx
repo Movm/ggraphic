@@ -16,17 +16,17 @@ import type { ColorTarget } from './colorTarget.js';
 const t = () => messages().colorPanel;
 
 const PALETTE: ColorOption[] = [
-  { id: 'g', name: 'Tanne', value: '#005538' },
+  { id: 'g', name: 'Forest', value: '#1B5E20' },
   { id: 'b', name: 'Sky', value: '#0BA1DD' },
   { id: 'y', name: 'Sand', value: '#F5F1E9' },
 ];
 const TEXT_FIRST: ColorOption[] = [
   { id: 't', name: 'Textschwarz', value: '#111111' },
-  { id: 'g2', name: 'Tanne Text', value: '#005538' },
+  { id: 'g2', name: 'Forest Text', value: '#1B5E20' },
 ];
 
 function target(overrides: Partial<ColorTarget> = {}): ColorTarget {
-  return { kind: 'fill', value: '#005538', palette: PALETTE, paletteOnly: false, ...overrides };
+  return { kind: 'fill', value: '#1B5E20', palette: PALETTE, paletteOnly: false, ...overrides };
 }
 
 /** A recent-colours service of its own per test; it outlives unmount/remount within one test. */
@@ -87,21 +87,21 @@ describe('ColorPanel', () => {
     const names = within(group)
       .getAllByRole('button')
       .map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Textschwarz', 'Tanne Text', 'Sky', 'Sand']);
+    expect(names).toEqual(['Textschwarz', 'Forest Text', 'Sky', 'Sand']);
   });
 
   it('Hex-Eingabe ergibt einen Treffer, Enter übernimmt ihn', async () => {
     const { onPick } = renderPanel(target());
-    await userEvent.type(screen.getByRole('searchbox'), '#00c4cc{Enter}');
-    expect(screen.getByRole('button', { name: t().hexHit('#00C4CC') })).toBeInTheDocument();
-    expect(onPick).toHaveBeenCalledWith('#00C4CC');
+    await userEvent.type(screen.getByRole('searchbox'), '#26c6da{Enter}');
+    expect(screen.getByRole('button', { name: t().hexHit('#26C6DA') })).toBeInTheDocument();
+    expect(onPick).toHaveBeenCalledWith('#26C6DA');
   });
 
   it('„blau“ findet Sky über die Farbfamilie', async () => {
     renderPanel(target());
     await userEvent.type(screen.getByRole('searchbox'), 'blau');
     expect(screen.getByRole('button', { name: 'Sky' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Tanne' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Forest' })).not.toBeInTheDocument();
   });
 
   it('ohne Treffer erscheint der Hinweis', async () => {
@@ -121,15 +121,15 @@ describe('ColorPanel', () => {
     expect(screen.queryByRole('button', { name: t().eyedropper })).toBeNull();
     const group = screen.getByRole('group', { name: t().inDocument });
     expect(within(group).getAllByRole('button')).toHaveLength(1);
-    await userEvent.type(screen.getByRole('searchbox'), '#00c4cc');
-    expect(screen.queryByRole('button', { name: t().hexHit('#00C4CC') })).toBeNull();
+    await userEvent.type(screen.getByRole('searchbox'), '#26c6da');
+    expect(screen.queryByRole('button', { name: t().hexHit('#26C6DA') })).toBeNull();
     expect(screen.getByText(t().noResults)).toBeInTheDocument();
   });
 
   it('paletteOnly: ein Recent-Wert außerhalb der Palette erscheint nicht', () => {
     act(() => {
       recentService.push('#ABCDEF');
-      recentService.push('#005538');
+      recentService.push('#1B5E20');
     });
     renderPanel(target({ paletteOnly: true, palette: [PALETTE[0]!] }));
     const group = screen.getByRole('group', { name: t().recent });
@@ -165,13 +165,13 @@ describe('ColorPanel', () => {
   });
 
   it('Pipette: übernimmt die gewählte Farbe', async () => {
-    const open = vi.fn().mockResolvedValue({ sRGBHex: '#00c4cc' });
+    const open = vi.fn().mockResolvedValue({ sRGBHex: '#26c6da' });
     window.EyeDropper = class {
       open = open;
     };
     const { onPick } = renderPanel(target());
     await userEvent.click(screen.getByRole('button', { name: t().eyedropper }));
-    expect(onPick).toHaveBeenCalledWith('#00C4CC');
+    expect(onPick).toHaveBeenCalledWith('#26C6DA');
   });
 
   it('Pipette: Abbruch ändert nichts und wirft nicht', async () => {
@@ -192,16 +192,16 @@ describe('ColorPanel', () => {
 
   describe('Überall ersetzen', () => {
     const DOC = [
-      { color: '#005538', count: 3 },
+      { color: '#1B5E20', count: 3 },
       { color: '#ABCDEF', count: 1 },
     ];
 
     it('Knopf „…“, dann ein Standard-Swatch: ersetzt statt zu färben', async () => {
       const onReplaceAll = vi.fn();
       const { onPick } = renderPanel(target(), { documentColors: DOC, onReplaceAll });
-      await userEvent.click(screen.getByRole('button', { name: t().replaceAll('#005538') }));
+      await userEvent.click(screen.getByRole('button', { name: t().replaceAll('#1B5E20') }));
       await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
-      expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#E53935');
+      expect(onReplaceAll).toHaveBeenCalledWith('#1B5E20', '#E53935');
       expect(onPick).not.toHaveBeenCalled();
 
       await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
@@ -213,15 +213,15 @@ describe('ColorPanel', () => {
       const onReplaceAll = vi.fn();
       renderPanel(target(), { documentColors: DOC, onReplaceAll });
       const group = screen.getByRole('group', { name: t().inDocument });
-      fireEvent.contextMenu(within(group).getAllByRole('button', { name: /Tanne|#ABCDEF/ })[0]!);
+      fireEvent.contextMenu(within(group).getAllByRole('button', { name: /Forest|#ABCDEF/ })[0]!);
       await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
-      expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#E53935');
+      expect(onReplaceAll).toHaveBeenCalledWith('#1B5E20', '#E53935');
     });
 
     it('Escape bricht ab', async () => {
       const onReplaceAll = vi.fn();
       const { onPick } = renderPanel(target(), { documentColors: DOC, onReplaceAll });
-      await userEvent.click(screen.getByRole('button', { name: t().replaceAll('#005538') }));
+      await userEvent.click(screen.getByRole('button', { name: t().replaceAll('#1B5E20') }));
       await userEvent.keyboard('{Escape}');
       await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
       expect(onReplaceAll).not.toHaveBeenCalled();
@@ -230,19 +230,19 @@ describe('ColorPanel', () => {
 
     it('ohne onReplaceAll gibt es keinen Knopf', () => {
       renderPanel(target(), { documentColors: DOC });
-      expect(screen.queryByRole('button', { name: t().replaceAll('#005538') })).toBeNull();
+      expect(screen.queryByRole('button', { name: t().replaceAll('#1B5E20') })).toBeNull();
     });
 
     it('ist ohne Hover erreichbar: im Tab-Lauf, per Enter, nicht versteckt', async () => {
       const onReplaceAll = vi.fn();
       renderPanel(target(), { documentColors: DOC, onReplaceAll });
-      const more = screen.getByRole('button', { name: t().replaceAll('#005538') });
+      const more = screen.getByRole('button', { name: t().replaceAll('#1B5E20') });
       expect(more).not.toHaveAttribute('tabindex', '-1');
       expect(more.className).not.toMatch(/hidden|opacity-0|invisible|group-hover/);
       more.focus();
       await userEvent.keyboard('{Enter}');
       await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
-      expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#E53935');
+      expect(onReplaceAll).toHaveBeenCalledWith('#1B5E20', '#E53935');
     });
   });
 
@@ -272,11 +272,11 @@ describe('ColorPanel', () => {
       const onPreview = vi.fn();
       const onReplaceAll = vi.fn();
       const { container, onPick } = renderPanel(target(), {
-        documentColors: [{ color: '#005538', count: 1 }],
+        documentColors: [{ color: '#1B5E20', count: 1 }],
         onReplaceAll,
         onPreview,
       });
-      fireEvent.click(screen.getByRole('button', { name: t().replaceAll('#005538') }));
+      fireEvent.click(screen.getByRole('button', { name: t().replaceAll('#1B5E20') }));
       const input = container.querySelector('input[type=color]') as HTMLInputElement;
       drag(input, ['#112233', '#223344']);
       expect(onPreview).not.toHaveBeenCalled();
@@ -284,7 +284,7 @@ describe('ColorPanel', () => {
       expect(onReplaceAll).not.toHaveBeenCalled();
       fireEvent.change(input, { target: { value: '#334455' } });
       expect(onReplaceAll).toHaveBeenCalledTimes(1);
-      expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#334455');
+      expect(onReplaceAll).toHaveBeenCalledWith('#1B5E20', '#334455');
     });
   });
 

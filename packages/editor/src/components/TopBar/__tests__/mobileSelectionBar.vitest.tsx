@@ -25,7 +25,7 @@ function renderBar(props: { onOpenArea?: () => void; onDone?: () => void } = {})
     <CanvasStoreProvider>
       <MobileSelectionBar
         selectedElement="shape-1"
-        activeFloatingModule={{ type: 'shape', data: { id: 'shape-1', fill: '#005538' } }}
+        activeFloatingModule={{ type: 'shape', data: { id: 'shape-1', fill: '#1B5E20' } }}
         canMoveUp
         canMoveDown={false}
         canDuplicate

@@ -11,12 +11,12 @@ import type { ColorOption } from '../../utils/colorOptions.js';
 import type { ColorTarget } from './colorTarget.js';
 
 const PALETTE: ColorOption[] = [
-  { id: 'g', name: 'Tanne', value: '#005538' },
+  { id: 'g', name: 'Forest', value: '#1B5E20' },
   { id: 'b', name: 'Sky', value: '#0BA1DD' },
 ];
 const TEXT_FIRST: ColorOption[] = [
   { id: 't', name: 'Textschwarz', value: '#111111' },
-  { id: 'g2', name: 'Tanne Text', value: '#005538' },
+  { id: 'g2', name: 'Forest Text', value: '#1B5E20' },
 ];
 const BRAND = { id: 'test', name: 'Test', palette: [], textPalette: [] } as unknown as BrandPack;
 
@@ -29,14 +29,14 @@ describe('stripOptions', () => {
     const { lead, rest } = stripOptions(
       target({ textFirst: TEXT_FIRST }),
       ['#8ABD24'],
-      [{ color: '#005538' }, { color: '#8abd24' }],
+      [{ color: '#1B5E20' }, { color: '#8abd24' }],
       BRAND
     );
-    expect(lead.map((o) => o.value)).toEqual(['#8ABD24', '#005538']);
+    expect(lead.map((o) => o.value)).toEqual(['#8ABD24', '#1B5E20']);
     expect(rest[0]?.value).toBe('#111111');
     const values = rest.map((o) => o.value.toUpperCase());
     expect(values).not.toContain('#8ABD24');
-    expect(values).not.toContain('#005538');
+    expect(values).not.toContain('#1B5E20');
   });
 
   it('höchstens 8 in lead', () => {
@@ -53,7 +53,7 @@ describe('stripOptions', () => {
       BRAND
     );
     expect(lead.map((o) => o.value.toUpperCase())).toEqual(['#0BA1DD']);
-    expect(rest.map((o) => o.value)).toEqual(['#005538']);
+    expect(rest.map((o) => o.value)).toEqual(['#1B5E20']);
   });
 
   it('paletteOnly ohne Treffer: rest ist die Palette', () => {
