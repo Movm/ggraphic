@@ -117,13 +117,13 @@ export function IllustrationSettings({
               <CustomColorSwatch
                 value={selectedIllustration.color}
                 presets={brand.palette.map((color) => color.color)}
-                onPick={(color) => {
+                onPick={(color) =>
                   onUpdateIllustration(selectedIllustration.id, {
                     color,
                     ...bindPatch(selectedIllustration.bind, 'color', color),
-                  });
-                  recent.push(color);
-                }}
+                  })
+                }
+                onCommit={(color) => recent.push(color)}
                 className="size-7"
                 outlineOffset={3}
               />

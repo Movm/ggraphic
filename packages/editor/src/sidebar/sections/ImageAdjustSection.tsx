@@ -197,10 +197,8 @@ export function ImageAdjustSection({
             <CustomColorSwatch
               value={adj.tintStrength ? adj.tint : null}
               presets={tints}
-              onPick={(color) => {
-                setTint({ tint: color, tintStrength: adj.tintStrength || 1 });
-                recent.push(color);
-              }}
+              onPick={(color) => setTint({ tint: color, tintStrength: adj.tintStrength || 1 })}
+              onCommit={(color) => recent.push(color)}
               className="size-6"
             />
           }
@@ -322,10 +320,8 @@ export function ImageAdjustSection({
                   <CustomColorSwatch
                     value={img.shadowColor}
                     presets={shadows}
-                    onPick={(color) => {
-                      setShadow({ shadowColor: color });
-                      recent.push(color);
-                    }}
+                    onPick={(color) => setShadow({ shadowColor: color })}
+                    onCommit={(color) => recent.push(color)}
                     className="size-6"
                   />
                 }

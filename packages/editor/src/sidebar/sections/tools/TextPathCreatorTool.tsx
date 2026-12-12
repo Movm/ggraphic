@@ -212,7 +212,8 @@ export function TextPathCreatorTool({
                   <CustomColorSwatch
                     value={color}
                     presets={brandColors(brand).map((c) => c.value)}
-                    onPick={pickColor}
+                    onPick={setColor}
+                    onCommit={(color) => recent.push(color)}
                     className="size-6"
                   />
                 }

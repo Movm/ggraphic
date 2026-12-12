@@ -24,8 +24,9 @@ export function OutlineSettings({ stroke, strokeWidth, onChange }: OutlineSettin
   const { outlines } = brand.effects;
   const t = useMessages();
   const recent = useRecentColors();
+  const apply = (color: string) => onChange({ stroke: color });
   const pick = (color: string) => {
-    onChange({ stroke: color });
+    apply(color);
     recent.push(color);
   };
   const enabled = !!stroke && (strokeWidth ?? 0) > 0;
@@ -51,7 +52,13 @@ export function OutlineSettings({ stroke, strokeWidth, onChange }: OutlineSettin
         value={stroke}
         onPick={pick}
         trailing={
-          <CustomColorSwatch value={stroke} presets={outlines} onPick={pick} className="size-6" />
+          <CustomColorSwatch
+            value={stroke}
+            presets={outlines}
+            onPick={apply}
+            onCommit={(color) => recent.push(color)}
+            className="size-6"
+          />
         }
       />
       <div className="flex items-center gap-2">

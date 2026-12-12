@@ -86,8 +86,9 @@ export function ShadowSettings({
   const { shadows } = brand.effects;
   const t = useMessages();
   const recent = useRecentColors();
+  const apply = (color: string) => onChange({ shadowColor: color });
   const pick = (color: string) => {
-    onChange({ shadowColor: color });
+    apply(color);
     recent.push(color);
   };
   const enabled = !!shadowColor;
@@ -116,7 +117,8 @@ export function ShadowSettings({
           <CustomColorSwatch
             value={shadowColor}
             presets={shadows}
-            onPick={pick}
+            onPick={apply}
+            onCommit={(color) => recent.push(color)}
             className="size-6"
           />
         }

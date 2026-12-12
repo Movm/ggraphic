@@ -279,10 +279,8 @@ export function ChartSettingsSection({
             <CustomColorSwatch
               value={chart.colors[0]}
               presets={palette}
-              onPick={(color) => {
-                update({ colors: [color, ...palette] });
-                recent.push(color);
-              }}
+              onPick={(color) => update({ colors: [color, ...palette] })}
+              onCommit={(color) => recent.push(color)}
               className="size-6"
             />
           }

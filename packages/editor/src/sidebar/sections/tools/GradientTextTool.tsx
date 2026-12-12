@@ -59,7 +59,8 @@ function ColorRow({
             <CustomColorSwatch
               value={selected}
               presets={brandColors(brand).map((c) => c.value)}
-              onPick={pick}
+              onPick={onSelect}
+              onCommit={(color) => recent.push(color)}
               className="size-6"
             />
           }
