@@ -244,6 +244,9 @@ describe('ColorPanel', () => {
       expect(unit.children).toHaveLength(2);
       expect(unit.className).toMatch(/\brelative\b/);
       expect(more.className).toMatch(/\babsolute\b/);
+      // 16 px badge + 4 px on each side = 24 px target (2.5.8); 32 px on phones.
+      expect(more.className).toContain('before:inset-[-4px]');
+      expect(more.className).toContain('max-canvas-mobile:before:inset-[-8px]');
       expect(unit.firstElementChild).toHaveStyle({ backgroundColor: hex });
     });
 
