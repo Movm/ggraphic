@@ -1317,24 +1317,16 @@ function CanvasEditorInner({
     [colorTarget?.kind, colorBackground, colorModule, handleDeselectAll, handleColorSelect]
   );
 
-  // With collaboration the swap reaches every page in ONE undo step; without, the open page.
+  // One `replaceDeck` = one undo step across the pages. It exists whenever the doc may be written
+  // (a local doc counts); without it (unsynced, refused) nothing may be written, so no panel hook.
   const handleReplaceAll = useCallback((from: string, to: string) => {
-    const { pages: all, activePageId, replaceDeck: replaceAcross } = specEditRef.current;
-    if (replaceAcross) {
-      const updates = all.flatMap((page) => {
-        const state = replaceColorInState(page.state, from, to);
-        return state ? [{ pageId: page.id, state }] : [];
-      });
-      if (updates.length > 0) replaceAcross({ updates, inserts: [], removes: [] });
-      return;
-    }
-    const page = all.find((p) => p.id === activePageId);
-    const state = page && replaceColorInState(page.state, from, to);
-    if (!page || !state) return;
-    const changed = Object.fromEntries(
-      Object.entries(state).filter(([key, value]) => value !== page.state[key])
-    );
-    updatePageStateRef.current(page.id, changed);
+    const { pages: all, replaceDeck: replaceAcross } = specEditRef.current;
+    if (!replaceAcross) return;
+    const updates = all.flatMap((page) => {
+      const state = replaceColorInState(page.state, from, to);
+      return state ? [{ pageId: page.id, state }] : [];
+    });
+    if (updates.length > 0) replaceAcross({ updates, inserts: [], removes: [] });
   }, []);
 
   const isPanelOpen = activeTab !== null;
@@ -1513,8 +1505,7 @@ function CanvasEditorInner({
           target={colorTarget}
           documentColors={colorsInDocument}
           onPick={colorPick}
-          onReplaceAll={handleReplaceAll}
-          replaceScope={hasReplaceDeck ? 'deck' : 'page'}
+          onReplaceAll={hasReplaceDeck ? handleReplaceAll : undefined}
           autoFocusSearch={!isMobileWeb}
         />
       );

@@ -233,13 +233,6 @@ describe('ColorPanel', () => {
       expect(screen.queryByRole('button', { name: t().replaceAll('#005538') })).toBeNull();
     });
 
-    it('ohne Kollaboration sagt der Knopf „auf dieser Seite“', () => {
-      renderPanel(target(), { documentColors: DOC, onReplaceAll: vi.fn(), replaceScope: 'page' });
-      expect(
-        screen.getByRole('button', { name: t().replaceOnPage('#005538') })
-      ).toBeInTheDocument();
-    });
-
     it('ist ohne Hover erreichbar: im Tab-Lauf, per Enter, nicht versteckt', async () => {
       const onReplaceAll = vi.fn();
       renderPanel(target(), { documentColors: DOC, onReplaceAll });
@@ -250,6 +243,48 @@ describe('ColorPanel', () => {
       await userEvent.keyboard('{Enter}');
       await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
       expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#E53935');
+    });
+  });
+
+  describe('eigene Farbe', () => {
+    afterEach(() => vi.useRealTimers());
+    const drag = (input: HTMLInputElement, values: string[]) => {
+      for (const value of values) {
+        fireEvent.input(input, { target: { value } });
+        vi.advanceTimersByTime(300);
+      }
+    };
+
+    it('Ziehen merkt die Farbe nicht, erst der Abschluss einmal', () => {
+      vi.useFakeTimers();
+      const { container, unmount } = renderPanel(target());
+      const input = container.querySelector('input[type=color]') as HTMLInputElement;
+      drag(input, ['#112233', '#223344', '#334455']);
+      fireEvent.change(input, { target: { value: '#445566' } });
+      unmount();
+      renderPanel(target());
+      const recent = screen.getByRole('group', { name: t().recent });
+      expect(within(recent).getAllByRole('button')).toHaveLength(1);
+    });
+
+    it('beim Ersetzen zeigt der Wähler keine Vorschau und ersetzt erst beim Abschluss', async () => {
+      vi.useFakeTimers();
+      const onPreview = vi.fn();
+      const onReplaceAll = vi.fn();
+      const { container, onPick } = renderPanel(target(), {
+        documentColors: [{ color: '#005538', count: 1 }],
+        onReplaceAll,
+        onPreview,
+      });
+      fireEvent.click(screen.getByRole('button', { name: t().replaceAll('#005538') }));
+      const input = container.querySelector('input[type=color]') as HTMLInputElement;
+      drag(input, ['#112233', '#223344']);
+      expect(onPreview).not.toHaveBeenCalled();
+      expect(onPick).not.toHaveBeenCalled();
+      expect(onReplaceAll).not.toHaveBeenCalled();
+      fireEvent.change(input, { target: { value: '#334455' } });
+      expect(onReplaceAll).toHaveBeenCalledTimes(1);
+      expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#334455');
     });
   });
 });

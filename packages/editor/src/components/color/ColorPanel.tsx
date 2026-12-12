@@ -27,8 +27,6 @@ interface ColorPanelProps {
   autoFocusSearch?: boolean;
   /** Replace a colour of the design with another: each colour in the design gets a "…" button. */
   onReplaceAll?: (from: string, to: string) => void;
-  /** `page` when the replacement only reaches the open page; changes the wording. */
-  replaceScope?: 'deck' | 'page';
 }
 
 declare global {
@@ -56,7 +54,6 @@ export function ColorPanel({
   onPreview,
   autoFocusSearch = true,
   onReplaceAll,
-  replaceScope = 'deck',
 }: ColorPanelProps) {
   const t = useMessages().colorPanel;
   const brand = useDocumentBrand();
@@ -104,7 +101,9 @@ export function ColorPanel({
   React.useEffect(() => {
     if (!replacing) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setReplacing(null);
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setReplacing(null);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -112,7 +111,7 @@ export function ColorPanel({
 
   const pick = (color: string, ref?: BindingRef) => {
     if (replacing && onReplaceAll) {
-      onReplaceAll(replacing, color);
+      onReplaceAll(replacing, normalizeHex(color) ?? color);
       setReplacing(null);
       recent.push(color);
       return;
@@ -120,6 +119,16 @@ export function ColorPanel({
     if (ref) onPick(color, ref);
     else onPick(color);
     recent.push(color);
+  };
+
+  // The native picker fires while it is dragged: that applies live, and only its end is a pick
+  // to remember (or, while a colour waits for its replacement, to replace with).
+  const dragPick = (color: string) => {
+    if (!replacing) onPick(color);
+  };
+  const settleCustom = (color: string) => {
+    if (replacing && onReplaceAll) pick(color);
+    else recent.push(color);
   };
 
   const text = query.trim();
@@ -163,8 +172,6 @@ export function ColorPanel({
     }
   };
 
-  const replaceLabel = (hex: string) =>
-    replaceScope === 'page' ? t.replaceOnPage(hex) : t.replaceAll(hex);
   const startReplace = (option: ColorOption) => setReplacing(normalizeHex(option.value));
 
   const searching = text.length > 0;
@@ -226,8 +233,9 @@ export function ColorPanel({
                   <CustomColorSwatch
                     value={target.value}
                     presets={presets}
-                    onPick={pick}
-                    onPreview={onPreview}
+                    onPick={dragPick}
+                    onCommit={settleCustom}
+                    onPreview={replacing ? undefined : onPreview}
                     className="size-8 max-canvas-mobile:size-[26px]"
                   />
                 )}
@@ -276,8 +284,8 @@ export function ColorPanel({
                     ? (option) => (
                         <button
                           type="button"
-                          aria-label={replaceLabel(normalizeHex(option.value) ?? option.value)}
-                          title={replaceLabel(normalizeHex(option.value) ?? option.value)}
+                          aria-label={t.replaceAll(normalizeHex(option.value) ?? option.value)}
+                          title={t.replaceAll(normalizeHex(option.value) ?? option.value)}
                           aria-pressed={replacing !== null && sameColor(replacing, option.value)}
                           onClick={() => startReplace(option)}
                           className={cn(

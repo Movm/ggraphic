@@ -178,4 +178,21 @@ describe('colour panel from the context bar', () => {
     expect(screen.queryByRole('button', { name: 'Farbe ändern' })).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
+
+  it('replaces a design colour on the page in one step that one undo restores', async () => {
+    let latest: { state: Record<string, unknown> }[] = [];
+    const list = await mountEditor(page, (pages) => {
+      latest = pages;
+    });
+    const fills = () =>
+      (latest[0]?.state.shapeInstances as { fill: string }[] | undefined)?.map((i) => i.fill);
+    fireEvent.click(await within(list).findByRole('option', { name: STAR }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Farbe ändern' }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole('button', { name: '#336699 überall ersetzen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rot' }));
+    await waitFor(() => expect(fills()).toEqual(['#E53935', '#E53935']));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Rückgängig/ }));
+    await waitFor(() => expect(fills()).toEqual(['#336699', '#336699']));
+  });
 });

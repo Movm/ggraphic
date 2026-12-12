@@ -35,7 +35,14 @@ describe('documentColors', () => {
 describe('replaceColorInState', () => {
   const page = () => ({
     additionalTexts: [
-      { id: 't', fill: '#005538', bindings: { fill: { role: 'primary' }, stroke: { role: 'x' } } },
+      {
+        id: 't',
+        fill: '#005538',
+        bind: {
+          fill: { ref: 'primary', value: '#005538' },
+          stroke: { ref: 'x', value: '#111111' },
+        },
+      },
     ],
     shapeInstances: [
       { id: 's', fill: '#005538' },
@@ -47,9 +54,18 @@ describe('replaceColorInState', () => {
   it('ersetzt jedes Feld mit der Farbe und löst dessen Bindung', () => {
     const next = replaceColorInState(page(), '#005538', '#FF0000') as ReturnType<typeof page>;
     expect(next.additionalTexts[0]?.fill).toBe('#FF0000');
-    expect(next.additionalTexts[0]?.bindings).toEqual({ stroke: { role: 'x' } });
+    expect(next.additionalTexts[0]?.bind).toEqual({ stroke: { ref: 'x', value: '#111111' } });
     expect(next.shapeInstances.map((s) => s.fill)).toEqual(['#FF0000', '#111111']);
     expect(next.backgroundColor).toBe('#FF0000');
+  });
+
+  it('lässt keine leere Bindung zurück, auch nicht an der Seite', () => {
+    const next = replaceColorInState(
+      { backgroundColor: '#005538', bind: { backgroundColor: { ref: 'p', value: '#005538' } } },
+      '#005538',
+      '#FF0000'
+    );
+    expect(next).toEqual({ backgroundColor: '#FF0000' });
   });
 
   it('lässt den Eingang unverändert', () => {

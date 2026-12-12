@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { type Bindings, withoutBinding } from '@ggraphic/core';
 import { BINDABLE_FIELDS } from '../brand/bindableFields.js';
 import { normalizeHex, sameColor } from './colorParse.js';
 
@@ -56,11 +57,12 @@ function replaceIn(
     if (typeof value !== 'string' || !sameColor(value, from)) continue;
     next ??= { ...holder };
     next[field] = to;
-    const bindings = next.bindings;
-    if (bindings && typeof bindings === 'object' && field in bindings) {
-      // A hand change, like `Binding.value` in `@ggraphic/core` describes: the field no longer follows its role.
-      const { [field]: _released, ...kept } = bindings as Fields;
-      next.bindings = kept;
+    // A hand change, like `Binding.value` in `@ggraphic/core` describes: the field no longer
+    // follows its brand role.
+    if (next.bind) {
+      const bind = withoutBinding(next.bind as Bindings, field);
+      if (bind) next.bind = bind;
+      else delete next.bind;
     }
   }
   return next;
