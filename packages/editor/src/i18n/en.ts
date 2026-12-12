@@ -34,7 +34,8 @@ export const en: Messages = {
     expand: 'All colors',
     eyedropper: 'Pick a color from the screen',
     replaceAll: (hex) => `Replace ${hex} everywhere`,
-    replaceHint: (hex) => `Pick the new color for ${hex}. Esc cancels.`,
+    replaceHint: (hex) => `Pick the new color for ${hex}.`,
+    replaceCancel: 'Cancel',
     families: {
       blue: ['blue', 'light blue', 'dark blue'],
       green: ['green', 'light green', 'dark green'],

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type Bindings, withoutBinding } from '@ggraphic/core';
+import { type BindingRef, type Bindings, withBinding, withoutBinding } from '@ggraphic/core';
 import { BINDABLE_FIELDS } from '../brand/bindableFields.js';
 import { normalizeHex, sameColor } from './colorParse.js';
 
@@ -49,7 +49,8 @@ function replaceIn(
   holder: Fields,
   fields: readonly string[],
   from: string,
-  to: string
+  to: string,
+  ref?: BindingRef
 ): Fields | null {
   let next: Fields | null = null;
   for (const field of fields) {
@@ -57,9 +58,12 @@ function replaceIn(
     if (typeof value !== 'string' || !sameColor(value, from)) continue;
     next ??= { ...holder };
     next[field] = to;
-    // A hand change, like `Binding.value` in `@ggraphic/core` describes: the field no longer
-    // follows its brand role.
-    if (next.bind) {
+    if (ref) {
+      // A brand swatch was picked: the field follows its role, as after a normal pick.
+      next.bind = withBinding(next.bind as Bindings | undefined, field, { ref, value: to });
+    } else if (next.bind) {
+      // A hand change, like `Binding.value` in `@ggraphic/core` describes: the field no longer
+      // follows its brand role.
       const bind = withoutBinding(next.bind as Bindings, field);
       if (bind) next.bind = bind;
       else delete next.bind;
@@ -73,9 +77,15 @@ function replaceIn(
  * so a page that stays as it is stays out of the deck step. Fields that follow a brand role let go
  * of it.
  */
-export function replaceColorInState(state: Fields, from: string, to: string): Fields | null {
+export function replaceColorInState(
+  state: Fields,
+  from: string,
+  to: string,
+  ref?: BindingRef
+): Fields | null {
+  if (sameColor(from, to)) return null;
   let next: Fields | null = null;
-  const own = replaceIn(state, BINDABLE_FIELDS.page ?? [], from, to);
+  const own = replaceIn(state, BINDABLE_FIELDS.page ?? [], from, to, ref);
   if (own) next = own;
 
   for (const key of Object.keys(BINDABLE_FIELDS)) {
@@ -85,7 +95,7 @@ export function replaceColorInState(state: Fields, from: string, to: string): Fi
     let changed = false;
     const replaced = instances.map((instance: unknown) => {
       if (!instance || typeof instance !== 'object') return instance;
-      const out = replaceIn(instance as Fields, BINDABLE_FIELDS[key] ?? [], from, to);
+      const out = replaceIn(instance as Fields, BINDABLE_FIELDS[key] ?? [], from, to, ref);
       if (!out) return instance;
       changed = true;
       return out;

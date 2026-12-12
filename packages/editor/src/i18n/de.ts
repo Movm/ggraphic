@@ -43,7 +43,8 @@ export const de = {
     expand: 'Alle Farben',
     eyedropper: 'Farbe vom Bildschirm aufnehmen',
     replaceAll: (hex: string) => `${hex} überall ersetzen`,
-    replaceHint: (hex: string) => `Wähle die neue Farbe für ${hex}. Esc bricht ab.`,
+    replaceHint: (hex: string) => `Wähle die neue Farbe für ${hex}.`,
+    replaceCancel: 'Abbrechen',
     families: {
       blue: ['blau', 'hellblau', 'dunkelblau'],
       green: ['grün', 'gruen', 'hellgrün', 'dunkelgrün'],

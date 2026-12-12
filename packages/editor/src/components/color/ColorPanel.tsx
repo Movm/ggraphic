@@ -26,7 +26,7 @@ interface ColorPanelProps {
   /** Focus the search field on opening. Off on phones: the keyboard would push the sheet. */
   autoFocusSearch?: boolean;
   /** Replace a colour of the design with another: each colour in the design gets a "…" button. */
-  onReplaceAll?: (from: string, to: string) => void;
+  onReplaceAll?: (from: string, to: string, ref?: BindingRef) => void;
   /** Dominant colours of the photos on the page; the section is left out when there are none. */
   photoColors?: readonly string[];
 }
@@ -119,7 +119,9 @@ export function ColorPanel({
 
   const pick = (color: string, ref?: BindingRef) => {
     if (replacing && onReplaceAll) {
-      onReplaceAll(replacing, normalizeHex(color) ?? color);
+      const to = normalizeHex(color) ?? color;
+      if (ref) onReplaceAll(replacing, to, ref);
+      else onReplaceAll(replacing, to);
       setReplacing(null);
       recent.push(color);
       return;
@@ -201,9 +203,18 @@ export function ColorPanel({
       />
 
       {replacing && (
-        <p role="status" className="text-sm text-[var(--editor-text-muted)]">
-          {t.replaceHint(replacing)}
-        </p>
+        <div className="flex items-center gap-2 text-sm text-[var(--editor-text-muted)]">
+          <p role="status" className="m-0 grow">
+            {t.replaceHint(replacing)}
+          </p>
+          <button
+            type="button"
+            onClick={() => setReplacing(null)}
+            className="shrink-0 cursor-pointer rounded-md border border-black/10 bg-transparent px-2 py-1 text-[var(--editor-text)] max-canvas-mobile:min-h-11"
+          >
+            {t.replaceCancel}
+          </button>
+        </div>
       )}
 
       {searching ? (
@@ -244,7 +255,7 @@ export function ColorPanel({
                     onPick={dragPick}
                     onCommit={settleCustom}
                     onPreview={replacing ? undefined : onPreview}
-                    className="size-8 max-canvas-mobile:size-[26px]"
+                    className={cn('size-8 max-canvas-mobile:size-[26px]', HIT_44)}
                   />
                 )}
                 {!target.paletteOnly && hasEyeDropper && (
@@ -297,7 +308,7 @@ export function ColorPanel({
                           aria-pressed={replacing !== null && sameColor(replacing, option.value)}
                           onClick={() => startReplace(option)}
                           className={cn(
-                            'relative -ml-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 text-xs leading-none text-[var(--editor-text-muted)] hover:bg-[var(--editor-surface-hover)] max-canvas-mobile:size-[26px]',
+                            'relative -ml-1 max-canvas-mobile:ml-0 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 text-xs leading-none text-[var(--editor-text-muted)] hover:bg-[var(--editor-surface-hover)] max-canvas-mobile:size-[26px]',
                             HIT_44
                           )}
                         >

@@ -86,4 +86,25 @@ describe('replaceColorInState', () => {
     );
     expect(next).toEqual({ shapeInstances: [{ fill: '#000000' }] });
   });
+
+  it('bindet die Felder an die Rolle der neuen Farbe, wenn sie aus einer Markenfarbe kommt', () => {
+    const next = replaceColorInState(page(), '#1B5E20', '#FF0000', 'brand.primary') as ReturnType<
+      typeof page
+    >;
+    expect(next.additionalTexts[0]?.bind).toEqual({
+      fill: { ref: 'brand.primary', value: '#FF0000' },
+      stroke: { ref: 'x', value: '#111111' },
+    });
+    expect(next.shapeInstances[0]).toEqual({
+      id: 's',
+      fill: '#FF0000',
+      bind: { fill: { ref: 'brand.primary', value: '#FF0000' } },
+    });
+    expect(next.shapeInstances[1]).toEqual({ id: 'o', fill: '#111111' });
+  });
+
+  it('ersetzt eine Farbe durch sich selbst nicht und löst nichts', () => {
+    expect(replaceColorInState(page(), '#1B5E20', '#1b5e20')).toBeNull();
+    expect(replaceColorInState(page(), '#1B5E20', '#1B5E20', 'accent')).toBeNull();
+  });
 });

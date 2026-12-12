@@ -153,7 +153,7 @@ import { isPageElementsShortcut, layersTab, pageElementsTab, withLayersTab } fro
 import { getMobileSelectionArea } from './mobileSelectionArea.js';
 import { PageWrapper } from './PageWrapper.js';
 
-import type { BrandPack } from '@ggraphic/core';
+import type { BindingRef, BrandPack } from '@ggraphic/core';
 import { stripInlineMarks } from '@ggraphic/schema';
 import type { CanvasEditorExportApi, CanvasEditorProps, PageWrapperProps } from './types.js';
 import type { SidebarTabId } from '../../sidebar/types.js';
@@ -1353,11 +1353,11 @@ function CanvasEditorInner({
 
   // One `replaceDeck` = one undo step across the pages. It exists whenever the doc may be written
   // (a local doc counts); without it (unsynced, refused) nothing may be written, so no panel hook.
-  const handleReplaceAll = useCallback((from: string, to: string) => {
+  const handleReplaceAll = useCallback((from: string, to: string, ref?: BindingRef) => {
     const { pages: all, replaceDeck: replaceAcross } = specEditRef.current;
     if (!replaceAcross) return;
     const updates = all.flatMap((page) => {
-      const state = replaceColorInState(page.state, from, to);
+      const state = replaceColorInState(page.state, from, to, ref);
       return state ? [{ pageId: page.id, state }] : [];
     });
     if (updates.length > 0) replaceAcross({ updates, inserts: [], removes: [] });

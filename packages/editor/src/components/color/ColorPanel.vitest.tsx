@@ -209,6 +209,34 @@ describe('ColorPanel', () => {
       expect(onPick).toHaveBeenCalledWith('#E53935');
     });
 
+    it('trägt die Rolle der Markenfarbe in den Ersatz mit', async () => {
+      const onReplaceAll = vi.fn();
+      const branded: ColorOption = { id: 'p', name: 'Brand', value: '#0BA1DD', ref: 'brand.primary' };
+      renderPanel(target({ palette: [branded] }), { documentColors: DOC, onReplaceAll });
+      await userEvent.click(screen.getByRole('button', { name: t().replaceAll('#1B5E20') }));
+      const brand = screen.getByRole('group', { name: t().brand });
+      await userEvent.click(within(brand).getByRole('button', { name: 'Brand' }));
+      expect(onReplaceAll).toHaveBeenCalledWith('#1B5E20', '#0BA1DD', 'brand.primary');
+    });
+
+    it('der Hinweis verspricht nicht nur Esc und hat einen Abbrechen-Knopf', async () => {
+      const onReplaceAll = vi.fn();
+      const { onPick } = renderPanel(target(), { documentColors: DOC, onReplaceAll });
+      await userEvent.click(screen.getByRole('button', { name: t().replaceAll('#1B5E20') }));
+      expect(screen.getByRole('status')).not.toHaveTextContent(/Esc/);
+      await userEvent.click(screen.getByRole('button', { name: t().replaceCancel }));
+      expect(screen.queryByRole('status')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
+      expect(onReplaceAll).not.toHaveBeenCalled();
+      expect(onPick).toHaveBeenCalledWith('#E53935');
+    });
+
+    it('der „…“-Knopf rückt mobil nicht in die Trefferfläche seines Swatches', () => {
+      renderPanel(target(), { documentColors: DOC, onReplaceAll: vi.fn() });
+      const more = screen.getByRole('button', { name: t().replaceAll('#1B5E20') });
+      expect(more.className).toContain('max-canvas-mobile:ml-0');
+    });
+
     it('Rechtsklick auf den Swatch stellt ebenfalls nach', async () => {
       const onReplaceAll = vi.fn();
       renderPanel(target(), { documentColors: DOC, onReplaceAll });
@@ -244,6 +272,12 @@ describe('ColorPanel', () => {
       await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
       expect(onReplaceAll).toHaveBeenCalledWith('#1B5E20', '#E53935');
     });
+  });
+
+  it('der Wähler in „Zuletzt“ hat mobil eine 44-px-Trefferfläche', () => {
+    const { container } = renderPanel(target());
+    const label = container.querySelector('input[type=color]')!.closest('label')!;
+    expect(label.className).toContain('max-canvas-mobile:before:inset-[-9px]');
   });
 
   describe('eigene Farbe', () => {
