@@ -31,6 +31,7 @@ export const en: Messages = {
     standard: 'Basic colors',
     hexHit: (hex) => `Hex ${hex}`,
     noResults: 'No color found. A hex value like #00C4CC always works.',
+    expand: 'All colors',
     eyedropper: 'Pick a color from the screen',
     replaceAll: (hex) => `Replace ${hex} everywhere`,
     families: {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { TILE, useBarTiles } from '../barTiles.js';
+import { COLOR_STRIP_TOGGLE } from '../../color/ColorStrip.js';
 import { useMessages } from '../../../i18n/messages.js';
 
 interface FloatingColorPickerProps {
@@ -8,6 +9,8 @@ interface FloatingColorPickerProps {
   onOpen: () => void;
   /** 'font' renders an "A" glyph with a colored underline (text elements); 'swatch' a filled chip. */
   variant?: 'font' | 'swatch';
+  /** Set where the button opens something that stays: the phone's colour strip. */
+  expanded?: boolean;
 }
 
 /** The colour button of the context bar: it shows the colour and opens the panel. */
@@ -15,9 +18,13 @@ export function FloatingColorPicker({
   currentColor,
   onOpen,
   variant = 'swatch',
+  expanded,
 }: FloatingColorPickerProps) {
   const t = useMessages();
   const tiles = useBarTiles();
+  // The strip closes on a tap outside it; a tap on this button is the toggle, not "outside".
+  const toggle =
+    expanded === undefined ? {} : { 'aria-expanded': expanded, [COLOR_STRIP_TOGGLE]: '' as const };
   const title = variant === 'font' ? t.topBar.changeTextColor : t.topBar.changeColor;
 
   if (tiles) {
@@ -33,6 +40,7 @@ export function FloatingColorPicker({
           title={title}
           type="button"
           aria-haspopup="dialog"
+          {...toggle}
         >
           {variant === 'font' ? (
             <span className="flex flex-col items-center" aria-hidden>
@@ -67,6 +75,7 @@ export function FloatingColorPicker({
           title={title}
           type="button"
           aria-haspopup="dialog"
+          {...toggle}
           aria-label={title}
         >
           <span className="text-[15px] font-bold leading-none">A</span>
@@ -86,6 +95,7 @@ export function FloatingColorPicker({
           title={title}
           type="button"
           aria-haspopup="dialog"
+          {...toggle}
           aria-label={title}
         />
       )}

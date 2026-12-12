@@ -1308,6 +1308,14 @@ function CanvasEditorInner({
   }, [hasColorTarget]);
   const handleColorSelect = toolbarHandlers.handleColorSelect;
   const colorsInDocument = useMemo(() => documentColors(pages), [pages]);
+  const colorModule = toolbarState?.activeFloatingModule ?? null;
+  const colorPick = useMemo(
+    () =>
+      colorTarget?.kind === 'background' && colorBackground
+        ? backgroundPick(colorModule, colorBackground, handleDeselectAll)
+        : handleColorSelect,
+    [colorTarget?.kind, colorBackground, colorModule, handleDeselectAll, handleColorSelect]
+  );
 
   const isPanelOpen = activeTab !== null;
   const isMobileSheetOpen = isMobileWeb && isPanelOpen;
@@ -1480,12 +1488,14 @@ function CanvasEditorInner({
       );
     }
     if (activeTab === 'color' && colorTarget) {
-      const module = toolbarState?.activeFloatingModule ?? null;
-      const onPick =
-        colorTarget.kind === 'background' && colorBackground
-          ? backgroundPick(module, colorBackground, handleDeselectAll)
-          : handleColorSelect;
-      return <ColorPanel target={colorTarget} documentColors={colorsInDocument} onPick={onPick} />;
+      return (
+        <ColorPanel
+          target={colorTarget}
+          documentColors={colorsInDocument}
+          onPick={colorPick}
+          autoFocusSearch={!isMobileWeb}
+        />
+      );
     }
     if (activeTab === 'layers') {
       return (
@@ -1570,10 +1580,9 @@ function CanvasEditorInner({
     toolbarState?.selectedLayerIds,
     toolbarState?.activeFloatingModule,
     colorTarget,
-    colorBackground,
     colorsInDocument,
-    handleDeselectAll,
-    handleColorSelect,
+    colorPick,
+    isMobileWeb,
     toolbarHandlers.handleGradientSelect,
     toolbarHandlers.handleOutlineChange,
     toolbarHandlers.handleShadowChange,
@@ -1841,6 +1850,8 @@ function CanvasEditorInner({
       {...contextControlsProps}
       onOpenArea={openSelectionArea}
       onDone={handleDeselectAll}
+      documentColors={colorsInDocument}
+      onColorPick={colorPick}
     />
   ) : (
     areaTabBar

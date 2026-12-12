@@ -73,6 +73,14 @@ function renderPanel(
 }
 
 describe('ColorPanel', () => {
+  it('fokussiert das Suchfeld beim Öffnen, außer mit autoFocusSearch={false}', () => {
+    const first = renderPanel(target());
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+    first.unmount();
+    renderPanel(target(), { autoFocusSearch: false });
+    expect(screen.getByRole('searchbox')).not.toHaveFocus();
+  });
+
   it('Text: textFirst steht vor der Palette, doppelte Farben nur einmal', () => {
     renderPanel(target({ kind: 'text', textFirst: TEXT_FIRST }));
     const group = screen.getByRole('group', { name: t().brand });

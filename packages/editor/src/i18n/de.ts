@@ -40,6 +40,7 @@ export const de = {
     standard: 'Standardfarben',
     hexHit: (hex: string) => `Hex ${hex}`,
     noResults: 'Keine Farbe gefunden. Ein Hex-Wert wie #00C4CC geht immer.',
+    expand: 'Alle Farben',
     eyedropper: 'Farbe vom Bildschirm aufnehmen',
     replaceAll: (hex: string) => `${hex} überall ersetzen`,
     families: {

@@ -121,6 +121,8 @@ export interface ContextControlsProps {
   hideObjectActions?: boolean;
   /** Anordnung der Zuschneide-Leiste; mobil mit eigener Begradigen-Zeile und festen Ausgängen. */
   cropLayout?: 'inline' | 'mobile';
+  /** Mobile: is the colour strip open? Sets `aria-expanded` on the colour tile. */
+  colorExpanded?: boolean;
 }
 
 /**
@@ -182,6 +184,7 @@ export function ContextControls({
   onDeselect,
   hideObjectActions = false,
   cropLayout = 'inline',
+  colorExpanded,
 }: ContextControlsProps) {
   const brand = useDocumentBrand();
   const t = useMessages();
@@ -244,6 +247,7 @@ export function ContextControls({
         key="color"
         currentColor={colorTarget.value}
         onOpen={handlers.onOpenColor}
+        expanded={colorExpanded}
         variant={colorTarget.kind === 'text' ? 'font' : 'swatch'}
       />
     );

@@ -36,8 +36,10 @@ interface SwatchGridProps {
   onPick: (color: string, ref?: BindingRef) => void;
   /** Accessible name of the group. */
   label: string;
-  /** `sm` is 24 px (effects, tools, popover), `md` 32 px (panel). */
-  size?: 'sm' | 'md';
+  /** `sm` is 24 px (effects, tools, popover), `md` 32 px (panel), `lg` 44 px (phone strip). */
+  size?: 'sm' | 'md' | 'lg';
+  /** One line, no wrapping: for a row that scrolls sideways. */
+  nowrap?: boolean;
   /** Appended after the swatches, e.g. a `CustomColorSwatch`. */
   trailing?: React.ReactNode;
 }
@@ -51,6 +53,7 @@ const HIT_44 =
 const SIZES = {
   sm: 'size-6 max-canvas-mobile:size-[26px]',
   md: 'size-8 max-canvas-mobile:size-[26px]',
+  lg: 'size-11',
 } as const;
 
 /** A row of colour swatches with roving focus and a pressed state for the chosen one. */
@@ -60,6 +63,7 @@ export function SwatchGrid({
   onPick,
   label,
   size = 'md',
+  nowrap = false,
   trailing,
 }: SwatchGridProps) {
   const selected = options.findIndex((o) => sameColor(o.value, value));
@@ -84,7 +88,11 @@ export function SwatchGrid({
     <div
       role="group"
       aria-label={label}
-      className="flex flex-wrap items-center gap-2 max-canvas-mobile:gap-[18px]"
+      className={cn(
+        'flex items-center gap-2',
+        size !== 'lg' && 'max-canvas-mobile:gap-[18px]',
+        nowrap ? 'flex-nowrap shrink-0' : 'flex-wrap'
+      )}
     >
       {options.map((option, index) => {
         const pressed = index === selected;
@@ -102,7 +110,7 @@ export function SwatchGrid({
             className={cn(
               'rounded-full border border-black/10 cursor-pointer p-0 relative shrink-0 transition-transform duration-150 hover:-translate-y-0.5 active:scale-90',
               SIZES[size],
-              HIT_44,
+              size !== 'lg' && HIT_44,
               pressed && 'outline outline-2 outline-offset-2 outline-[var(--editor-accent)]'
             )}
             style={{ backgroundColor: option.value }}

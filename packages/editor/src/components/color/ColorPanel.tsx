@@ -22,6 +22,8 @@ interface ColorPanelProps {
   onPick: (color: string, ref?: BindingRef) => void;
   /** Live preview from the native picker; never lands in "recent". */
   onPreview?: (color: string) => void;
+  /** Focus the search field on opening. Off on phones: the keyboard would push the sheet. */
+  autoFocusSearch?: boolean;
 }
 
 declare global {
@@ -42,7 +44,13 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** The colour panel: search, recent, document and brand colours, standard colours. */
-export function ColorPanel({ target, documentColors, onPick, onPreview }: ColorPanelProps) {
+export function ColorPanel({
+  target,
+  documentColors,
+  onPick,
+  onPreview,
+  autoFocusSearch = true,
+}: ColorPanelProps) {
   const t = useMessages().colorPanel;
   const brand = useDocumentBrand();
   const recent = useRecentColors();
@@ -139,6 +147,8 @@ export function ColorPanel({ target, documentColors, onPick, onPreview }: ColorP
     <div className="flex flex-col gap-4" role="region" aria-label={title}>
       <input
         type="search"
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- the panel opens for exactly this
+        autoFocus={autoFocusSearch}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKeyDown}
