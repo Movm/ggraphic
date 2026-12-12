@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { BINDABLE_FIELDS } from '../brand/bindableFields.js';
-import { normalizeHex } from './colorParse.js';
+import { normalizeHex, sameColor } from './colorParse.js';
 
 export interface DocumentColor {
   color: string;
@@ -39,4 +39,56 @@ export function documentColors(
   }
 
   return [...counts].map(([color, count]) => ({ color, count })).sort((a, b) => b.count - a.count);
+}
+
+type Fields = Record<string, unknown>;
+
+/** `fields` of `holder` set to `to` where they hold `from`; null when none did. */
+function replaceIn(
+  holder: Fields,
+  fields: readonly string[],
+  from: string,
+  to: string
+): Fields | null {
+  let next: Fields | null = null;
+  for (const field of fields) {
+    const value = holder[field];
+    if (typeof value !== 'string' || !sameColor(value, from)) continue;
+    next ??= { ...holder };
+    next[field] = to;
+    const bindings = next.bindings;
+    if (bindings && typeof bindings === 'object' && field in bindings) {
+      // A hand change, like `Binding.value` in `@ggraphic/core` describes: the field no longer follows its role.
+      const { [field]: _released, ...kept } = bindings as Fields;
+      next.bindings = kept;
+    }
+  }
+  return next;
+}
+
+/**
+ * A page state with every colour field equal to `from` set to `to`; null when the page has none,
+ * so a page that stays as it is stays out of the deck step. Fields that follow a brand role let go
+ * of it.
+ */
+export function replaceColorInState(state: Fields, from: string, to: string): Fields | null {
+  let next: Fields | null = null;
+  const own = replaceIn(state, BINDABLE_FIELDS.page ?? [], from, to);
+  if (own) next = own;
+
+  for (const key of Object.keys(BINDABLE_FIELDS)) {
+    if (key === 'page') continue;
+    const instances = (next ?? state)[key];
+    if (!Array.isArray(instances)) continue;
+    let changed = false;
+    const replaced = instances.map((instance: unknown) => {
+      if (!instance || typeof instance !== 'object') return instance;
+      const out = replaceIn(instance as Fields, BINDABLE_FIELDS[key] ?? [], from, to);
+      if (!out) return instance;
+      changed = true;
+      return out;
+    });
+    if (changed) next = { ...(next ?? state), [key]: replaced };
+  }
+  return next;
 }

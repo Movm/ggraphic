@@ -189,4 +189,67 @@ describe('ColorPanel', () => {
     const { container } = renderPanel(target());
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  describe('Überall ersetzen', () => {
+    const DOC = [
+      { color: '#005538', count: 3 },
+      { color: '#ABCDEF', count: 1 },
+    ];
+
+    it('Knopf „…“, dann ein Standard-Swatch: ersetzt statt zu färben', async () => {
+      const onReplaceAll = vi.fn();
+      const { onPick } = renderPanel(target(), { documentColors: DOC, onReplaceAll });
+      await userEvent.click(screen.getByRole('button', { name: t().replaceAll('#005538') }));
+      await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
+      expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#E53935');
+      expect(onPick).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
+      expect(onReplaceAll).toHaveBeenCalledTimes(1);
+      expect(onPick).toHaveBeenCalledWith('#E53935');
+    });
+
+    it('Rechtsklick auf den Swatch stellt ebenfalls nach', async () => {
+      const onReplaceAll = vi.fn();
+      renderPanel(target(), { documentColors: DOC, onReplaceAll });
+      const group = screen.getByRole('group', { name: t().inDocument });
+      fireEvent.contextMenu(within(group).getAllByRole('button', { name: /Tanne|#ABCDEF/ })[0]!);
+      await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
+      expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#E53935');
+    });
+
+    it('Escape bricht ab', async () => {
+      const onReplaceAll = vi.fn();
+      const { onPick } = renderPanel(target(), { documentColors: DOC, onReplaceAll });
+      await userEvent.click(screen.getByRole('button', { name: t().replaceAll('#005538') }));
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
+      expect(onReplaceAll).not.toHaveBeenCalled();
+      expect(onPick).toHaveBeenCalledWith('#E53935');
+    });
+
+    it('ohne onReplaceAll gibt es keinen Knopf', () => {
+      renderPanel(target(), { documentColors: DOC });
+      expect(screen.queryByRole('button', { name: t().replaceAll('#005538') })).toBeNull();
+    });
+
+    it('ohne Kollaboration sagt der Knopf „auf dieser Seite“', () => {
+      renderPanel(target(), { documentColors: DOC, onReplaceAll: vi.fn(), replaceScope: 'page' });
+      expect(
+        screen.getByRole('button', { name: t().replaceOnPage('#005538') })
+      ).toBeInTheDocument();
+    });
+
+    it('ist ohne Hover erreichbar: im Tab-Lauf, per Enter, nicht versteckt', async () => {
+      const onReplaceAll = vi.fn();
+      renderPanel(target(), { documentColors: DOC, onReplaceAll });
+      const more = screen.getByRole('button', { name: t().replaceAll('#005538') });
+      expect(more).not.toHaveAttribute('tabindex', '-1');
+      expect(more.className).not.toMatch(/hidden|opacity-0|invisible|group-hover/);
+      more.focus();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.click(screen.getByRole('button', { name: t().standardNames.red }));
+      expect(onReplaceAll).toHaveBeenCalledWith('#005538', '#E53935');
+    });
+  });
 });

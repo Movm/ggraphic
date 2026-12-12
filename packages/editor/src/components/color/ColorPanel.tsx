@@ -11,9 +11,10 @@ import { type ColorOption } from '../../utils/colorOptions.js';
 import { normalizeHex, parseColorInput, sameColor } from '../../utils/colorParse.js';
 import { type DocumentColor } from '../../utils/documentColors.js';
 import { STANDARD_COLORS } from '../../utils/standardColors.js';
+import { cn } from '../../utils/cn.js';
 import { CustomColorSwatch } from '../CustomColorSwatch.js';
 import { type ColorTarget } from './colorTarget.js';
-import { SwatchGrid } from './SwatchGrid.js';
+import { HIT_44, SwatchGrid } from './SwatchGrid.js';
 
 interface ColorPanelProps {
   target: ColorTarget;
@@ -24,6 +25,10 @@ interface ColorPanelProps {
   onPreview?: (color: string) => void;
   /** Focus the search field on opening. Off on phones: the keyboard would push the sheet. */
   autoFocusSearch?: boolean;
+  /** Replace a colour of the design with another: each colour in the design gets a "…" button. */
+  onReplaceAll?: (from: string, to: string) => void;
+  /** `page` when the replacement only reaches the open page; changes the wording. */
+  replaceScope?: 'deck' | 'page';
 }
 
 declare global {
@@ -50,6 +55,8 @@ export function ColorPanel({
   onPick,
   onPreview,
   autoFocusSearch = true,
+  onReplaceAll,
+  replaceScope = 'deck',
 }: ColorPanelProps) {
   const t = useMessages().colorPanel;
   const brand = useDocumentBrand();
@@ -92,7 +99,24 @@ export function ColorPanel({
     [documentColors, asOption]
   );
 
+  /** The design colour that waits for its replacement; the next pick becomes it. */
+  const [replacing, setReplacing] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!replacing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setReplacing(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [replacing]);
+
   const pick = (color: string, ref?: BindingRef) => {
+    if (replacing && onReplaceAll) {
+      onReplaceAll(replacing, color);
+      setReplacing(null);
+      recent.push(color);
+      return;
+    }
     if (ref) onPick(color, ref);
     else onPick(color);
     recent.push(color);
@@ -139,6 +163,10 @@ export function ColorPanel({
     }
   };
 
+  const replaceLabel = (hex: string) =>
+    replaceScope === 'page' ? t.replaceOnPage(hex) : t.replaceAll(hex);
+  const startReplace = (option: ColorOption) => setReplacing(normalizeHex(option.value));
+
   const searching = text.length > 0;
   const presets = brandOptions.map((o) => o.value);
   const title = t.title[target.kind];
@@ -156,6 +184,12 @@ export function ColorPanel({
         placeholder={t.searchHint}
         className="h-9 w-full rounded-md border border-black/10 bg-transparent px-2 text-sm"
       />
+
+      {replacing && (
+        <p role="status" className="text-sm text-[var(--editor-text-muted)]">
+          {t.replaceHint(replacing)}
+        </p>
+      )}
 
       {searching ? (
         <div className="flex flex-col gap-3">
@@ -236,6 +270,26 @@ export function ColorPanel({
                 value={target.value}
                 onPick={pick}
                 label={t.inDocument}
+                onOptionContextMenu={onReplaceAll ? startReplace : undefined}
+                renderAfter={
+                  onReplaceAll
+                    ? (option) => (
+                        <button
+                          type="button"
+                          aria-label={replaceLabel(normalizeHex(option.value) ?? option.value)}
+                          title={replaceLabel(normalizeHex(option.value) ?? option.value)}
+                          aria-pressed={replacing !== null && sameColor(replacing, option.value)}
+                          onClick={() => startReplace(option)}
+                          className={cn(
+                            'relative -ml-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 text-xs leading-none text-[var(--editor-text-muted)] hover:bg-[var(--editor-surface-hover)] max-canvas-mobile:size-[26px]',
+                            HIT_44
+                          )}
+                        >
+                          <span aria-hidden>…</span>
+                        </button>
+                      )
+                    : undefined
+                }
               />
             </Section>
           )}

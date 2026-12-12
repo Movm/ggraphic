@@ -42,12 +42,16 @@ interface SwatchGridProps {
   nowrap?: boolean;
   /** Appended after the swatches, e.g. a `CustomColorSwatch`. */
   trailing?: React.ReactNode;
+  /** Rendered right after an option's swatch, outside the roving focus. */
+  renderAfter?: (option: ColorOption) => React.ReactNode;
+  /** Right click on an option's swatch; the browser's own menu is suppressed. */
+  onOptionContextMenu?: (option: ColorOption) => void;
 }
 
 /* ::after gehört dem Auswahlring in anderen Reihen; hier ist der Ring ein outline,
    ::before bleibt die 44px-Trefferfläche. 26px + 2 x 9px = 44px: die Reihe braucht
    mobil gap >= 18px, sonst liegt die Fläche über dem Nachbarn. */
-const HIT_44 =
+export const HIT_44 =
   "max-canvas-mobile:before:content-[''] max-canvas-mobile:before:absolute max-canvas-mobile:before:inset-[-9px]";
 
 const SIZES = {
@@ -65,6 +69,8 @@ export function SwatchGrid({
   size = 'md',
   nowrap = false,
   trailing,
+  renderAfter,
+  onOptionContextMenu,
 }: SwatchGridProps) {
   const selected = options.findIndex((o) => sameColor(o.value, value));
   const [focusIndex, setFocusIndex] = React.useState(selected >= 0 ? selected : 0);
@@ -97,30 +103,40 @@ export function SwatchGrid({
       {options.map((option, index) => {
         const pressed = index === selected;
         return (
-          <button
-            key={option.id}
-            ref={(el) => {
-              buttons.current[index] = el;
-            }}
-            type="button"
-            title={option.name}
-            aria-label={option.name}
-            aria-pressed={pressed}
-            tabIndex={index === tabbable ? 0 : -1}
-            className={cn(
-              'rounded-full border border-black/10 cursor-pointer p-0 relative shrink-0 transition-transform duration-150 hover:-translate-y-0.5 active:scale-90',
-              SIZES[size],
-              size !== 'lg' && HIT_44,
-              pressed && 'outline outline-2 outline-offset-2 outline-[var(--editor-accent)]'
-            )}
-            style={{ backgroundColor: option.value }}
-            onFocus={() => setFocusIndex(index)}
-            onClick={(event) => {
-              event.stopPropagation();
-              onPick(option.value, option.ref);
-            }}
-            onKeyDown={(event) => onKeyDown(event, index)}
-          />
+          <React.Fragment key={option.id}>
+            <button
+              ref={(el) => {
+                buttons.current[index] = el;
+              }}
+              type="button"
+              title={option.name}
+              aria-label={option.name}
+              aria-pressed={pressed}
+              tabIndex={index === tabbable ? 0 : -1}
+              className={cn(
+                'rounded-full border border-black/10 cursor-pointer p-0 relative shrink-0 transition-transform duration-150 hover:-translate-y-0.5 active:scale-90',
+                SIZES[size],
+                size !== 'lg' && HIT_44,
+                pressed && 'outline outline-2 outline-offset-2 outline-[var(--editor-accent)]'
+              )}
+              style={{ backgroundColor: option.value }}
+              onFocus={() => setFocusIndex(index)}
+              onClick={(event) => {
+                event.stopPropagation();
+                onPick(option.value, option.ref);
+              }}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              onContextMenu={
+                onOptionContextMenu
+                  ? (event) => {
+                      event.preventDefault();
+                      onOptionContextMenu(option);
+                    }
+                  : undefined
+              }
+            />
+            {renderAfter?.(option)}
+          </React.Fragment>
         );
       })}
       {trailing}

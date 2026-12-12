@@ -101,7 +101,7 @@ import { SidebarPanel } from '../../sidebar/SidebarPanel.js';
 import { SidebarTabBar } from '../../sidebar/SidebarTabBar.js';
 import { ColorPanel } from '../color/ColorPanel.js';
 import { backgroundPick, colorTargetOf } from '../color/colorTarget.js';
-import { documentColors } from '../../utils/documentColors.js';
+import { documentColors, replaceColorInState } from '../../utils/documentColors.js';
 import { hasEffects } from '../../sidebar/sections/effects/effectsFor.js';
 import { EffectsSection } from '../../sidebar/sections/EffectsSection.js';
 import { LayersSection } from '../../sidebar/sections/LayersSection.js';
@@ -1317,6 +1317,26 @@ function CanvasEditorInner({
     [colorTarget?.kind, colorBackground, colorModule, handleDeselectAll, handleColorSelect]
   );
 
+  // With collaboration the swap reaches every page in ONE undo step; without, the open page.
+  const handleReplaceAll = useCallback((from: string, to: string) => {
+    const { pages: all, activePageId, replaceDeck: replaceAcross } = specEditRef.current;
+    if (replaceAcross) {
+      const updates = all.flatMap((page) => {
+        const state = replaceColorInState(page.state, from, to);
+        return state ? [{ pageId: page.id, state }] : [];
+      });
+      if (updates.length > 0) replaceAcross({ updates, inserts: [], removes: [] });
+      return;
+    }
+    const page = all.find((p) => p.id === activePageId);
+    const state = page && replaceColorInState(page.state, from, to);
+    if (!page || !state) return;
+    const changed = Object.fromEntries(
+      Object.entries(state).filter(([key, value]) => value !== page.state[key])
+    );
+    updatePageStateRef.current(page.id, changed);
+  }, []);
+
   const isPanelOpen = activeTab !== null;
   const isMobileSheetOpen = isMobileWeb && isPanelOpen;
   const activeEditorTab = editorTabs.find((def) => def.tab.id === activeTab) ?? null;
@@ -1493,6 +1513,8 @@ function CanvasEditorInner({
           target={colorTarget}
           documentColors={colorsInDocument}
           onPick={colorPick}
+          onReplaceAll={handleReplaceAll}
+          replaceScope={hasReplaceDeck ? 'deck' : 'page'}
           autoFocusSearch={!isMobileWeb}
         />
       );
@@ -1564,6 +1586,8 @@ function CanvasEditorInner({
     );
   }, [
     activeTab,
+    handleReplaceAll,
+    hasReplaceDeck,
     sectionSource,
     activeConfig,
     documentAudience,
