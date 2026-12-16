@@ -1,5 +1,20 @@
 # @ggraphic/studio
 
+## 0.1.0-alpha.37
+
+### Patch Changes
+
+- 0608e11: `GgraphicPreview` in `@ggraphic/editor/embed` draws a template of a pack (`templateId`) or a stored page (`page`) as an image, without mounting an editor: `<GgraphicPreview brand templates templateId />`. It takes the same `brand`, `templates` and `locale` as `GgraphicEditor` and fills the same registers, now in one shared function. Pages are drawn through the editor's own canvas, one at a time offscreen, and cached per template, format, scheme, size and brand. `schemeId` picks a colour scheme of the template.
+
+  The queue that renders previews moved from the Studio into the package and is exported from `@ggraphic/editor/shell` (`requestPreview`, `PreviewHost`, `cachedPreview`, `resetPreviews`, `PreviewJob`); the Studio's template gallery uses it.
+
+- Updated dependencies [0608e11]
+- Updated dependencies [b1ce2ef]
+- Updated dependencies [6a18662]
+- Updated dependencies [03ecff8]
+  - @ggraphic/editor@0.1.0-alpha.37
+  - @ggraphic/templates-open@0.1.0-alpha.1
+
 ## 0.1.0-alpha.36
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.37
+
+### Minor Changes
+
+- 0608e11: `GgraphicPreview` in `@ggraphic/editor/embed` draws a template of a pack (`templateId`) or a stored page (`page`) as an image, without mounting an editor: `<GgraphicPreview brand templates templateId />`. It takes the same `brand`, `templates` and `locale` as `GgraphicEditor` and fills the same registers, now in one shared function. Pages are drawn through the editor's own canvas, one at a time offscreen, and cached per template, format, scheme, size and brand. `schemeId` picks a colour scheme of the template.
+
+  The queue that renders previews moved from the Studio into the package and is exported from `@ggraphic/editor/shell` (`requestPreview`, `PreviewHost`, `cachedPreview`, `resetPreviews`, `PreviewJob`); the Studio's template gallery uses it.
+
+### Patch Changes
+
+- b1ce2ef: The thin hover outline no longer stays behind at a photo's uncropped size after a crop. While cropping, the full photo is an element of its own; ending the crop by keyboard (Done, Esc, Enter) sent no pointer event, so the outline drawn around it stayed next to the cropped selection. The outline is now checked again after every redraw: it goes when its element is selected, removed or no longer an element of its own, and follows the element when its size changes.
+- 6a18662: An open text field closes when its element leaves the document. Undoing a new sticky note while its text was open, or another client deleting it, left an empty, focused field on the page; typing into it changed nothing. Sticky notes, section titles, pill badges and circle badges now open their field through one hook, `useOverlayField`, which commits on blur and discards the field, without writing, when the element unmounts.
+- 03ecff8: A side handle cannot make a text box narrower than its widest word any more. Konva broke such a word between two letters without a hyphen ("Übers" / "chrift"), and the export kept it. The limit is the widest word as the text renders it, bold runs measured in bold, plus padding and a list's indent. Widening stays free, also for a box that is already narrower than its word, and a corner drag, which scales the font with the box, is not limited.
+
 ## 0.1.0-alpha.36
 
 ### Minor Changes
