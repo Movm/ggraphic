@@ -123,4 +123,68 @@ describe('useHoverOutline', () => {
     expect(seen).toEqual([false]);
     expect(rect.visible()).toBe(true);
   });
+
+  describe('folgt dem Element nach jedem Zeichnen (#165)', () => {
+    const boxOf = (rect: Konva.Rect) => ({
+      x: rect.x(),
+      y: rect.y(),
+      width: rect.width(),
+      height: rect.height(),
+    });
+
+    it('verschwindet, wenn der Zuschneide-Modus per Tastatur endet', () => {
+      const { stage, layer, outline } = mount();
+      // Im Zuschneide-Modus ist das volle Foto ein eigenes, verschiebbares Element.
+      const group = stage.findOne<Konva.Group>('#motiv-group')!;
+      const pan = stage.findOne<Konva.Rect>('#motiv')!;
+      group.draggable(false);
+      pan.draggable(true);
+      hover(pan);
+      expect(outline()!.visible()).toBe(true);
+
+      // Fertig per Enter: kein Zeiger-Ereignis, das Foto gehört wieder zur ausgewählten Gruppe.
+      pan.draggable(false);
+      group.draggable(true);
+      layer.add(new Konva.Transformer({ nodes: [group] }));
+      layer.draw();
+
+      expect(outline()!.visible()).toBe(false);
+    });
+
+    it('verschwindet, wenn das Element ohne Klick ausgewählt wird', () => {
+      const { stage, layer, outline } = mount();
+      const free = stage.findOne('#free')!;
+      hover(free);
+      layer.add(new Konva.Transformer({ nodes: [free] }));
+      layer.draw();
+      expect(outline()!.visible()).toBe(false);
+    });
+
+    it('verschwindet, wenn das Element entfernt wird', () => {
+      const { stage, layer, outline } = mount();
+      const free = stage.findOne('#free')!;
+      hover(free);
+      free.destroy();
+      layer.draw();
+      expect(outline()!.visible()).toBe(false);
+    });
+
+    it('wächst mit, wenn sich das Element ändert', () => {
+      const { stage, layer, outline } = mount();
+      const free = stage.findOne<Konva.Rect>('#free')!;
+      hover(free);
+      free.width(120);
+      layer.draw();
+      expect(boxOf(outline()!)).toEqual(free.getClientRect({ relativeTo: layer }));
+    });
+
+    it('zeichnet nicht neu, wenn sich nichts geändert hat', () => {
+      const { stage, layer } = mount();
+      hover(stage.findOne('#free')!);
+      layer.draw();
+      const batch = vi.spyOn(layer, 'batchDraw');
+      layer.draw();
+      expect(batch).not.toHaveBeenCalled();
+    });
+  });
 });

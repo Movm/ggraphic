@@ -28,6 +28,11 @@ const isSelected = (stage: Konva.Stage, node: Konva.Node) =>
  * pointer plus a move cursor, so it is clear what a press will grab. One Rect,
  * moved imperatively on pointer-target changes — no React render. Named
  * `selection-chrome`, so every export hides it like the Transformers.
+ *
+ * The outline follows the element, not only the pointer: after every redraw it is checked
+ * again, so it goes when its element is selected, leaves or stops being an element of its own,
+ * and moves when the element changes size. Without that, ending a crop by keyboard (Done, Esc,
+ * Enter) left it around the full, uncropped photo the pointer had rested on (#165).
  */
 export function useHoverOutline(
   stageRef: React.RefObject<Konva.Stage | null>,
@@ -48,8 +53,11 @@ export function useHoverOutline(
     });
     layer.add(outline);
     const container = stage.container();
+    /** The node under the pointer that the outline was drawn for. */
+    let target: Konva.Node | null = null;
 
     const hide = () => {
+      target = null;
       container.style.cursor = '';
       if (!outline.visible()) return;
       outline.visible(false);
@@ -65,22 +73,51 @@ export function useHoverOutline(
       }
       container.style.cursor = 'move';
       if (isSelected(stage, element)) {
+        target = null;
         if (outline.visible()) {
           outline.visible(false);
           layer.batchDraw();
         }
         return;
       }
+      target = e.target;
       outline.setAttrs({ ...element.getClientRect({ relativeTo: layer }), visible: true });
       outline.moveToTop();
       layer.batchDraw();
     };
+
+    // After each redraw: the element under the pointer is derived again from the node the
+    // pointer was over, as the next `mouseover` would. Only a real change is written, so the
+    // check does not schedule a draw of its own when nothing moved.
+    const recheck = () => {
+      if (!outline.visible() || !target) return;
+      const element = target.getStage() === stage ? elementOf(target, stage) : null;
+      if (!element || !element.isVisible() || isSelected(stage, element)) {
+        outline.visible(false);
+        target = null;
+        layer.batchDraw();
+        return;
+      }
+      const box = element.getClientRect({ relativeTo: layer });
+      const same =
+        box.x === outline.x() &&
+        box.y === outline.y() &&
+        box.width === outline.width() &&
+        box.height === outline.height();
+      if (!same) {
+        outline.setAttrs(box);
+        layer.batchDraw();
+      }
+    };
+    const layers = stage.getLayers();
+    layers.forEach((l) => l.on('draw.hoverOutline', recheck));
 
     stage.on('mouseover.hoverOutline', onOver);
     stage.on('mouseleave.hoverOutline dragstart.hoverOutline mousedown.hoverOutline', hide);
     stage.on('transformstart.hoverOutline', hide);
     return () => {
       stage.off('.hoverOutline');
+      layers.forEach((l) => l.off('.hoverOutline'));
       container.style.cursor = '';
       outline.destroy();
     };
