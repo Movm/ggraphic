@@ -11,13 +11,16 @@
   "type": "module",
   "sideEffects": [
     "./src/fonts.ts",
-    "./dist/fonts.js"
+    "./dist/fonts.js",
+    "./src/fonts-faces.ts",
+    "./dist/fonts-faces.js"
   ],
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./fonts": "./src/fonts.ts"
+    "./fonts": "./src/fonts.ts",
+    "./fonts-faces": "./src/fonts-faces.ts"
   },
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
@@ -55,6 +58,11 @@
         "types": "./dist/fonts.d.ts",
         "import": "./dist/fonts.js",
         "default": "./dist/fonts.js"
+      },
+      "./fonts-faces": {
+        "types": "./dist/fonts-faces.d.ts",
+        "import": "./dist/fonts-faces.js",
+        "default": "./dist/fonts-faces.js"
       }
     }
   }
