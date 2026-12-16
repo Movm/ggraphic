@@ -29,9 +29,10 @@ vi.mock('@ggraphic/templates-open', async (importOriginal) => {
   return { ...original, OPEN_TEMPLATES: [...original.OPEN_TEMPLATES, lightOnly] };
 });
 
-// The preview canvas is not drawn here: the test reads the page it is asked to draw.
+// The preview canvas is not drawn here: the test reads the page it is asked to draw. The queue
+// lives in the editor and imports `PagePreview` from its own module, so mock that module.
 const drawn = vi.hoisted(() => ({ states: [] as Record<string, unknown>[] }));
-vi.mock('@ggraphic/editor/shell', async (importOriginal) => {
+vi.mock('../../../../packages/editor/src/components/PagePreview.tsx', async (importOriginal) => {
   const { useEffect } = await import('react');
   return {
     ...(await importOriginal<object>()),
