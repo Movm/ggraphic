@@ -34,7 +34,7 @@ vi.mock('../components/PagePreview.js', () => ({
     useEffect(() => {
       drawn.states.push(state);
       onRendered('data:image/png;base64,AAAA');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     return <div data-testid="stage" />;
   },
