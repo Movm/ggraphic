@@ -305,12 +305,25 @@ describe('board section on a mounted board', () => {
   const noteOf = (state: Record<string, unknown>, id: string) =>
     (state.stickyNotes as StickyNote[]).find((n) => n.id === id)!;
 
-  /** Presses on the section's empty area, drags it by (dx, dy) and lets go: a real Konva drag. */
-  async function dragSection(dx: number, dy: number) {
+  /**
+   * Presses on the section's empty area, drags it by (dx, dy) and lets go: a real Konva drag.
+   *
+   * A section carries what `elementPositions` lists inside it when the drag starts, and Konva
+   * finds the pressed node on the layer's hit canvas, which it redraws on a later frame. So the
+   * drag waits until every id in `carried` (what must move along) has a position and the press point hits the section;
+   * pressing earlier lands on nothing (#262).
+   */
+  async function dragSection(dx: number, dy: number, carried: string[] = []) {
     const group = nodeOf('s1')!;
     const stage = group.getStage()!;
     const at = group.getAbsolutePosition();
     const from = { x: at.x + 550, y: at.y + 350 };
+    await waitFor(() => {
+      const positions = probedStore!.getState().elementPositions;
+      for (const id of carried) expect(positions[id], id).toBeDefined();
+      const hit = stage.getIntersection(from);
+      expect(hit?.findAncestor('#s1') ?? null).toBe(group);
+    }, WAIT);
     const fire = (target: EventTarget, type: string, p: { x: number; y: number }) =>
       act(() => {
         target.dispatchEvent(
@@ -337,7 +350,7 @@ describe('board section on a mounted board', () => {
       stickyNotes: [note('in', 400, 400), note('out', 1200, 400)],
     });
     await waitFor(() => expect(nodeOf('in')).not.toBe(null), WAIT);
-    await dragSection(100, 50);
+    await dragSection(100, 50, ['in']);
     expect(stateOf().boardSections).toEqual([section({ x: 600, y: 450 })]);
     expect(noteOf(stateOf(), 'in')).toMatchObject({ x: 500, y: 450 });
     expect(noteOf(stateOf(), 'out')).toMatchObject({ x: 1200, y: 400 });
@@ -358,7 +371,7 @@ describe('board section on a mounted board', () => {
       lockedLayerIds: ['locked'],
     });
     await waitFor(() => expect(nodeOf('locked')).not.toBe(null), WAIT);
-    await dragSection(100, 50);
+    await dragSection(100, 50, ['in', 'locked', 'overlap']);
     expect(stateOf().boardSections).toEqual([section({ x: 600, y: 450 })]);
     expect(noteOf(stateOf(), 'in')).toMatchObject({ x: 500, y: 450 });
     expect(noteOf(stateOf(), 'locked')).toMatchObject({ x: 500, y: 300 });
@@ -372,7 +385,7 @@ describe('board section on a mounted board', () => {
     });
     await waitFor(() => expect(nodeOf('s2')).not.toBe(null), WAIT);
     await waitFor(() => expect(nodeOf('s1')).not.toBe(null), WAIT);
-    await dragSection(100, 50);
+    await dragSection(100, 50, ['s2']);
     const sections = stateOf().boardSections as BoardSection[];
     expect(sections.find((s) => s.id === 's1')).toMatchObject({ x: 600, y: 450 });
     expect(sections.find((s) => s.id === 's2')).toMatchObject({ x: 400, y: 400 });
@@ -387,13 +400,10 @@ describe('board section on a mounted board', () => {
       shapeInstances: [shape],
       stickyNotes: [note('ref', shape.x - shape.width / 2 + 100 + 3 + 50, 1200)],
     });
-    await waitFor(
-      () => expect(probedStore!.getState().elementPositions['shape-in']).toBeDefined(),
-      WAIT
-    );
+    await waitFor(() => expect(nodeOf('s1')).not.toBe(null), WAIT);
     const lines: number[] = [];
     const stop = probedStore!.subscribe((st) => lines.push(st.snapLines.length));
-    await dragSection(100, 50);
+    await dragSection(100, 50, ['shape-in']);
     stop();
     const moved = (stateOf().shapeInstances as ShapeInstance[])[0]!;
     expect(moved.x).toBe(shape.x + 100);
