@@ -16,7 +16,9 @@ import { registerStickyNoteKind, type StickyNote } from './kinds/stickyNote.js';
 import { BOARD_SELECT_TOOL_ID, registerBoardTool } from './tools.js';
 import { registerWhiteboardConfig } from './whiteboardConfig.js';
 import { readPages, updatePageStateById } from '../collab/pagesDoc.js';
+import { useCanvasStore } from '../stores/CanvasStoreProvider.js';
 import { installNapiStageBridge } from '../testing/napiStageBridge.js';
+import { openTextEditor } from '../utils/textEditorOpeners.js';
 
 vi.mock('use-image', async () => {
   const { Image, createCanvas } = await import('@napi-rs/canvas');
@@ -57,6 +59,27 @@ registerBoardTool({
   onPointerDown: (_e, ctx) => ctx.updateElement('n1', { text: 'A edit' }),
 });
 
+/** Adds a sticky note on a press: this client's own insert, one undo step. */
+let addedId: string | null = null;
+registerBoardTool({
+  id: 'add-note',
+  label: () => 'Add',
+  icon: () => null,
+  shortcut: null,
+  cursor: 'default',
+  writes: true,
+  onPointerDown: (_e, ctx) => {
+    addedId = ctx.addElement('stickyNote', {
+      x: 400,
+      y: 100,
+      width: 200,
+      height: 200,
+      color: 'yellow',
+      text: '',
+    });
+  },
+});
+
 const note = (id: string): StickyNote => ({
   id,
   x: 100,
@@ -72,7 +95,10 @@ const pageOf = (doc: Y.Doc) => readPages(doc)[0]!;
 const textOf = (doc: Y.Doc, id: string) =>
   (pageOf(doc).state.stickyNotes as StickyNote[]).find((n) => n.id === id)?.text;
 
+let probedStore: ReturnType<typeof useCanvasStore> | null = null;
+
 function Probe({ api, into }: { api: BoardChromeApi; into: { current: BoardChromeApi | null } }) {
+  probedStore = useCanvasStore();
   useEffect(() => {
     into.current = api;
   });
@@ -144,7 +170,12 @@ async function twoClients() {
       );
       docB.transact(() => updatePageStateById(docB, page.id, { stickyNotes: notes }), 'b-edit');
     });
-  return { docA, docB, api, press, editFromB, unmount: view.unmount };
+  const deleteFromB = (id: string) =>
+    act(async () => {
+      const notes = (pageOf(docB).state.stickyNotes as StickyNote[]).filter((n) => n.id !== id);
+      docB.transact(() => updatePageStateById(docB, page.id, { stickyNotes: notes }), 'b-delete');
+    });
+  return { docA, docB, api, press, editFromB, deleteFromB, unmount: view.unmount };
 }
 
 describe('undo on a board is per client', () => {
@@ -200,4 +231,56 @@ describe('sticky notes on a mounted board', () => {
     });
     unmount();
   });
+});
+
+describe('a note removed while its text is open (#237)', () => {
+  const field = () => document.querySelector('textarea');
+  const nodeFound = (id: string) => Konva.stages.some((stage) => stage.findOne(`#${id}`));
+  const openOn = async (id: string) => {
+    await waitFor(() => expect(nodeFound(id)).toBe(true), { timeout: 5000 });
+    act(() => {
+      expect(openTextEditor(probedStore!, id)).toBe(true);
+    });
+    expect(field()).not.toBe(null);
+    expect(document.activeElement).toBe(field());
+  };
+
+  it('undoing the insert closes the field, and typing afterwards writes nothing', async () => {
+    const { docA, docB, api, press, unmount } = await twoClients();
+    act(() => api.current!.setActiveTool('add-note'));
+    press();
+    await waitFor(() => expect(api.current!.canUndo).toBe(true), { timeout: 3000 });
+    const id = addedId!;
+    await openOn(id);
+
+    const open = field()!;
+    act(() => api.current!.undo());
+    await settle();
+    expect(field()).toBe(null);
+    expect(open.isConnected).toBe(false);
+
+    open.value = 'typed into a ghost';
+    act(() => {
+      open.dispatchEvent(new FocusEvent('blur'));
+    });
+    await settle();
+    for (const doc of [docA, docB]) {
+      expect((pageOf(doc).state.stickyNotes as StickyNote[]).map((n) => n.id)).toEqual([
+        'n1',
+        'n2',
+      ]);
+    }
+    unmount();
+  }, 60_000);
+
+  it('a remote delete closes the field without writing to the gone note', async () => {
+    const { docA, deleteFromB, unmount } = await twoClients();
+    await openOn('n1');
+    field()!.value = 'half typed';
+    await deleteFromB('n1');
+    await settle();
+    expect(field()).toBe(null);
+    expect((pageOf(docA).state.stickyNotes as StickyNote[]).map((n) => n.id)).toEqual(['n2']);
+    unmount();
+  }, 60_000);
 });

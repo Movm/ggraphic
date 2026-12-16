@@ -16,10 +16,9 @@ import { useRef, useCallback, useEffect, useState, memo } from 'react';
 import { Group, Circle, Ellipse, Star, Text, Rect, Transformer } from 'react-konva';
 
 import { LOCKED_TRANSFORMER, useIsItemLocked } from '../components/canvasItemLock.js';
+import { useOverlayField } from '../hooks/useOverlayField.js';
 import { useSnapScheduler } from '../hooks/useSnapScheduler.js';
 import { messages } from '../i18n/messages.js';
-import { captureFocusOrigin, returnFocus } from '../utils/editorFocus.js';
-import { followStage } from '../utils/followStage.js';
 import { isGroupDrag } from '../utils/multiSelect.js';
 import { ELEMENT_TRANSFORMER, normalizeRotation } from '../utils/orientation.js';
 import { boxFrame, createBoxFrame, snapByBounds } from '../utils/snapping.js';
@@ -90,8 +89,7 @@ function CircleBadgeInner({
   const locked = useIsItemLocked();
   const groupRef = useRef<Konva.Group>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const stopFollowingRef = useRef<(() => void) | null>(null);
+  const openField = useOverlayField();
   const textNodesRef = useRef<(Konva.Text | null)[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
 
@@ -103,17 +101,6 @@ function CircleBadgeInner({
       transformerRef.current.getLayer()?.batchDraw();
     }
   }, [selected, editingIndex]);
-
-  // Cleanup input on unmount
-  useEffect(() => {
-    return () => {
-      stopFollowingRef.current?.();
-      stopFollowingRef.current = null;
-      if (inputRef.current && document.body.contains(inputRef.current)) {
-        document.body.removeChild(inputRef.current);
-      }
-    };
-  }, []);
 
   const handleDragMove = useCallback(
     (e: Konva.KonvaEventObject<DragEvent>) => {
@@ -179,16 +166,9 @@ function CircleBadgeInner({
       const stage = textNode?.getStage();
       if (!textNode || !stage) return;
 
-      // Woher die Bearbeitung kam (Ebenen-Eintrag oder Seite) — dorthin geht der Fokus danach.
-      const origin = captureFocusOrigin(stage.container());
       setEditingIndex(index);
 
-      let input = inputRef.current;
-      if (!input) {
-        input = document.createElement('input');
-        document.body.appendChild(input);
-        inputRef.current = input;
-      }
+      const input = document.createElement('input');
 
       const line = textLines[index];
       const lineHeight = 1.2;
@@ -230,49 +210,32 @@ function CircleBadgeInner({
         // Der Textknoten trägt die Drehung der Gruppe; seine linke obere Ecke ist sein Ursprung.
         input.style.transform = `rotate(${normalizeRotation(textNode.getAbsoluteRotation())}deg)`;
       };
-      place();
-      stopFollowingRef.current?.();
-      stopFollowingRef.current = followStage(stage, place);
-
-      input.focus();
-      input.select();
-
-      const removeInput = () => {
-        stopFollowingRef.current?.();
-        stopFollowingRef.current = null;
-        if (!inputRef.current) return;
-
-        const newText = inputRef.current.value.trim();
-        if (newText && newText !== line.text) {
-          onTextLineChange(index, newText);
-        }
-
-        setEditingIndex(null);
-
-        if (document.body.contains(inputRef.current)) {
-          document.body.removeChild(inputRef.current);
-        }
-        inputRef.current = null;
-        returnFocus(origin);
-      };
-
-      input.addEventListener('blur', removeInput);
+      openField({
+        field: input,
+        stage,
+        place,
+        commit: () => {
+          const newText = input.value.trim();
+          if (newText && newText !== line.text) onTextLineChange(index, newText);
+          setEditingIndex(null);
+        },
+      });
       input.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape') {
-          input?.blur();
+          input.blur();
         }
         if (ev.key === 'Enter' && !ev.shiftKey) {
           ev.preventDefault();
-          input?.blur();
+          input.blur();
         }
         // Das Feld hängt am Ende von <body>: Tab führte von dort ins Nirgendwo.
         if (ev.key === 'Tab') {
           ev.preventDefault();
-          input?.blur();
+          input.blur();
         }
       });
     },
-    [onTextLineChange, textLines, textColor, radius]
+    [onTextLineChange, textLines, textColor, radius, openField]
   );
 
   // „Text bearbeiten“ (F2, Enter in der Ebenen-Liste, Kontextmenü) beginnt mit der ersten Zeile.
