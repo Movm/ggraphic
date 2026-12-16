@@ -41,13 +41,14 @@ import { defaultTextMarker, markerInkOn } from '../utils/markerColors.js';
 import { isGroupDrag } from '../utils/multiSelect.js';
 import { ELEMENT_TRANSFORMER, normalizeRotation } from '../utils/orientation.js';
 import { boxFrame, createBoxFrame, frameBounds, snapByBounds } from '../utils/snapping.js';
-import { konvaFontStyle, runFont, runMeasurer } from '../utils/textUtils.js';
+import { konvaFontStyle, runFont, runMeasurer, widestWord } from '../utils/textUtils.js';
 
 import {
   type CanvasTextProps,
   DEFAULT_TEXT_ANCHORS,
   isWidthOnlyScale,
   scaledFontSize,
+  textBoundBox,
 } from './CanvasText.js';
 
 import type Konva from 'konva';
@@ -514,13 +515,14 @@ export function CanvasRichText({
           rotateEnabled={transformConfig?.rotateEnabled ?? false}
           keepRatio={transformConfig?.keepRatio ?? true}
           enabledAnchors={enabledAnchors}
-          boundBoxFunc={(oldBox, newBox) => {
-            const minWidth = transformConfig?.bounds?.minWidth ?? 50;
-            const maxWidth = transformConfig?.bounds?.maxWidth ?? Infinity;
-            if (newBox.width < minWidth) return oldBox;
-            if (newBox.width > maxWidth) return oldBox;
-            return newBox;
-          }}
+          boundBoxFunc={textBoundBox(
+            transformConfig?.bounds,
+            trRef,
+            () =>
+              widestWord(text, measure) +
+              Math.max(0, ...lines.map((line) => line.indent)) +
+              2 * padding
+          )}
           {...ELEMENT_TRANSFORMER}
           {...(locked ? LOCKED_TRANSFORMER : {})}
         />

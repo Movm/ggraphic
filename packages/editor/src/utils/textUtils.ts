@@ -8,7 +8,13 @@
  * Stelle umbrechen. Hier bleibt nur, was ein Canvas braucht: die Messung.
  */
 import { type TextAccent, type TextMarker } from '@ggraphic/core';
-import { layoutRichTextBlock, wrapLines, type MeasureRun, type RunStyle } from '@ggraphic/schema';
+import {
+  layoutRichTextBlock,
+  parseInlineMarks,
+  wrapLines,
+  type MeasureRun,
+  type RunStyle,
+} from '@ggraphic/schema';
 
 import { registeredBrands } from '../brand/brandRegistry.js';
 import { notifyFontLoaded } from './fontGeneration.js';
@@ -333,4 +339,28 @@ export function wrapTextAccurate(
     const body = line.runs.map((run) => run.text).join('');
     return line.marker ? `${line.marker} ${body}` : body;
   });
+}
+
+/**
+ * Width of the widest word, each run measured in its own style: a bold word is wider than the
+ * same word plain, and a word can switch style midway (`Donau**dampf**`). Marks pair per line,
+ * as the renderer parses them.
+ */
+export function widestWord(text: string, run: MeasureRun): number {
+  let widest = 0;
+  for (const line of text.split('\n')) {
+    let word = 0;
+    for (const r of parseInlineMarks(line)) {
+      for (const part of r.text.split(/(\s+)/)) {
+        if (/^\s+$/.test(part)) {
+          widest = Math.max(widest, word);
+          word = 0;
+        } else if (part !== '') {
+          word += run(part, r);
+        }
+      }
+    }
+    widest = Math.max(widest, word);
+  }
+  return widest;
 }
