@@ -26,10 +26,12 @@ const DEFAULT_WIDTH = 480;
 
 /** The packs by identity, so a key tells two packs with one template id apart. */
 const packIds = new WeakMap<TemplatePack, number>();
+let lastPackId = 0;
 function packId(pack: TemplatePack): number {
   let id = packIds.get(pack);
   if (id === undefined) {
-    id = packIds.size + 1;
+    lastPackId += 1;
+    id = lastPackId;
     packIds.set(pack, id);
   }
   return id;

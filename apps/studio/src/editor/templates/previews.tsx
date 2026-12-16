@@ -40,7 +40,7 @@ export function previewKey(
 }
 
 /** The queue's job for `entry`: its page state is built while the job renders, so a throw ends only this job. */
-function previewJob(
+export function previewJob(
   key: string,
   entry: CatalogEntry,
   schemeId: SchemeId,

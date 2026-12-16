@@ -95,6 +95,33 @@ describe('GgraphicPreview', { timeout: 30_000 }, () => {
     expect(drawn.states).toHaveLength(1);
   });
 
+  it('keeps two packs apart that use the same template id', async () => {
+    const other = templatePackFromJson([
+      { ...template, pages: [{ state: { additionalTexts: [{ id: 'other-pack' }] } }] },
+    ]);
+    const { unmount } = render(
+      <GgraphicPreview
+        brand={brandDefault}
+        templates={pack}
+        templateId="preview-headline"
+        alt="a"
+      />
+    );
+    await screen.findByRole('img', { name: 'a' }, { timeout: 20_000 });
+    unmount();
+    render(
+      <GgraphicPreview
+        brand={brandDefault}
+        templates={other}
+        templateId="preview-headline"
+        alt="b"
+      />
+    );
+    await screen.findByRole('img', { name: 'b' }, { timeout: 20_000 });
+    // A shared cache key would hand the second pack the first pack's image without drawing it.
+    expect(drawn.states).toHaveLength(2);
+  });
+
   it('draws a stored page and accepts a pack that is still loading', async () => {
     // Awaited: the pack's promise suspends inside the act scope.
     await act(async () => {

@@ -399,13 +399,10 @@ describe('template previews', () => {
       const entry = catalogTemplate('studio-quote')!;
       render(<PreviewHost />);
       const key = previewKey(entry, 'light', 'post-portrait', activeBrand());
-      const { requestPreview, cachedPreview } = await import('./previews');
+      const { requestPreview, cachedPreview, previewJob } = await import('./previews');
       const done = vi.fn();
       act(() => {
-        requestPreview(
-          { key, entry, schemeId: 'light', formatId: 'post-portrait', brand: activeBrand() },
-          done
-        );
+        requestPreview(previewJob(key, entry, 'light', 'post-portrait', activeBrand()), done);
       });
       await act(async () => {
         await vi.advanceTimersByTimeAsync(16_000);
