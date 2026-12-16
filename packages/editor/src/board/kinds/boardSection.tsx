@@ -43,11 +43,10 @@ import {
   registerKindRenderers,
   type RenderCtx,
 } from '../../components/kindRenderers.js';
+import { useOverlayField } from '../../hooks/useOverlayField.js';
 import { messages } from '../../i18n/messages.js';
 import { useCanvasStore } from '../../stores/CanvasStoreProvider.js';
-import { captureFocusOrigin, returnFocus } from '../../utils/editorFocus.js';
 import { findKindItem, hostElementKind, registerElementKind } from '../../utils/elementKinds.js';
-import { followStage } from '../../utils/followStage.js';
 import { lockedIdsOf } from '../../utils/layerLock.js';
 import { GROUP_DRAG_ATTR, findDragNodes } from '../../utils/multiSelect.js';
 import { ELEMENT_TRANSFORMER } from '../../utils/orientation.js';
@@ -159,13 +158,12 @@ function BoardSectionNode({
   const groupRef = useRef<Konva.Group>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const [editing, setEditing] = useState(false);
-  const stopRef = useRef<(() => void) | null>(null);
+  const openField = useOverlayField();
   const dragRef = useRef<{ last: { x: number; y: number }; nodes: Konva.Node[] } | null>(null);
   const left = section.x - section.width / 2;
   const top = section.y - section.height / 2;
   const fill = useMemo(() => fillOf(section.color), [section.color]);
 
-  useEffect(() => () => stopRef.current?.(), []);
   useEffect(() => {
     onGeometry(section.id, left, top, section.width, section.height);
   }, [onGeometry, section.id, left, top, section.width, section.height]);
@@ -180,11 +178,9 @@ function BoardSectionNode({
     const group = groupRef.current;
     const stage = group?.getStage();
     if (!group || !stage || locked) return;
-    const origin = captureFocusOrigin(stage.container());
     setEditing(true);
 
     const area = document.createElement('textarea');
-    document.body.appendChild(area);
     area.value = section.title;
     area.setAttribute('aria-label', messages().common.editText);
     Object.assign(area.style, {
@@ -213,22 +209,15 @@ function BoardSectionNode({
       area.style.padding = `${TITLE_PADDING * scale}px`;
       area.style.fontSize = `${TITLE_FONT_SIZE * scale}px`;
     };
-    place();
-    stopRef.current?.();
-    const stop = followStage(stage, place);
-    stopRef.current = stop;
-    area.focus();
-    area.select();
-
-    const close = () => {
-      stop();
-      if (stopRef.current === stop) stopRef.current = null;
-      if (area.value !== section.title) onChange({ title: area.value });
-      setEditing(false);
-      area.parentNode?.removeChild(area);
-      returnFocus(origin);
-    };
-    area.addEventListener('blur', close);
+    openField({
+      field: area,
+      stage,
+      place,
+      commit: () => {
+        if (area.value !== section.title) onChange({ title: area.value });
+        setEditing(false);
+      },
+    });
     area.addEventListener('keydown', (e) => {
       // Enter confirms a title, which is one line; Escape and Tab leave and keep what was typed.
       if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') {
@@ -236,7 +225,7 @@ function BoardSectionNode({
         area.blur();
       }
     });
-  }, [section.title, section.width, fill, fontFamily, locked, onChange]);
+  }, [section.title, section.width, fill, fontFamily, locked, onChange, openField]);
 
   useTextEditorOpener(section.id, edit);
 

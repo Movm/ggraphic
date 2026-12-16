@@ -16,10 +16,9 @@ import { useRef, useCallback, useEffect, useState, memo } from 'react';
 import { Group, Rect, Text, Transformer } from 'react-konva';
 
 import { LOCKED_TRANSFORMER, useIsItemLocked } from '../components/canvasItemLock.js';
+import { useOverlayField } from '../hooks/useOverlayField.js';
 import { useSnapScheduler } from '../hooks/useSnapScheduler.js';
 import { messages } from '../i18n/messages.js';
-import { captureFocusOrigin, returnFocus } from '../utils/editorFocus.js';
-import { followStage } from '../utils/followStage.js';
 import { isGroupDrag } from '../utils/multiSelect.js';
 import { ELEMENT_TRANSFORMER, normalizeRotation } from '../utils/orientation.js';
 import { boxFrame, createBoxFrame, snapByBounds } from '../utils/snapping.js';
@@ -97,13 +96,7 @@ function PillBadgeInner({
   const groupRef = useRef<Konva.Group>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const stopFollowingRef = useRef<(() => void) | null>(null);
-
-  const stopFollowing = useCallback(() => {
-    stopFollowingRef.current?.();
-    stopFollowingRef.current = null;
-  }, []);
-  useEffect(() => stopFollowing, [stopFollowing]);
+  const openField = useOverlayField();
 
   const snap = useSnapScheduler({ onSnapChange, onSnapLinesChange });
 
@@ -186,12 +179,9 @@ function PillBadgeInner({
     const stage = group.getStage();
     if (!stage) return;
 
-    // Woher die Bearbeitung kam (Ebenen-Eintrag oder Seite) — dorthin geht der Fokus danach.
-    const origin = captureFocusOrigin(stage.container());
     setIsEditing(true);
 
     const textarea = document.createElement('textarea');
-    document.body.appendChild(textarea);
 
     textarea.value = text;
     textarea.setAttribute('aria-label', messages().common.editText);
@@ -238,31 +228,16 @@ function PillBadgeInner({
       textarea.style.transformOrigin = `${-scaledPaddingX}px ${-scaledPaddingY}px`;
       textarea.style.transform = `rotate(${normalizeRotation(group.getAbsoluteRotation())}deg)`;
     };
-    place();
-    // Ein noch offener Editor dieser Pille folgt nicht weiter; jeder Editor
-    // beendet beim Schliessen nur seinen eigenen Mitläufer.
-    stopFollowing();
-    const stopThisFollower = followStage(stage, place);
-    stopFollowingRef.current = stopThisFollower;
-
-    textarea.focus();
-    textarea.select();
-
-    const removeTextarea = () => {
-      stopThisFollower();
-      if (stopFollowingRef.current === stopThisFollower) stopFollowingRef.current = null;
-      const newText = textarea.value.trim();
-      if (newText && newText !== text) {
-        onTextChange(newText);
-      }
-      setIsEditing(false);
-      if (textarea.parentNode) {
-        document.body.removeChild(textarea);
-      }
-      returnFocus(origin);
-    };
-
-    textarea.addEventListener('blur', removeTextarea);
+    openField({
+      field: textarea,
+      stage,
+      place,
+      commit: () => {
+        const newText = textarea.value.trim();
+        if (newText && newText !== text) onTextChange(newText);
+        setIsEditing(false);
+      },
+    });
 
     textarea.addEventListener('keydown', (e) => {
       // Escape schliesst ab wie im Text (`CanvasTextOverlay`): das Getippte bleibt (#163).
@@ -289,7 +264,7 @@ function PillBadgeInner({
     paddingY,
     dimensions,
     onTextChange,
-    stopFollowing,
+    openField,
   ]);
 
   // „Text bearbeiten“ (F2, Enter in der Ebenen-Liste, Kontextmenü) — derselbe Weg wie ein Doppelklick.

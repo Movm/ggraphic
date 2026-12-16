@@ -28,10 +28,9 @@ import {
   registerKindRenderers,
   type RenderCtx,
 } from '../../components/kindRenderers.js';
+import { useOverlayField } from '../../hooks/useOverlayField.js';
 import { messages } from '../../i18n/messages.js';
-import { captureFocusOrigin, returnFocus } from '../../utils/editorFocus.js';
 import { hostElementKind, registerElementKind } from '../../utils/elementKinds.js';
-import { followStage } from '../../utils/followStage.js';
 import { ELEMENT_TRANSFORMER } from '../../utils/orientation.js';
 import { stageCssScale } from '../../utils/stageCssScale.js';
 import { useTextEditorOpener } from '../../utils/textEditorOpeners.js';
@@ -142,12 +141,11 @@ function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: Node
   const groupRef = useRef<Konva.Group>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const [editing, setEditing] = useState(false);
-  const stopRef = useRef<(() => void) | null>(null);
+  const openField = useOverlayField();
   const left = note.x - note.width / 2;
   const top = note.y - note.height / 2;
   const fill = useMemo(() => fillOf(note.color), [note.color]);
 
-  useEffect(() => () => stopRef.current?.(), []);
   useEffect(() => {
     onGeometry(note.id, left, top, note.width, note.height);
   }, [onGeometry, note.id, left, top, note.width, note.height]);
@@ -162,11 +160,9 @@ function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: Node
     const group = groupRef.current;
     const stage = group?.getStage();
     if (!group || !stage || locked) return;
-    const origin = captureFocusOrigin(stage.container());
     setEditing(true);
 
     const area = document.createElement('textarea');
-    document.body.appendChild(area);
     area.value = note.text;
     area.setAttribute('aria-label', messages().common.editText);
     Object.assign(area.style, {
@@ -194,22 +190,15 @@ function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: Node
       area.style.padding = `${PADDING * scale}px`;
       area.style.fontSize = `${FONT_SIZE * scale}px`;
     };
-    place();
-    stopRef.current?.();
-    const stop = followStage(stage, place);
-    stopRef.current = stop;
-    area.focus();
-    area.select();
-
-    const close = () => {
-      stop();
-      if (stopRef.current === stop) stopRef.current = null;
-      if (area.value !== note.text) onChange({ text: area.value });
-      setEditing(false);
-      area.parentNode?.removeChild(area);
-      returnFocus(origin);
-    };
-    area.addEventListener('blur', close);
+    openField({
+      field: area,
+      stage,
+      place,
+      commit: () => {
+        if (area.value !== note.text) onChange({ text: area.value });
+        setEditing(false);
+      },
+    });
     area.addEventListener('keydown', (e) => {
       // Enter breaks the line, as in a note; Escape and Tab leave and keep what was typed.
       if (e.key === 'Escape' || e.key === 'Tab') {
@@ -217,7 +206,7 @@ function StickyNoteNode({ note, selected, onSelect, onChange, onGeometry }: Node
         area.blur();
       }
     });
-  }, [note.text, note.width, note.height, fill, fontFamily, locked, onChange]);
+  }, [note.text, note.width, note.height, fill, fontFamily, locked, onChange, openField]);
 
   useTextEditorOpener(note.id, edit);
 
