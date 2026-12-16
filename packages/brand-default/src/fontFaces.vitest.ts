@@ -93,7 +93,7 @@ describe('registerFontFaces', () => {
         unicodeRange: BRAND_FONT_UNICODE_RANGES.latin,
       },
     });
-    expect(created[1]!.descriptors.unicodeRange).toBe(BRAND_FONT_UNICODE_RANGES.vietnamese);
+    expect(created[1]!.descriptors['unicodeRange']).toBe(BRAND_FONT_UNICODE_RANGES.vietnamese);
   });
   it('does nothing without a document', () => {
     expect(() => registerFontFaces(BRAND_FONT_FACES)).not.toThrow();
