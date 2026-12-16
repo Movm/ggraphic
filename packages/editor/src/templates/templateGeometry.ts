@@ -17,7 +17,6 @@ import {
 import {
   fitFontSizeToSlot,
   layoutRichTextBlock,
-  parseInlineMarks,
   PLAIN_STYLE,
   slotFits,
   type MeasureRun,
@@ -30,7 +29,12 @@ import { PAGE_COUNTER_PROBE } from '../utils/pageCounter.js';
 import { plainTextLines } from '../utils/plainTextLayout.js';
 import { bubbleExtent, ringGeometry, tailOf, type Tail } from '../utils/shapeDevices.js';
 import { usesRichText } from '../utils/textRouting.js';
-import { createRunMeasurer, type MeasureWidth, type TextAccent } from '../utils/textUtils.js';
+import {
+  createRunMeasurer,
+  widestWord,
+  type MeasureWidth,
+  type TextAccent,
+} from '../utils/textUtils.js';
 import { FONT_WIDTHS } from './fontWidths.generated.js';
 import { ASSET_TARGET_SIZE } from '../utils/canvasAssets.js';
 import { ILLUSTRATION_TARGET_SIZE } from '../utils/motifSizes.js';
@@ -485,30 +489,6 @@ function layoutText(p: TextProps): TextLayout {
     widest: Math.max(0, ...widths),
     unmeasurable: note.reason,
   };
-}
-
-/**
- * Width of the widest word, each run measured in its own style: a bold word is wider than the
- * same word plain, and a word can switch style midway (`Donau**dampf**`). Marks pair per line,
- * as the renderer parses them.
- */
-function widestWord(text: string, run: MeasureRun): number {
-  let widest = 0;
-  for (const line of text.split('\n')) {
-    let word = 0;
-    for (const r of parseInlineMarks(line)) {
-      for (const part of r.text.split(/(\s+)/)) {
-        if (/^\s+$/.test(part)) {
-          widest = Math.max(widest, word);
-          word = 0;
-        } else if (part !== '') {
-          word += run(part, r);
-        }
-      }
-    }
-    widest = Math.max(widest, word);
-  }
-  return widest;
 }
 
 /**

@@ -8,7 +8,7 @@
  * - This prevents re-renders during drag for smooth UX
  */
 
-import { useRef, useEffect, useState, useCallback, memo } from 'react';
+import { useRef, useEffect, useState, useCallback, memo, type RefObject } from 'react';
 import { Text as KonvaText, Transformer } from 'react-konva';
 
 import { LOCKED_TRANSFORMER, useIsItemLocked } from '../components/canvasItemLock.js';
@@ -22,7 +22,7 @@ import { isGroupDrag } from '../utils/multiSelect.js';
 import { ELEMENT_TRANSFORMER, normalizeRotation } from '../utils/orientation.js';
 import { boxFrame, createBoxFrame, frameBounds, snapByBounds } from '../utils/snapping.js';
 import { usesRichText } from '../utils/textRouting.js';
-import { konvaFontStyle, runMeasurer } from '../utils/textUtils.js';
+import { konvaFontStyle, runMeasurer, widestWord } from '../utils/textUtils.js';
 
 import { resolveFontFamily } from '../utils/fontAliases.js';
 import { CanvasRichText } from './CanvasRichText.js';
@@ -123,6 +123,35 @@ export const DEFAULT_TEXT_ANCHORS: TransformAnchor[] = [
   'middle-left',
   'middle-right',
 ];
+
+const SIDE_ANCHORS: ReadonlySet<string> = new Set(['middle-left', 'middle-right']);
+
+/**
+ * The Transformer's box check for a text, plain or rich. Besides the configured bounds, a side
+ * handle cannot make the box narrower than `minContentWidth` (the widest word plus padding, in
+ * document units): Konva would break that word between two letters, without a hyphen (#164).
+ * Widening is always allowed, also for a box that is already narrower (a slot whose long word
+ * the layout hyphenates). A corner drag scales the font with the box, so its words shrink along
+ * and only the configured bounds apply.
+ */
+export function textBoundBox(
+  bounds: TransformConfig['bounds'],
+  trRef: RefObject<Konva.Transformer | null>,
+  minContentWidth: () => number
+): NonNullable<Konva.TransformerConfig['boundBoxFunc']> {
+  return (oldBox, newBox) => {
+    const minWidth = bounds?.minWidth ?? 50;
+    const maxWidth = bounds?.maxWidth ?? Infinity;
+    if (newBox.width < minWidth || newBox.width > maxWidth) return oldBox;
+    const tr = trRef.current;
+    if (newBox.width < oldBox.width && tr && SIDE_ANCHORS.has(tr.getActiveAnchor() ?? '')) {
+      // The boxes are in stage pixels; the node's own scale is 1 while a side handle drags.
+      const scale = tr.nodes()[0]?.getParent()?.getAbsoluteScale().x ?? 1;
+      if (newBox.width < minContentWidth() * scale) return oldBox;
+    }
+    return newBox;
+  };
+}
 
 /** The font size a corner drag at `scaleY` gives `fontSize`; the same rule on release and live. */
 export const scaledFontSize = (fontSize: number, scaleY: number) =>
@@ -483,13 +512,23 @@ function CanvasTextInner({
           rotateEnabled={transformConfig?.rotateEnabled ?? false}
           keepRatio={transformConfig?.keepRatio ?? true}
           enabledAnchors={enabledAnchors}
-          boundBoxFunc={(oldBox, newBox) => {
-            const minWidth = transformConfig?.bounds?.minWidth ?? 50;
-            const maxWidth = transformConfig?.bounds?.maxWidth ?? Infinity;
-            if (newBox.width < minWidth) return oldBox;
-            if (newBox.width > maxWidth) return oldBox;
-            return newBox;
-          }}
+          boundBoxFunc={textBoundBox(transformConfig?.bounds, trRef, () =>
+            wrap === 'word'
+              ? widestWord(
+                  text,
+                  runMeasurer(
+                    fontSize,
+                    fontFamily,
+                    fontStyle,
+                    0,
+                    null,
+                    fontWeight ?? null,
+                    letterSpacing ?? null
+                  )
+                ) +
+                2 * padding
+              : 0
+          )}
           {...ELEMENT_TRANSFORMER}
           {...(locked ? LOCKED_TRANSFORMER : {})}
         />
