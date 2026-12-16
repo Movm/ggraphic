@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type BrandPack } from '@ggraphic/core';
+import { type BrandPack, type SchemeId } from '@ggraphic/core';
 import { type QueryClient } from '@tanstack/react-query';
-import { type Ref } from 'react';
+import { type CSSProperties, type Ref } from 'react';
 
 import { type CanvasEditorServices } from '../CanvasEditorProvider.js';
 import { type CanvasEditorExportApi } from '../components/CanvasEditor/types.js';
@@ -43,3 +43,33 @@ export interface GgraphicEditorProps {
    */
   exportApiRef?: Ref<CanvasEditorExportApi>;
 }
+
+interface GgraphicPreviewBase extends Pick<GgraphicEditorProps, 'brand' | 'templates' | 'locale'> {
+  /** The page's format (`canvasFormats()`); default: the editor's default format. */
+  formatId?: string;
+  /**
+   * The colour scheme the template is drawn in (`SchemeId`, e.g. `primary`). Absent: the
+   * template as the editor opens it.
+   */
+  schemeId?: SchemeId;
+  /** Width of the rendered image in px; the image scales to the box it sits in. Default 480. */
+  width?: number;
+  /** The image's alternative text. Absent: the image is decorative. */
+  alt?: string;
+  className?: string;
+  style?: CSSProperties;
+}
+
+/** A page of the host's own, as `GgraphicDocument` stores it. */
+export type GgraphicPreviewPage = GgraphicDocument['pages'][number];
+
+/** What `GgraphicPreview` draws: a template of the pack, or a page as a document stores it. */
+export type GgraphicPreviewProps = GgraphicPreviewBase &
+  (
+    | {
+        /** A template of `templates`, or `BLANK_PAGE_ID`. */
+        templateId: string;
+        page?: never;
+      }
+    | { templateId?: never; page: GgraphicPreviewPage }
+  );

@@ -38,6 +38,13 @@ export { EDITOR_KEY_SHIELD_ATTRIBUTE } from '../components/CanvasEditor/hooks/us
 export { CanvasEditorSkeleton } from '../components/CanvasEditorSkeleton.js';
 export { PagePreview, type PagePreviewProps } from '../components/PagePreview.js';
 export {
+  cachedPreview,
+  PreviewHost,
+  type PreviewJob,
+  requestPreview,
+  resetPreviews,
+} from '../components/PreviewQueue.js';
+export {
   CanvasEditorLayout,
   type CanvasEditorLayoutProps,
   SIDEBAR_FONT_SIZES,
