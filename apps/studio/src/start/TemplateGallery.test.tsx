@@ -47,7 +47,7 @@ class FakeIntersectionObserver {
   disconnect() {}
 }
 
-vi.mock('@ggraphic/editor/shell', async (importOriginal) => {
+vi.mock('../../../../packages/editor/src/components/PagePreview.tsx', async (importOriginal) => {
   const { useEffect } = await import('react');
   return {
     ...(await importOriginal<object>()),

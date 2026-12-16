@@ -132,6 +132,12 @@ The other five colour roles, the grounds and every picker are derived with WCAG 
 
 Both take an array of template files (or one file) in the `@ggraphic/schema` format. `@ggraphic/templates-open` is a CC0 pack to start from; its root entry ships no images, and its sample photos for previews (`SAMPLE_PHOTOS`) load only from `@ggraphic/templates-open/photos`. Every template becomes a page the editor opens under the template's id. A file that does not read, was written by a newer version or repeats an id is skipped and listed in `problems`; blocks are left out (they are not pages).
 
+### Previews without an editor: `GgraphicPreview`
+
+A gallery of templates or the thumbnail of a stored design does not need an editor per tile. `<GgraphicPreview brand templates templateId />` (from `@ggraphic/editor/embed`) draws one page as an `<img>`; give it `page={{ configId, state }}` instead of `templateId` for a design the host stored. It takes the same `brand`, `templates` (a pack or the promise of one) and `locale` as `GgraphicEditor` and fills the same registers, so a preview and an editor on one page agree. Further props: `formatId`, `schemeId` (a colour scheme of the template), `width` (px of the image, default 480), `alt`, `className`, `style`.
+
+The page is drawn through the editor's own canvas, so a preview is what the editor shows. Drawing starts when the tile scrolls into view and runs one page at a time, offscreen; the PNG is cached per template, format, scheme, size and brand fingerprint, so tiles of one key share one render. Until the image is there the component is an empty box of the page's shape, so a list does not jump. Like the editor, it draws in the browser only and renders that box on the server. The brand and locale registers are module-level: previews of two brands on one page are not supported. `@ggraphic/editor/shell` exports the queue (`requestPreview`, `PreviewHost`) for hosts that draw their own tiles.
+
 ## Board surface
 
 `@ggraphic/editor/board` is an unbounded, collaborative whiteboard over a ggraphic document: sticky notes, pen strokes, connectors, sections and every element the editor already has, under a per-person camera. It needs a Yjs document (`@ggraphic/collab`); the host draws the toolbar.

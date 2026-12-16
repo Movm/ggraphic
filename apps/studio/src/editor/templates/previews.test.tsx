@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { activeBrand, registerBrandPacks } from '@ggraphic/editor/brand';
+import { type FullCanvasConfig } from '@ggraphic/editor/config';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,31 +36,34 @@ vi.mock('./instantiate', async (importOriginal) => {
   };
 });
 
-vi.mock('@ggraphic/editor/shell', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  PagePreview: ({
-    onRendered,
-    config,
-  }: {
-    onRendered: (dataUrl: string) => void;
-    config: unknown;
-  }) => {
-    const done = useRef(onRendered);
-    useEffect(() => {
-      mounted.drawnWith.push(config);
-      mounted.count += 1;
-      mounted.live += 1;
-      mounted.maxLive = Math.max(mounted.maxLive, mounted.live);
-      const finish = () => done.current('data:image/png;base64,x');
-      if (mounted.hold) mounted.pending.push(finish);
-      else finish();
-      return () => {
-        mounted.live -= 1;
-      };
-    }, []);
-    return <div data-testid="preview-canvas" />;
-  },
-}));
+vi.mock(
+  '../../../../../packages/editor/src/components/PagePreview.tsx',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    PagePreview: ({
+      onRendered,
+      config,
+    }: {
+      onRendered: (dataUrl: string) => void;
+      config: unknown;
+    }) => {
+      const done = useRef(onRendered);
+      useEffect(() => {
+        mounted.drawnWith.push(config);
+        mounted.count += 1;
+        mounted.live += 1;
+        mounted.maxLive = Math.max(mounted.maxLive, mounted.live);
+        const finish = () => done.current('data:image/png;base64,x');
+        if (mounted.hold) mounted.pending.push(finish);
+        else finish();
+        return () => {
+          mounted.live -= 1;
+        };
+      }, []);
+      return <div data-testid="preview-canvas" />;
+    },
+  })
+);
 
 vi.mock('@ggraphic/editor/config', async (importOriginal) => {
   const { activeBrand: brandNow } = await import('@ggraphic/editor/brand');
@@ -305,10 +309,11 @@ describe('template previews', () => {
         requestPreview(
           {
             key: key(n),
-            entry,
-            schemeId: 'light',
             formatId: 'post-portrait',
-            brand: activeBrand(),
+            width: 480,
+            configKey: 'test',
+            loadConfig: async () => ({ id: 'studio-blank' }) as FullCanvasConfig,
+            state: () => templatePageState(entry, 'post-portrait', { schemeId: 'light' }),
           },
           () => {}
         );
@@ -394,13 +399,10 @@ describe('template previews', () => {
       const entry = catalogTemplate('studio-quote')!;
       render(<PreviewHost />);
       const key = previewKey(entry, 'light', 'post-portrait', activeBrand());
-      const { requestPreview, cachedPreview } = await import('./previews');
+      const { requestPreview, cachedPreview, previewJob } = await import('./previews');
       const done = vi.fn();
       act(() => {
-        requestPreview(
-          { key, entry, schemeId: 'light', formatId: 'post-portrait', brand: activeBrand() },
-          done
-        );
+        requestPreview(previewJob(key, entry, 'light', 'post-portrait', activeBrand()), done);
       });
       await act(async () => {
         await vi.advanceTimersByTimeAsync(16_000);

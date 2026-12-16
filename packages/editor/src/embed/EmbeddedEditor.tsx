@@ -3,59 +3,19 @@
  * What `GgraphicEditor` renders in the browser: the editor's registers filled from the props,
  * a React Query client, the host services and the editor shell.
  */
-import { type BrandPack } from '@ggraphic/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type CSSProperties, use, useMemo, useRef, useState } from 'react';
 
-import { registerBrandPacks } from '../brand/brandRegistry.js';
 import { type CanvasEditorServices, CanvasEditorProvider } from '../CanvasEditorProvider.js';
 import { CanvasEditorShell } from '../components/CanvasEditor/CanvasEditorShell.js';
 import { DEFAULT_FORMAT_ID } from '../formats/index.js';
-import { registerMessages, type MessageLocale } from '../i18n/messages.js';
-import { createPageConfig } from '../page/config.js';
 import { slotBudgetFor } from '../page/slotBudgets.js';
-import { type TemplatePack } from '../page/templatePack.js';
-import {
-  defineTemplate,
-  getTemplate,
-  registerTemplates,
-  type TemplateDefinition,
-} from '../templates/registry.js';
 
 import { BLANK_PAGE_ID } from './blankPage.js';
+import { syncRegisters } from './registers.js';
 import { type GgraphicDocument, type GgraphicEditorProps } from './types.js';
 
 export { BLANK_PAGE_ID };
-
-const BLANK_PAGE = defineTemplate({
-  id: BLANK_PAGE_ID,
-  load: (formatId?: string) =>
-    Promise.resolve(createPageConfig({ id: BLANK_PAGE_ID, formatId, seedFor: () => ({}) })),
-});
-
-/**
- * Registers what the registry does not hold yet. Template ids are stored in documents and the
- * registry never replaces one, so a second pack with an id already taken keeps the first.
- */
-function registerOnce(definitions: readonly TemplateDefinition[]): void {
-  const fresh = definitions.filter((d) => getTemplate(d.id) === undefined);
-  if (fresh.length > 0) registerTemplates(...fresh);
-}
-
-/** What the editor's module-level registers were last filled from. */
-let registered: { brand: BrandPack; locale: MessageLocale; templates: TemplatePack } | null = null;
-
-/**
- * Fills the brand, message and template registers before the shell renders. Idempotent: the
- * same props register nothing again, so a re-render or a second editor with the same props is
- * free. The registers are module-level, so two editors on one page share one brand and locale.
- */
-function syncRegisters(brand: BrandPack, locale: MessageLocale, templates: TemplatePack): void {
-  if (registered?.brand !== brand) registerBrandPacks([brand]);
-  if (registered?.locale !== locale) registerMessages(locale);
-  if (registered?.templates !== templates) registerOnce([BLANK_PAGE, ...templates.definitions]);
-  registered = { brand, locale, templates };
-}
 
 const NOOP = () => {};
 

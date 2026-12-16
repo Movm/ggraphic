@@ -6,6 +6,7 @@ A minimal Next.js host (App Router) that embeds `<GgraphicEditor>` from `@ggraph
 - `app/edit/page.tsx` renders `app/Editor.tsx`, a client component (`'use client'`) that renders `GgraphicEditor`. A new design is `document={{ formatId, pages: [{ configId, state: {} }] }}`, where `configId` is a template id or `BLANK_PAGE_ID` (from `@ggraphic/editor/host`, which a server component can import); the editor seeds the empty state from it. "New design" leads back to the start page.
 - The server sends the editor page without the editor; the editor loads in the browser after hydration. No `dynamic(..., { ssr: false })` is needed. It fills its host's box: the header takes its height, the editor the rest of the window.
 - In the browser, `loadTemplatePack` reads the same two templates. Its parser loads in a chunk of its own next to the editor, so it stays out of the page's first JavaScript.
+- The start page shows each template as a shape, not a thumbnail, because it is a server component. A client component can show the real page with `<GgraphicPreview>` (`@ggraphic/editor/embed`), given the same brand and pack as the editor.
 - A server component cannot render `GgraphicEditor` itself: the template pack and `onChange` contain functions, which cannot be passed from the server to a client component.
 
 It is not part of the pnpm workspace. It installs the packages with npm from tarballs packed from this checkout, as an outside consumer would get them from the registry:
