@@ -242,6 +242,7 @@ function CanvasEditorInner({
   exportApiRef,
   onPagesChange,
   hostChrome,
+  resizeControl,
   readOnly = false,
 }: CanvasEditorProps) {
   const t = useMessages();
@@ -1787,7 +1788,9 @@ function CanvasEditorInner({
   const hostResize =
     hostChrome?.onResizeOpenChange !== undefined
       ? { open: hostChrome.resizeOpen ?? false, onOpenChange: hostChrome.onResizeOpenChange }
-      : undefined;
+      : !hostChrome && resizeControl
+        ? { ...resizeControl, anchor: 'bar' as const }
+        : undefined;
   const resizeNode =
     resizeService && resizeDesign && !readOnly && !isPreview && (!hostChrome || hostResize) ? (
       <ResizePopover

@@ -131,6 +131,12 @@ export interface CanvasEditorProps<TConfigId extends string = string> {
    * `exportApiRef`, and the share menu opens on the host's request.
    */
   hostChrome?: CanvasEditorHostChrome;
+  /**
+   * The host opens „Größe ändern“ itself (e.g. from a title menu) while the editor still draws
+   * its bar: the bar then shows no Resize button, and the popover hangs under the bar's middle.
+   * Ignored with `hostChrome`, which carries its own resize control.
+   */
+  resizeControl?: { open: boolean; onOpenChange: (open: boolean) => void };
   /** A viewer's session: view, page, download and present, but nothing offers a write the server would drop. */
   readOnly?: boolean;
 }

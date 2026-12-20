@@ -85,6 +85,14 @@ function setup(props: Partial<ResizePopoverProps> = {}) {
 }
 
 describe('ResizePopover', () => {
+  it('draws no button when the host opens it from its own menu in the bar', () => {
+    const { container } = setup({
+      hostControl: { open: true, onOpenChange: () => {}, anchor: 'bar' },
+    });
+    expect(screen.queryByRole('button', { name: 'Größe ändern' })).toBeNull();
+    expect(container.querySelector('.left-1\\/2.bottom-0')).toBeTruthy();
+  });
+
   it('is a labelled dialog with a search field, recommended formats and grouped radio lists', () => {
     setup();
     const dialog = screen.getByRole('dialog', { name: 'Größe des Designs ändern' });
