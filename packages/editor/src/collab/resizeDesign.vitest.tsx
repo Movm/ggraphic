@@ -98,7 +98,8 @@ describe('resize in place', () => {
     expect(readDocumentFormat(doc)).toBe('slide-16-9');
 
     act(() => manager.result.current.undoPageOp());
-    expect(readDocumentFormat(doc)).toBeNull();
+    // The format it had is stamped (outside the step), so undo brings it back rather than removing it.
+    expect(readDocumentFormat(doc)).toBe('post-portrait');
     expect(pageState(doc)[SHAPES]).toMatchObject([{ id: 's1', x: 100, width: 200 }]);
     expect(manager.result.current.formatId).toBe('post-portrait');
     expect(manager.result.current.canUndoPageOp).toBe(false);
@@ -106,6 +107,36 @@ describe('resize in place', () => {
     act(() => manager.result.current.redoPageOp());
     expect(readDocumentFormat(doc)).toBe('slide-16-9');
     expect(pageState(doc)[SHAPES]).toMatchObject([{ id: 's1', x: 608 }]);
+  });
+
+  it('undo returns to the old format even when the host has stored the new one meanwhile', () => {
+    const doc = v4Doc(pages);
+    let hostFormat = 'post-portrait';
+    const manager = renderHook(() =>
+      usePageManager({
+        initialConfigId: 'fixture-poster',
+        formatId: hostFormat,
+        initialProps: {},
+        collaborative: { ydoc: doc, isSynced: true, isLocalLoaded: true, canWrite: true },
+      })
+    );
+    act(() => void manager.result.current.resizeDesign!('slide-16-9'));
+    // The host persisted the new format (persistFormat) and reopens with it.
+    hostFormat = 'slide-16-9';
+    manager.rerender();
+
+    act(() => manager.result.current.undoPageOp());
+    expect(pageState(doc)[SHAPES]).toMatchObject([{ id: 's1', x: 100, width: 200 }]);
+    expect(manager.result.current.formatId).toBe('post-portrait');
+  });
+
+  it('keeps a format the document already carries as the one undo returns to', () => {
+    const doc = v4Doc(pages);
+    setDocumentFormat(doc, 'profile-square');
+    const manager = open(doc);
+    act(() => void manager.result.current.resizeDesign!('slide-16-9'));
+    act(() => manager.result.current.undoPageOp());
+    expect(readDocumentFormat(doc)).toBe('profile-square');
   });
 
   it('does nothing for the format the document already has, and throws for an unknown one', () => {

@@ -17,8 +17,10 @@ import {
   stampYDocument,
   type YDocMigration,
 } from './documentVersion.js';
+import { readDocumentFormat, setDocumentFormat } from './documentFormat.js';
 import {
   appendPage,
+  assertDeckWritable,
   duplicatePageById,
   editorStateKeyClasses,
   foldLegacyFormStateIntoFirstPage,
@@ -560,6 +562,14 @@ export function useYjsPages(
       const before = snapshotStates(ydoc, normalizeEcho);
       const manager = undoManagerRef.current;
       const depth = manager?.undoStack.length ?? 0;
+      if (
+        ops.format !== undefined &&
+        ops.previousFormat !== undefined &&
+        readDocumentFormat(ydoc) === null
+      ) {
+        assertDeckWritable(ydoc, ops);
+        ydoc.transact(() => setDocumentFormat(ydoc, ops.previousFormat!), SETUP_ORIGIN);
+      }
       ydoc.transact(() => {
         ids = replaceDeck(ydoc, ops, LOCAL_ORIGIN);
         refreshChrome(ydoc);

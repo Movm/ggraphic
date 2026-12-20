@@ -577,7 +577,13 @@ export function usePageManager<TId extends string = TemplateId>({
         pageId: page.id,
         state: override?.get(page.id) ?? resizePageState(page.state, from, to),
       }));
-      replaceDeck({ updates, inserts: [], removes: [], format: toFormatId });
+      replaceDeck({
+        updates,
+        inserts: [],
+        removes: [],
+        format: toFormatId,
+        previousFormat: from.id,
+      });
       return true;
     };
   }, [replaceDeck, resizePages, yjsPages?.readOnly, formatId]);
