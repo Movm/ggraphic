@@ -427,6 +427,23 @@ export interface ReplaceDeckOps {
    * back pages and format together. Used by "Größe ändern": the updated states are laid out for it.
    */
   format?: string;
+  /**
+   * With `format`: the format the document has now. A document without `meta.format` gets it stamped
+   * first, outside the undo step, so Undo brings it back instead of removing the key; without the key
+   * the host's stored format wins, and the host may have stored the new one already.
+   */
+  previousFormat?: string;
+}
+
+/** Throws when the codec would reject a state of `ops`; nothing is written either way. */
+export function assertDeckWritable(doc: Y.Doc, ops: ReplaceDeckOps): void {
+  const pagesMap = getPagesMap(doc);
+  for (const { pageId, state } of ops.updates) {
+    const stateY = pagesMap.get(pageId)?.get(YDOC_KEYS.state);
+    if (stateY instanceof Y.Map)
+      assertWritableState(state, liveWrite(doc), stateY as Y.Map<unknown>);
+  }
+  for (const { state } of ops.inserts) assertWritableState(state, builtFor(doc));
 }
 
 /**
@@ -440,13 +457,7 @@ export interface ReplaceDeckOps {
  */
 export function replaceDeck(doc: Y.Doc, ops: ReplaceDeckOps, origin: unknown): string[] {
   const insertedIds: string[] = [];
-  const pagesMap = getPagesMap(doc);
-  for (const { pageId, state } of ops.updates) {
-    const stateY = pagesMap.get(pageId)?.get(YDOC_KEYS.state);
-    if (stateY instanceof Y.Map)
-      assertWritableState(state, liveWrite(doc), stateY as Y.Map<unknown>);
-  }
-  for (const { state } of ops.inserts) assertWritableState(state, builtFor(doc));
+  assertDeckWritable(doc, ops);
   doc.transact(() => {
     for (const { pageId, state } of ops.updates) replacePageState(doc, pageId, state);
     if (ops.format !== undefined) setDocumentFormat(doc, ops.format);

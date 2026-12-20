@@ -445,6 +445,7 @@ interface ReplaceDeckOps {  // from packages/editor/src/collab/pagesDoc.ts (type
   inserts: { afterPageId: string | null; configId: string; state: Record<string, unknown>; pageId?: string; }[]
   removes: string[]
   format?: string | undefined
+  previousFormat?: string | undefined
 }
 function seedPagesIfEmpty(doc: Y.Doc, defs: PageDef[]) => boolean  // from packages/editor/src/collab/pagesDoc.ts
 function serializeDeck(doc: Y.Doc) => SerializedPage[]  // from packages/editor/src/collab/pagesDoc.ts
@@ -1644,7 +1645,7 @@ const TRANSHUMANS: SvgDef[]  // from packages/editor/src/utils/illustrations/tra
 
 ## `@ggraphic/editor/internal/*`
 
-Unstable channel, not expanded; 561 compiled files.
+Unstable channel, not expanded; 562 compiled files.
 
 ## `@ggraphic/editor/kinds`
 
@@ -2086,6 +2087,7 @@ interface CanvasEditorProps<TConfigId extends string = string> {  // from packag
   exportApiRef?: React.Ref<CanvasEditorExportApi> | undefined
   onPagesChange?: ((pages: { configId: string; state: Record<string, unknown>; }[]) => void) | undefined
   hostChrome?: CanvasEditorHostChrome | undefined
+  resizeControl?: { open: boolean; onOpenChange: (open: boolean) => void; } | undefined
   readOnly?: boolean | undefined
 }
 function CanvasEditorProvider({ services, children, }: PropsWithChildren<{ services: CanvasEditorServices; }>) => JSX.Element  // from packages/editor/src/CanvasEditorProvider.tsx
@@ -2224,7 +2226,7 @@ interface ResizePopoverProps {  // from packages/editor/src/components/TopBar/Re
   pages: readonly CanvasResizePage[]
   service: CanvasResizeService
   resizeInPlace: (formatId: string, override?: ReadonlyMap<string, Record<string, unknown>>) => boolean
-  hostControl?: { open: boolean; onOpenChange: (open: boolean) => void; } | undefined
+  hostControl?: { open: boolean; onOpenChange: (open: boolean) => void; anchor?: "top-right" | "bar"; } | undefined
 }
 interface ShareAction {  // from packages/editor/src/components/TopBar/ShareDropdown.tsx (type-only export)
   id: string
