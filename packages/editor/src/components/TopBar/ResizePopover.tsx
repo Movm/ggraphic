@@ -36,8 +36,16 @@ export interface ResizePopoverProps {
     formatId: string,
     override?: ReadonlyMap<string, Record<string, unknown>>
   ) => boolean;
-  /** The host draws the bar: it opens and closes the popover, which anchors at the top right. */
-  hostControl?: { open: boolean; onOpenChange: (open: boolean) => void };
+  /**
+   * The host opens and closes the popover; the editor then draws no button for it. `anchor`
+   * `top-right` (default) is for a host that draws the whole bar, `bar` hangs it under the middle
+   * of the editor's own bar, for a host that opens it from a menu in that bar.
+   */
+  hostControl?: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    anchor?: 'top-right' | 'bar';
+  };
 }
 
 interface Target {
@@ -344,7 +352,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /**
  * „Größe ändern“: pick a format, then copy the design into it or lay this design out on it. A
  * popover under the bar button; a bottom sheet on a phone. With `hostControl` it has no button and
- * anchors at the top right, for a host that draws its own bar.
+ * the host opens it (see `hostControl.anchor` for where it hangs).
  */
 export function ResizePopover({ hostControl, ...panel }: ResizePopoverProps) {
   const t = useMessages();
@@ -387,12 +395,18 @@ export function ResizePopover({ hostControl, ...panel }: ResizePopoverProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {hostControl ? (
-        <PopoverAnchor className="absolute right-3 top-0 size-0" />
+        <PopoverAnchor
+          className={
+            hostControl.anchor === 'bar'
+              ? 'absolute bottom-0 left-1/2 size-0'
+              : 'absolute right-3 top-0 size-0'
+          }
+        />
       ) : (
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       )}
       <PopoverContent
-        align={hostControl ? 'end' : 'start'}
+        align={hostControl ? (hostControl.anchor === 'bar' ? 'center' : 'end') : 'start'}
         sideOffset={8}
         role="dialog"
         aria-label={t.resize.dialogLabel}
