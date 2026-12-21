@@ -26,16 +26,16 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: changesets/action@v1
+      # v2 needs @changesets/cli 3 and takes the GitHub token from its `github-token` input, which
+      # defaults to the workflow's GITHUB_TOKEN. No npm token: pnpm publishes through npm trusted
+      # publishing (OIDC, `id-token: write`), which also attaches provenance. A token here, or
+      # `registry-url` on setup-node, would make it skip OIDC. Each package's trusted publisher is
+      # Movm/ggraphic, release.yml.
+      - uses: changesets/action@v2
         id: changesets
         with:
-          version: pnpm version-packages
-          publish: pnpm release
-        # No npm token: pnpm publishes through npm trusted publishing (OIDC, `id-token: write`),
-        # which also attaches provenance. A token here, or `registry-url` on setup-node, would
-        # make it skip OIDC. Each package's trusted publisher is Movm/ggraphic, release.yml.
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version-script: pnpm version-packages
+          publish-script: pnpm release
       # Pre mode publishes to `alpha` only; move `latest` along, also over OIDC. It needs
       # "Allow npm dist-tag" on each package's trusted publisher and npm >= 11.21 (setup-node ships
       # npm 10). A failed tag is a warning with the manual command, never a failed release: the
@@ -44,7 +44,7 @@ jobs:
         if: steps.changesets.outputs.published == 'true'
         continue-on-error: true
         env:
-          PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
         run: |
           private=$(pnpm -r ls --depth -1 --json | jq -c '[.[] | select(.private) | .name]')
           for spec in $(jq -r --argjson private "$private" \
