@@ -8,7 +8,7 @@ import { randomToken, sha256, safeEqual } from '../src/auth/tokens.ts';
 describe('passwords', () => {
   it('hashes with argon2id and verifies', async () => {
     const hash = await hashPassword('correct horse battery');
-    expect(hash).toMatch(/^\$argon2id\$v=19\$m=19456,p=1,t=2\$/);
+    expect(hash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
     expect(await verifyPassword(hash, 'correct horse battery')).toBe(true);
     expect(await verifyPassword(hash, 'wrong horse battery')).toBe(false);
   });
