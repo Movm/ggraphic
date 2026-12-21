@@ -41,7 +41,9 @@ describe('BRAND_FONT_FACES', () => {
     expect(css).toHaveLength(38);
     expect(BRAND_FONT_FACES.map(key).sort()).toEqual(css.map(key).sort());
     for (const face of css)
-      expect(BRAND_FONT_UNICODE_RANGES[face.subset as 'latin']).toBe(face.range);
+      expect(BRAND_FONT_UNICODE_RANGES[face.family]?.[face.subset as 'latin'], key(face)).toBe(
+        face.range
+      );
   });
 });
 
@@ -90,10 +92,12 @@ describe('registerFontFaces', () => {
         weight: '700',
         style: 'italic',
         display: 'swap',
-        unicodeRange: BRAND_FONT_UNICODE_RANGES.latin,
+        unicodeRange: BRAND_FONT_UNICODE_RANGES['Fraunces']!.latin,
       },
     });
-    expect(created[1]!.descriptors['unicodeRange']).toBe(BRAND_FONT_UNICODE_RANGES.vietnamese);
+    expect(created[1]!.descriptors['unicodeRange']).toBe(
+      BRAND_FONT_UNICODE_RANGES['Anton']!.vietnamese
+    );
   });
   it('does nothing without a document', () => {
     expect(() => registerFontFaces(BRAND_FONT_FACES)).not.toThrow();

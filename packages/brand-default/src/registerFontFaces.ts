@@ -27,12 +27,17 @@ export function registerFontFaces(
 ): void {
   if (!fontSet) return;
   for (const face of faces) {
+    const unicodeRange = BRAND_FONT_UNICODE_RANGES[face.family]?.[face.subset];
+    if (!unicodeRange)
+      throw new Error(
+        `@ggraphic/brand-default: no unicode range for ${face.family} ${face.subset}`
+      );
     fontSet.add(
       new FontFace(face.family, `url(${JSON.stringify(assetUrl(face.file))})`, {
         weight: face.weight,
         style: face.style,
         display: 'swap',
-        unicodeRange: BRAND_FONT_UNICODE_RANGES[face.subset],
+        unicodeRange,
       })
     );
   }
