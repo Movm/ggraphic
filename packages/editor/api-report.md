@@ -1427,6 +1427,7 @@ interface CanvasEditorServices extends CanvasEditorHostServices {  // from packa
   imageShares?: CanvasImageShareService | undefined
   imageUrls?: CanvasImageUrlService | undefined
   fileDelivery?: CanvasFileDeliveryService | undefined
+  finishPageImage?: ((dataUrl: string, page: { configId: string; state: Record<string, unknown>; }) => Promise<string>) | undefined
   useAssetLibrary?: UseCanvasAssetLibrary | undefined
   useUnsplashSearch?: UseCanvasUnsplashSearch | undefined
   print?: CanvasPrintService | undefined
@@ -1891,6 +1892,7 @@ interface CanvasEditorServices extends CanvasEditorHostServices {  // from packa
   imageShares?: CanvasImageShareService | undefined
   imageUrls?: CanvasImageUrlService | undefined
   fileDelivery?: CanvasFileDeliveryService | undefined
+  finishPageImage?: ((dataUrl: string, page: { configId: string; state: Record<string, unknown>; }) => Promise<string>) | undefined
   useAssetLibrary?: UseCanvasAssetLibrary | undefined
   useUnsplashSearch?: UseCanvasUnsplashSearch | undefined
   print?: CanvasPrintService | undefined

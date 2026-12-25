@@ -222,6 +222,18 @@ export interface CanvasEditorServices extends CanvasEditorHostServices {
    */
   fileDelivery?: CanvasFileDeliveryService;
 
+  /**
+   * The last step of every page image (PNG, JPEG or WebP data URL) that leaves the
+   * editor: download, ZIP entry, share sheet, the host's own captures. `page` is the
+   * page it shows, so the host can write metadata that depends on the content, such as
+   * an AI provenance marker. A rejection fails that export. PDF, PPTX and SVG files do
+   * not pass through here. When omitted, images leave as the canvas encodes them.
+   */
+  finishPageImage?: (
+    dataUrl: string,
+    page: { configId: string; state: Record<string, unknown> }
+  ) => Promise<string>;
+
   /** Hook for the sticker and background galleries. When omitted, they stay empty. */
   useAssetLibrary?: UseCanvasAssetLibrary;
 
