@@ -1,5 +1,9 @@
 # @ggraphic/studio-server
 
+## 0.1.0-alpha.40
+
+No changes in this release.
+
 ## 0.1.0-alpha.39
 
 ## 0.1.0-alpha.38

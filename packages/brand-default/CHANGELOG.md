@@ -1,5 +1,11 @@
 # @ggraphic/brand-default
 
+## 0.1.0-alpha.11
+
+### Patch Changes
+
+- a247b6e: Dependency updates (minor and patch). `@ggraphic/brand-default` keeps the `unicode-range` of its font faces per family: @fontsource 5.3.2 extends latin-ext of Bricolage Grotesque and Fraunces to U+20C4, while Anton and Instrument Sans still end at U+20C0.
+
 ## 0.1.0-alpha.10
 
 ### Minor Changes

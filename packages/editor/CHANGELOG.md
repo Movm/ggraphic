@@ -1,5 +1,17 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.40
+
+### Minor Changes
+
+- 753fdb2: New optional host service `finishPageImage(dataUrl, page)`: the last step of every page image that leaves the editor (download, ZIP entries, share sheet, gallery autosave, `captureActivePage` and `capturePages`). It gets the page's `configId` and `state`, so a host can write metadata that depends on the content, such as an AI provenance marker. PDF, PPTX and SVG files do not pass through it. Without the service nothing changes.
+
+### Patch Changes
+
+- a247b6e: Dependency updates (minor and patch). `@ggraphic/brand-default` keeps the `unicode-range` of its font faces per family: @fontsource 5.3.2 extends latin-ext of Bricolage Grotesque and Fraunces to U+20C4, while Anton and Instrument Sans still end at U+20C0.
+- Updated dependencies [a247b6e]
+  - @ggraphic/editor-chrome@0.1.0-alpha.1
+
 ## 0.1.0-alpha.39
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @ggraphic/react-native
 
+## 0.0.1-alpha.37
+
+### Patch Changes
+
+- Updated dependencies [a247b6e]
+- Updated dependencies [753fdb2]
+  - @ggraphic/editor@0.1.0-alpha.40
+
 ## 0.0.1-alpha.36
 
 ### Patch Changes
