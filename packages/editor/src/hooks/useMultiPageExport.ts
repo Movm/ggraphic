@@ -24,6 +24,8 @@ const NOTICE_LIFETIME_MS = 5000;
 export interface UseMultiPageExportProps {
   canvasRefs: RefObject<GenericCanvasRef | null>[];
   canvasType: string;
+  /** Applied to each captured page; a rejection counts as a failed page. */
+  finishPageImage?: (dataUrl: string, pageIndex: number) => Promise<string>;
 }
 
 export interface ExportProgress {
@@ -43,6 +45,7 @@ export interface UseMultiPageExportReturn {
 export function useMultiPageExport({
   canvasRefs,
   canvasType,
+  finishPageImage,
 }: UseMultiPageExportProps): UseMultiPageExportReturn {
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState<ExportProgress>({ current: 0, total: 0 });
@@ -71,6 +74,7 @@ export function useMultiPageExport({
         if (ref.current) {
           try {
             dataUrl = await ref.current.captureCanvas(options);
+            if (dataUrl && finishPageImage) dataUrl = await finishPageImage(dataUrl, i);
           } catch {
             dataUrl = null;
           }
@@ -89,7 +93,7 @@ export function useMultiPageExport({
 
       return images;
     },
-    [canvasRefs]
+    [canvasRefs, finishPageImage]
   );
 
   const downloadAllAsZip = useCallback(

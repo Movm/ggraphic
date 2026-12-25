@@ -436,6 +436,18 @@ function CanvasEditorInner({
     [collaborative, getPageYMap, readOnly]
   );
 
+  const services = useCanvasEditorServices();
+  // Last stop of every page image before it leaves the editor (`finishPageImage`).
+  const { finishPageImage: hostFinishPageImage } = services;
+  const finishPageImage = useCallback(
+    async (dataUrl: string, pageIndex: number): Promise<string> => {
+      const page = hostFinishPageImage && serializeDeck(pagesDoc)[pageIndex];
+      if (!page) return dataUrl;
+      return hostFinishPageImage(dataUrl, { configId: page.configId, state: page.state });
+    },
+    [hostFinishPageImage, pagesDoc]
+  );
+
   // Multi-page export hook
   const {
     exportAllPages,
@@ -447,6 +459,7 @@ function CanvasEditorInner({
   } = useMultiPageExport({
     canvasRefs,
     canvasType: 'sharepic',
+    finishPageImage,
   });
 
   // Stable callback using functional pattern (Rule 5.5)
@@ -648,7 +661,6 @@ function CanvasEditorInner({
     [hasReplaceDeck]
   );
 
-  const services = useCanvasEditorServices();
   const { fileDelivery = browserFileDelivery, print: printService } = services;
   const filenamePrefix = fileDelivery.filenamePrefix ?? 'ggraphic';
   const shareTitle = fileDelivery.shareTitle ?? 'ggraphic';
@@ -688,9 +700,10 @@ function CanvasEditorInner({
     async (options?: Partial<ExportOptions>) => {
       const ref = canvasRefsRef.current[currentPageIndex];
       if (!ref?.current) return null;
-      return await ref.current.captureCanvas(options);
+      const dataUrl = await ref.current.captureCanvas(options);
+      return dataUrl && finishPageImage(dataUrl, currentPageIndex);
     },
-    [currentPageIndex, canvasRefsRef]
+    [currentPageIndex, canvasRefsRef, finishPageImage]
   );
 
   // One brand per deck: its pages share a country. Without one, the active brand's.
@@ -1044,8 +1057,9 @@ function CanvasEditorInner({
   // stays read-only for old drafts.
   const captureFirstPage = useCallback(async () => {
     const ref = canvasRefsRef.current[0];
-    return ref?.current ? await ref.current.captureCanvas() : null;
-  }, [canvasRefsRef]);
+    const dataUrl = ref?.current ? await ref.current.captureCanvas() : null;
+    return dataUrl && finishPageImage(dataUrl, 0);
+  }, [canvasRefsRef, finishPageImage]);
   useDeckAutoSave({
     ydoc: pagesDoc,
     enabled: !collaborative && galleryAutoSave,
@@ -1140,12 +1154,13 @@ function CanvasEditorInner({
       // Fonts load via font-display:swap; capture before they settle bakes in
       // the fallback face (see ensureFontsReady). Gate the sync toDataURL path.
       await ensureFontsReady();
-      const dataUrl = ref.current.toDataURL({
+      const captured = ref.current.toDataURL({
         format,
         pixelRatio,
         includeBackground: !transparent,
       });
-      if (dataUrl) {
+      if (captured) {
+        const dataUrl = await finishPageImage(captured, currentPageIndex);
         const ext = format === 'jpeg' ? 'jpg' : format;
         await fileDelivery.downloadDataUrl(
           dataUrl,
@@ -1154,7 +1169,7 @@ function CanvasEditorInner({
         onDownload?.(dataUrl);
       }
     },
-    [currentPageIndex, canvasRefsRef, onDownload, fileDelivery, filenamePrefix]
+    [currentPageIndex, canvasRefsRef, onDownload, fileDelivery, filenamePrefix, finishPageImage]
   );
 
   // Each poster page's live state for the impressum warning. The ref dedupes
@@ -1464,7 +1479,7 @@ function CanvasEditorInner({
           const dataUrl = ref.current.toDataURL({ pixelRatio: 1 });
           if (dataUrl) {
             await fileDelivery.downloadDataUrl(
-              dataUrl,
+              await finishPageImage(dataUrl, currentPageIndex),
               `${filenamePrefix}-slider-${messages().export.pageFile}-${currentPageIndex + 1}.png`
             );
           }
@@ -1498,6 +1513,7 @@ function CanvasEditorInner({
       onSaveAsTemplate,
       fileDelivery,
       filenamePrefix,
+      finishPageImage,
     ]
   );
 
