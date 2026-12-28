@@ -244,6 +244,7 @@ function CanvasEditorInner({
   hostChrome,
   resizeControl,
   readOnly = false,
+  renderPageOverlay,
 }: CanvasEditorProps) {
   const t = useMessages();
   // Note: onAutoSaveShareToken is threaded down to useCanvasAutoSave (via
@@ -2196,6 +2197,7 @@ function CanvasEditorInner({
                           autoSave={false}
                           pageBinding={pageBindingAt(index, page.id, isActive)}
                           readOnly={readOnly}
+                          renderPageOverlay={isPreview ? undefined : renderPageOverlay}
                         />
                       );
                     })}

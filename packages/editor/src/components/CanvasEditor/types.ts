@@ -3,6 +3,7 @@ import type { ExportReport } from '../../export/scene/types.js';
 import type { SidebarTabId } from '../../sidebar/types.js';
 import type { ShareAction, ShareNav } from '../TopBar/ShareDropdown.js';
 import type { GenericCanvasRef, ToolbarStateReport } from '../GenericCanvas.js';
+import type { PageOverlayApi } from '../PageOverlay.js';
 import type { FullCanvasConfig } from '../../configs/types.js';
 import type { InitialPageDef } from '../../hooks/usePageManager.js';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
@@ -137,6 +138,13 @@ export interface CanvasEditorProps<TConfigId extends string = string> {
    * Ignored with `hostChrome`, which carries its own resize control.
    */
   resizeControl?: { open: boolean; onOpenChange: (open: boolean) => void };
+  /**
+   * The host's own DOM over each page, e.g. comment pins on elements: called per page with its
+   * elements and where they are drawn. Never part of an export. The layer lets the pointer through,
+   * so a control needs `pointer-events: auto`; `scale(var(--page-overlay-unscale))` keeps it the
+   * same size at any zoom. Keep the function stable (`useCallback`): a new one renders every page.
+   */
+  renderPageOverlay?: (page: PageOverlayApi) => React.ReactNode;
   /** A viewer's session: view, page, download and present, but nothing offers a write the server would drop. */
   readOnly?: boolean;
 }
@@ -262,4 +270,6 @@ export interface PageWrapperProps {
   pageRef?: React.Ref<HTMLDivElement>;
   /** See CanvasEditorProps.readOnly. */
   readOnly?: boolean;
+  /** See CanvasEditorProps.renderPageOverlay. */
+  renderPageOverlay?: CanvasEditorProps['renderPageOverlay'];
 }

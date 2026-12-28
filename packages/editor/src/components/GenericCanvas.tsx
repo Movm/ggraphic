@@ -88,6 +88,7 @@ import {
 
 import { CanvasScene } from './CanvasScene.js';
 import { useCanvasSceneModel } from './useCanvasSceneModel.js';
+import { PageOverlay, type PageOverlayContent } from './PageOverlay.js';
 import { ToolbarStateBridge } from './ToolbarStateBridge.js';
 
 import type { CanvasMenuSnapshot } from './CanvasContextMenu/canvasMenuModel.js';
@@ -232,6 +233,8 @@ export interface GenericCanvasProps<TState, TActions extends OptionalCanvasActio
    * selection, marquee or context press, and no keyboard shortcuts.
    */
   readOnly?: boolean;
+  /** The host's DOM over this page (`CanvasEditorProps.renderPageOverlay`). */
+  renderOverlay?: (page: PageOverlayContent) => React.ReactNode;
   /**
    * Pushes this page's live state/actions/selection to the host on every
    * change — the multi-page editor's shared sidebar renders from it.
@@ -425,6 +428,7 @@ function GenericCanvasWithRef<
     isActivePage = true,
     pageNumber,
     readOnly = false,
+    renderOverlay,
   } = props;
   const interactive = !preview && !readOnly;
   const shortcutsEnabled = interactive && isActivePage;
@@ -1271,6 +1275,15 @@ function GenericCanvasWithRef<
 
             <SnapGuidelines />
           </CanvasStage>
+
+          {renderOverlay ? (
+            <PageOverlay
+              getStage={getStage}
+              renderList={sortedRenderList}
+              state={state}
+              render={renderOverlay}
+            />
+          ) : null}
 
           {/* Renderless bridge: owns all selectedElement-derived computation.
           Re-renders only this component (returns null) on selection change,
