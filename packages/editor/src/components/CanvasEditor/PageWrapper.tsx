@@ -11,7 +11,7 @@ import {
   readMediaDrag,
   readTemplateDrag,
 } from '../../utils/mediaDrop.js';
-import React, { useCallback, useState, memo } from 'react';
+import React, { useCallback, useMemo, useState, memo } from 'react';
 
 import { useTrackUnsplashDownload } from '../../hooks/useTrackUnsplashDownload.js';
 import { PageToolbar } from '../PageToolbar.js';
@@ -19,6 +19,7 @@ import { ZoomableViewport } from '../ZoomableViewport.js';
 
 import { useBlockInsert } from './blockInsertContext.js';
 
+import type { PageOverlayContent } from '../PageOverlay.js';
 import type { PageWrapperProps } from './types.js';
 
 /**
@@ -52,6 +53,7 @@ export const PageWrapper = memo(function PageWrapper({
   pageBinding,
   pageRef,
   readOnly = false,
+  renderPageOverlay,
 }: PageWrapperProps) {
   const t = useMessages();
   // Active page pushes its live state/actions/selection up so the shared
@@ -66,6 +68,14 @@ export const PageWrapper = memo(function PageWrapper({
       onObservedState?.(page.id, state, actions);
     },
     [onStateChange, onObservedState, isActive, page.id]
+  );
+
+  const renderOverlay = useMemo(
+    () =>
+      renderPageOverlay &&
+      ((content: PageOverlayContent) =>
+        renderPageOverlay({ ...content, pageId: page.id, pageNumber: index + 1 })),
+    [renderPageOverlay, page.id, index]
   );
 
   // A mouse activates the page on pointer-down (capture), so the page switch —
@@ -217,6 +227,7 @@ export const PageWrapper = memo(function PageWrapper({
           autoSave={autoSave}
           pageBinding={pageBinding}
           readOnly={readOnly}
+          {...(renderOverlay ? { renderOverlay } : {})}
         />
       </ZoomableViewport>
     </div>
