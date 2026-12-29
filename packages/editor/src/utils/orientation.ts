@@ -10,6 +10,7 @@ import type Konva from 'konva';
  * Transform eines Knotens: translate(x,y) · rotate · scale · translate(-offset).
  */
 
+/** Ohne Shift; mit Shift rastet Konva selbst in 15°-Schritten (`shiftBehavior`). */
 export const ROTATION_SNAPS: readonly number[] = [0, 45, 90, 135, 180, 225, 270, 315];
 export const ROTATION_SNAP_TOLERANCE = 5;
 
@@ -118,10 +119,6 @@ export function chooseRotaterAngle(tr: Konva.Transformer, prefer: RotaterPrefere
   return order.find(fits) ?? order[0]!;
 }
 
-/** Mit Shift dreht der Griff in festen 15°-Schritten (Toleranz = halber Schritt). */
-const SHIFT_ROTATION_SNAPS = Array.from({ length: 24 }, (_, i) => i * 15);
-const SHIFT_ROTATION_SNAP_TOLERANCE = 7.5;
-
 /** Optik der Griffe (Canva-Muster): weiße Kreise mit Schatten, Seiten als Pillen, Drehgriff mit Symbol. */
 const ANCHOR_SIZE = COARSE_POINTER ? 14 : 12;
 const PILL_LENGTH = COARSE_POINTER ? 22 : 18;
@@ -195,7 +192,7 @@ function resizeAnchor(anchor: Konva.Shape, width: number, height: number): void 
 
 const wired = new WeakSet<Konva.Node>();
 
-/** Einmal je Knoten: Hover-Vergrößerung am Griff, Shift-Raster und Neuaufbau am Transformer. */
+/** Einmal je Knoten: Hover-Vergrößerung am Griff und Neuaufbau am Transformer. */
 function wire(anchor: Konva.Shape, tr: Konva.Transformer): void {
   if (!wired.has(anchor)) {
     wired.add(anchor);
@@ -206,21 +203,7 @@ function wire(anchor: Konva.Shape, tr: Konva.Transformer): void {
   }
   if (wired.has(tr)) return;
   wired.add(tr);
-  const applyShift = (evt: unknown) => {
-    const shift = !!(evt as { shiftKey?: boolean } | undefined)?.shiftKey;
-    tr.rotationSnaps(shift ? SHIFT_ROTATION_SNAPS : [...ROTATION_SNAPS]);
-    tr.rotationSnapTolerance(shift ? SHIFT_ROTATION_SNAP_TOLERANCE : ROTATION_SNAP_TOLERANCE);
-  };
-  // Der Shift-Zustand des letzten Zugs gilt für den nächsten: Konva liest die Snaps vor `transform`.
-  tr.on('transformstart.chrome', (e) => {
-    applyShift(e.evt);
-    tr.update();
-  });
-  tr.on('transform.chrome', (e) => applyShift(e.evt));
-  tr.on('transformend.chrome', () => {
-    applyShift(null);
-    tr.update();
-  });
+  tr.on('transformstart.chrome transformend.chrome', () => tr.update());
 }
 
 /**
