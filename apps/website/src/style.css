@@ -474,33 +474,80 @@ a {
   margin-top: 16px;
 }
 
-/* Footer */
+/* Footer: the wordmark as wide as the page, its first letter selected like in the editor */
 .foot {
+  overflow: hidden;
+  padding: clamp(40px, 4.4vw, 64px) var(--gutter) var(--gutter);
+  background: var(--ink);
+  color: #fff;
+}
+.foot-links {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: 4px 32px;
-  padding: 16px 0 28px;
-  font-size: 16px;
+  gap: 8px 48px;
+  font-size: clamp(1.125rem, 1.55vw, 1.375rem);
 }
 .foot nav {
   display: flex;
-  gap: 28px;
+  flex-wrap: wrap;
+  gap: 0 32px;
 }
-.foot a {
+.foot nav a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   text-decoration: none;
 }
 .foot a:hover {
-  color: var(--grey);
+  color: #d9d9d9;
 }
-.credit {
-  padding-bottom: var(--gutter);
-  color: var(--grey);
-  font-size: 15px;
+.foot-mark {
+  container-type: inline-size;
+  margin: clamp(56px, 7vw, 112px) 0 clamp(32px, 3.4vw, 48px);
+}
+.foot-mark p {
+  /* Cuts the empty line above the letters and makes room for the frame below them. */
+  margin-top: -0.12em;
+  padding: 0 0 0.11em 0.025em;
+  font-size: 23.9cqw;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.foot-mark p > span {
+  position: relative;
+  margin-right: 0.08em;
+}
+/* 0.05em of air around the drawn shape of the g, not around its box. */
+.foot-mark .frame {
+  left: -0.025em;
+  top: 0.3em;
+  width: 0.628em;
+  height: 0.93em;
+}
+
+/* On phones the letter is small: smaller handles, or they cover it. */
+@container (max-width: 600px) {
+  .foot-mark .frame {
+    border-width: 1px;
+  }
+  .foot-mark .frame i {
+    width: 7px;
+    height: 7px;
+    border-width: 1px;
+    margin: 4px;
+  }
+}
+
+.foot-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 48px;
+  color: #a3a3a3;
+  font-size: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,15 +5,16 @@ import { defineConfig, type Plugin } from 'vite';
 // The pack's source: its dist is not built in the workspace, and the count belongs in the HTML,
 // not in a script that would ship 79 templates to the visitor.
 import { OPEN_TEMPLATES } from '../../packages/templates-open/src/index.ts';
+import { footerHtml } from './src/footer.ts';
 import { heroHtml, type HeroVariant } from './src/hero.ts';
 
 /** The one setting that switches the hero: `dark` (photo fills it) or `light` (claim on white). */
 const HERO: HeroVariant = 'dark';
 
-/** Fills the two placeholders of index.html before Vite resolves the images in it. */
+/** Fills the placeholders of the pages before Vite resolves the images in them. */
 function page(): Plugin {
   const fill = (html: string, placeholder: string, value: string) => {
-    if (!html.includes(placeholder)) throw new Error(`index.html has no ${placeholder}`);
+    if (!html.includes(placeholder)) throw new Error(`The page has no ${placeholder}`);
     return html.replace(placeholder, () => value);
   };
   return {
@@ -21,9 +22,12 @@ function page(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler(html, { path }) {
-        if (path !== '/index.html') return html;
+        if (path !== '/index.html') {
+          return fill(html, '<!--footer-->', footerHtml('datenschutz'));
+        }
+        const framed = fill(html, '<!--footer-->', footerHtml('start'));
         return fill(
-          fill(html, '<!--hero-->', heroHtml(HERO)),
+          fill(framed, '<!--hero-->', heroHtml(HERO)),
           '<!--template-count-->',
           String(OPEN_TEMPLATES.length)
         );
