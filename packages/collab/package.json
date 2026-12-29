@@ -1,6 +1,6 @@
 {
   "name": "@ggraphic/collab",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "Real-time collaboration session for the ggraphic design editor, built on Yjs and Hocuspocus",
   "keywords": [
     "ggraphic",

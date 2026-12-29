@@ -1,5 +1,11 @@
 # @ggraphic/core
 
+## 0.1.0-alpha.10
+
+### Patch Changes
+
+- d94f8ed: The npm page of every package now has a description, keywords and links to the website and the issue tracker.
+
 ## 0.1.0-alpha.9
 
 ### Minor Changes

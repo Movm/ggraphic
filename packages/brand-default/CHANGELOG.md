@@ -1,5 +1,13 @@
 # @ggraphic/brand-default
 
+## 0.1.0-alpha.12
+
+### Patch Changes
+
+- d94f8ed: The npm page of every package now has a description, keywords and links to the website and the issue tracker.
+- Updated dependencies [d94f8ed]
+  - @ggraphic/core@0.1.0-alpha.10
+
 ## 0.1.0-alpha.11
 
 ### Patch Changes
