@@ -12,6 +12,7 @@ pnpm --filter @ggraphic/website build    # static files in dist/
 - **Studio commands** in `src/start.ts` are the ones in the root `README.md`. If those change, change them here too.
 
 - **Demo** (`/demo/`, `/de/demo/`): `GgraphicEditor` from this checkout, opened with `src/demo/poster.ts`, the poster of the screenshot on the start page. It has no server: nothing is saved or uploaded. `demo.css` must not import `style.css`, whose unlayered rules would win over the editor's. `nginx.conf` gives the demo a content security policy of its own.
+- **Studio demo** (`/demo/studio/`, English only): the Studio itself, built with `pnpm --filter @ggraphic/core build && pnpm --filter @ggraphic/studio build:demo` and copied in by the `Dockerfile`; `dev` and `build` of this package do not contain it. `apps/studio/src/demo/server.ts` stands in for the server, inside the visitor's tab. The brand and the eight templates are fixed, and nothing can be downloaded.
 - **Editor styles:** `dev` and `build` first run `editor:css`, which compiles the editor's stylesheet.
 
 - **Languages:** English at `/`, German at `/de/`. `src/locale.ts` lists the pages and their addresses. The texts are next to the markup in `src/start.ts`, `hero.ts`, `header.ts`, `footer.ts` and `head.ts`; only the privacy and demo pages have one HTML file per language. Change both languages together.

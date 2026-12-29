@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The start page in both languages. Runs in vite.config.ts only; the page gets finished HTML. */
-import { PATHS, START_ANCHOR, type Locale } from './locale.ts';
+import { PATHS, START_ANCHOR, STUDIO_DEMO, type Locale } from './locale.ts';
 
 const TEXT = {
   en: {
@@ -29,7 +29,7 @@ const TEXT = {
       'First run <code>npm i @ggraphic/editor@alpha @ggraphic/brand-default@alpha @ggraphic/templates-open@alpha konva react-konva</code> once. Then put <code>{editor}</code> where people should design in your React app. You connect saving and AI yourself.',
     alpha: 'ggraphic is an alpha. Do not use it yet for anything you cannot afford to lose.',
     appNav: '<span>Events</span><span>Contacts</span><span class="on">Design</span>',
-    caption: `The real editor, with its own colours and font. <a href="${PATHS.demo.en}">Edit the poster in the demo</a>. <span data-for="app" hidden>Licence AGPL-3.0: whoever builds it into an app and offers that app to others must publish its source code too.</span>`,
+    caption: `The real editor, with its own colours and font. <a href="${PATHS.demo.en}">Edit the poster in the demo</a> or <a href="${STUDIO_DEMO}">try the whole Studio</a>. <span data-for="app" hidden>Licence AGPL-3.0: whoever builds it into an app and offers that app to others must publish its source code too.</span>`,
   },
   de: {
     pointsLabel: 'Was ggraphic kann',
@@ -56,7 +56,7 @@ const TEXT = {
       'Vorher einmal <code>npm i @ggraphic/editor@alpha @ggraphic/brand-default@alpha @ggraphic/templates-open@alpha konva react-konva</code>. Danach setzt du <code>{editor}</code> in deiner React-App an die Stelle, an der gestaltet werden soll. Speichern und KI schließt du selbst an.',
     alpha: 'ggraphic ist eine Alpha. Nutze es noch nicht für Dinge, die du nicht verlieren darfst.',
     appNav: '<span>Termine</span><span>Kontakte</span><span class="on">Gestalten</span>',
-    caption: `Der echte Editor, mit eigenen Farben und eigener Schrift. <a href="${PATHS.demo.de}">Bearbeite das Plakat in der Demo</a>. <span data-for="app" hidden>Lizenz AGPL-3.0: Wer ihn einbaut und die App anderen anbietet, muss auch deren Quellcode offenlegen.</span>`,
+    caption: `Der echte Editor, mit eigenen Farben und eigener Schrift. <a href="${PATHS.demo.de}">Bearbeite das Plakat in der Demo</a> oder <a href="${STUDIO_DEMO}" hreflang="en">probier das ganze Studio aus</a> (auf Englisch). <span data-for="app" hidden>Lizenz AGPL-3.0: Wer ihn einbaut und die App anderen anbietet, muss auch deren Quellcode offenlegen.</span>`,
   },
 };
 

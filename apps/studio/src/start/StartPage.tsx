@@ -12,6 +12,7 @@ import { useId, useState } from 'react';
 
 import { type StudioConfig } from '../api/client';
 import { studioBrand } from '../brand';
+import { IS_DEMO } from '../demo/mode';
 import { DEFAULT_FORMAT, STUDIO_FORMATS, type StudioFormatId } from '../editor/document';
 import { PreviewHost } from '../editor/templates/previews';
 import { BLANK_TEMPLATE_ID } from '../editor/templates/ids';
@@ -132,7 +133,9 @@ export function StartPage({ config }: { config: StudioConfig | undefined }) {
                 ? 'The AI is writing the texts. This can take up to a minute.'
                 : ai
                   ? 'The AI writes headline and texts; you edit everything in the editor.'
-                  : 'AI drafts are off: your text becomes the headline. To turn them on, set OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL in .env.'}
+                  : IS_DEMO
+                    ? 'Your text becomes the headline. In your own Studio, an AI can pick the template and write the texts.'
+                    : 'AI drafts are off: your text becomes the headline. To turn them on, set OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL in .env.'}
             </p>
             <ul className="studio-examples" aria-label="Example prompts">
               {EXAMPLE_PROMPTS.map((example) => (
@@ -197,7 +200,7 @@ export function StartPage({ config }: { config: StudioConfig | undefined }) {
             canHide={canHide}
             loading={!settled}
             onToggleHidden={setHidden}
-            showBlank
+            showBlank={!IS_DEMO}
             onPickBlank={() => void startFromTemplate(BLANK_TEMPLATE_ID, 'Blank')}
             onPick={(entry, schemeId) => void startFromTemplate(entry.id, entry.title, schemeId)}
           />

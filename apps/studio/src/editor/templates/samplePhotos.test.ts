@@ -145,19 +145,20 @@ describe('where sample photos may be built (RF5)', () => {
   };
   walk(root);
 
-  it('is called only by the preview job and the render gate', () => {
+  it('is called only by the preview job, the render gate and the demo', () => {
     const users = files
       .filter((f) => readFileSync(f, 'utf8').includes('withSamplePhotos('))
       .map((f) => f.slice(root.length + 1))
       .filter((f) => f !== 'editor/templates/samplePhotos.ts')
       .sort();
-    expect(users).toEqual(['editor/templates/previews.tsx', 'gate/main.tsx']);
+    expect(users).toEqual(['demo/server.ts', 'editor/templates/previews.tsx', 'gate/main.tsx']);
   });
 
   it('is never imported by the document store, the exports or the editor page', () => {
     for (const f of files) {
       const rel = f.slice(root.length + 1);
       if (rel === 'editor/templates/previews.tsx' || rel === 'gate/main.tsx') continue;
+      if (rel === 'demo/server.ts') continue;
       const text = readFileSync(f, 'utf8');
       if (rel === 'editor/templates/samplePhotos.ts') continue;
       expect(text, rel).not.toMatch(/samplePhotos|SAMPLE_PHOTOS/);

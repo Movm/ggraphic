@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 const schemaSrc = path.resolve(import.meta.dirname, '../../packages/schema/src');
 const uiSrc = path.resolve(import.meta.dirname, '../../packages/ui/src/index.ts');
@@ -33,8 +33,48 @@ const testBrandsSrc = path.resolve(
  */
 const GATE_MODE = 'gate';
 
+/**
+ * `vite build --mode demo` builds the public demo for the ggraphic website into `dist-demo`: the
+ * Studio with a server that lives in the visitor's tab (`src/demo/`).
+ */
+const DEMO_MODE = 'demo';
+
+/** What search engines and link previews read about the demo; the Studio itself has no public page. */
+function demoHead(): Plugin {
+  const about =
+    'Try ggraphic Studio in your browser: pick a template and make it yours. No account, your drafts stay in the tab.';
+  const meta = (key: 'name' | 'property', name: string, content: string) => ({
+    tag: 'meta',
+    attrs: { [key]: name, content },
+    injectTo: 'head' as const,
+  });
+  return {
+    name: 'ggraphic-studio-demo-head',
+    transformIndexHtml: (html) => ({
+      html: html.replace(/<title>.*<\/title>/, '<title>Studio demo: ggraphic</title>'),
+      tags: [
+        meta('name', 'description', about),
+        meta('property', 'og:title', 'Try ggraphic Studio'),
+        meta('property', 'og:description', about),
+        meta('property', 'og:image', 'https://ggraphic.eu/share.jpg'),
+        {
+          tag: 'link',
+          attrs: { rel: 'canonical', href: 'https://ggraphic.eu/demo/studio/' },
+          injectTo: 'head',
+        },
+        {
+          tag: 'link',
+          attrs: { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+          injectTo: 'head',
+        },
+      ],
+    }),
+  };
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss()],
+  base: mode === DEMO_MODE ? '/demo/studio/' : '/',
+  plugins: [react(), tailwindcss(), mode === DEMO_MODE && demoHead()],
   resolve: {
     // @ggraphic/schema points `import` at a dist nobody builds in the workspace; read its source,
     // as the editor's own lanes do (they resolve the `development` condition).
@@ -73,7 +113,7 @@ export default defineConfig(({ mode }) => ({
           cssMinify: false,
         }
       : {
-          outDir: 'dist',
+          outDir: mode === DEMO_MODE ? 'dist-demo' : 'dist',
           // One page. `gate.html` (the render gate) and `compiled.html` are test entries with a
           // build of their own (`--mode gate`); naming the input keeps them out of this build, and
           // `e2e/renderGate.spec.ts` builds to prove it.

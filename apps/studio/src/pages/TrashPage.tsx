@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, ApiError, type TrashItem } from '../api/client';
 import { PROJECTS_QUERY_KEY } from '../projects/projectsKey';
-import { navigate } from '../router';
+import { navigate, START_PATH } from '../router';
 import { useLoggedIn } from '../session/SessionContext';
 import { PageShell, PageTitle } from '../ui/PageShell';
 import { apiErrorText } from '../ui/errorText';
@@ -50,10 +50,10 @@ export function TrashPage() {
         <PageTitle>Trash</PageTitle>
         <Button asChild variant="outline" size="sm">
           <a
-            href="/"
+            href={START_PATH}
             onClick={(e) => {
               e.preventDefault();
-              navigate('/');
+              navigate(START_PATH);
             }}
           >
             Back to projects

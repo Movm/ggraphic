@@ -374,6 +374,13 @@ body {
   gap: var(--ui-space-2) var(--ui-space-4);
 }
 
+/* The public demo's bar stays on one line on a phone; the editor says it is a demo too. */
+@media (max-width: 600px) {
+  .studio-demo-note {
+    display: none;
+  }
+}
+
 .studio-page {
   max-width: 1120px;
   margin: 0 auto;
