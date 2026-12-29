@@ -13,9 +13,9 @@ pnpm --filter @ggraphic/website build    # static files in dist/
 
 ## Hero photo
 
-The photo is not in the repository. It is an edit of a [photo by Mika Baumeister](https://unsplash.com/photos/people-in-a-concert-during-daytime-t1tP-Xf8cS4) under the Unsplash licence, and it shows a recognisable person at a demonstration, whose rights that licence does not cover. Until it is cleared, `src/assets/photo/` is ignored by Git and a build without it renders the hero without photo and frame.
+An edit of a [photo by Daimian Lewis](https://unsplash.com/photos/mytR3RPU9OI) under the [Unsplash licence](https://unsplash.com/license), not under the AGPL. The original shows part of a face at the left edge. The crop leaves it out on purpose, so keep it out.
 
-To work with it, put these files there: `dark-{960,1440,1904}` (ratio 1904:1185) and `light-{960,1440,1904}` (ratio 1904:972), each as `.avif` and `.jpg`. The frame is placed in percent of the photo, so a different crop needs new values in `style.css`.
+The files are `dark-{960,1440,1904}` (ratio 1904:1185) and `light-{960,1440,1904}` (ratio 1904:972) in `src/assets/photo/`. The frame is placed in percent of the photo, so a different crop needs new values in `style.css`.
 
 ## Container
 

@@ -33,6 +33,14 @@ Notes:
 - Open Peeps and Open Doodles are dedicated to the public domain (CC0 1.0).
   No attribution is required; the authors are named here as a courtesy.
 
+## Website
+
+The website (`apps/website`, not part of Studio) shows one photo that is **not** under an
+open licence: `apps/website/src/assets/photo` is an edit (cropped, toned) of a photo by
+Daimian Lewis, https://unsplash.com/photos/mytR3RPU9OI, used under the Unsplash
+License (https://unsplash.com/license). If you reuse it, that licence applies, not
+the AGPL.
+
 ## Bundled in the app, without files of their own
 
 | Work                                                                                      | Licence                      | Source                                       |

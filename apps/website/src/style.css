@@ -128,7 +128,7 @@ a {
   line-height: 1.35;
   text-wrap: pretty;
 }
-/* The photo sits in a box of fixed ratio. Only that keeps the frame, placed in %, on the person. */
+/* The photo sits in a box of fixed ratio. Only that keeps the frame, placed in %, on the fist. */
 .photo {
   position: absolute;
   top: 0;
@@ -200,7 +200,7 @@ a {
   .hero--dark .photo {
     transform: translate(-50%, -150px);
   }
-  /* The protest sign is behind the wordmark here: darken the top so it stays readable. */
+  /* The windows of the building are behind the wordmark here: darken the top so it stays readable. */
   .hero--dark .photo::after {
     content: '';
     position: absolute;
@@ -216,11 +216,12 @@ a {
     transform: translate(-50%, -116px);
   }
   .hero--dark .photo::after {
-    content: none;
+    top: 116px;
+    background: linear-gradient(rgb(10 10 10 / 50%) 45%, transparent);
   }
 }
 
-/* Light hero: the claim on white, the photo grows out of the sky */
+/* Light hero: the claim on white, the photo grows out of the white */
 .hero--light .text {
   position: relative;
   z-index: 1;
@@ -242,9 +243,9 @@ a {
 }
 .hero--light .frame {
   left: 38.1%;
-  top: 45.6%;
+  top: 28.5%;
   width: 25%;
-  height: 47.4%;
+  height: 46.6%;
 }
 
 /* Four points */

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 
 import { defineConfig, type Plugin } from 'vite';
 
@@ -22,12 +20,9 @@ function page(): Plugin {
     name: 'ggraphic-website-page',
     transformIndexHtml: {
       order: 'pre',
-      handler(html, { server }) {
-        const photo = path.resolve(import.meta.dirname, `src/assets/photo/${HERO}-1904.jpg`);
-        const withPhoto = existsSync(photo);
-        if (!withPhoto && !server) this.warn('hero photo missing, building without it (README.md)');
+      handler(html) {
         return fill(
-          fill(html, '<!--hero-->', heroHtml(HERO, withPhoto)),
+          fill(html, '<!--hero-->', heroHtml(HERO)),
           '<!--template-count-->',
           String(OPEN_TEMPLATES.length)
         );

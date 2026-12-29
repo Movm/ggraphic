@@ -13,12 +13,12 @@ const WIDTHS = [960, 1440, 1904];
 const srcset = (variant: HeroVariant, ext: string) =>
   WIDTHS.map((w) => `/src/assets/photo/${variant}-${w}.${ext} ${w}w`).join(', ');
 
-/** Photo and frame share one box of fixed ratio: the frame is placed in % and must stay on the person. */
+/** Photo and frame share one box of fixed ratio: the frame is placed in % and must stay on the fist. */
 const photoHtml = (variant: HeroVariant) => `
         <div class="photo">
           <picture>
             <source type="image/avif" srcset="${srcset(variant, 'avif')}" sizes="${PHOTO[variant].sizes}" />
-            <img src="/src/assets/photo/${variant}-1904.jpg" srcset="${srcset(variant, 'jpg')}" sizes="${PHOTO[variant].sizes}" width="1904" height="${PHOTO[variant].height}" fetchpriority="high" alt="Demonstration in Köln: Ein junger Mann mit Maske reckt die Faust, links ein Schild mit der Aufschrift Power 2 the People" />
+            <img src="/src/assets/photo/${variant}-1904.jpg" srcset="${srcset(variant, 'jpg')}" sizes="${PHOTO[variant].sizes}" width="1904" height="${PHOTO[variant].height}" fetchpriority="high" alt="Protest: Mehrere Menschen recken die Faust in die Höhe, scharf im Vordergrund eine Faust in einer Jeansjacke" />
           </picture>
           <span class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         </div>`;
@@ -38,14 +38,16 @@ const CLAIM = `
           </div>
         </div>`;
 
-export function heroHtml(variant: HeroVariant, withPhoto: boolean): string {
-  const photo = withPhoto ? photoHtml(variant) : '';
+export function heroHtml(variant: HeroVariant): string {
+  const photo = photoHtml(variant);
   if (variant === 'dark') {
     return `<section class="hero hero--dark">${photo}${TOP}${CLAIM}
       </section>`;
   }
   return `<section class="hero hero--light">
         <div class="text">${TOP}${CLAIM}
-        </div>${photo ? `\n        <div class="stage">${photo}\n        </div>` : ''}
+        </div>
+        <div class="stage">${photo}
+        </div>
       </section>`;
 }
