@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Font, colours and spacing, shared by the pages and the demo. */
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+
+:root {
+  --ink: #0a0a0a;
+  --paper: #ffffff;
+  --mist: #f2f2f2;
+  --grey: #6b6b6b; /* second half of titles, captions */
+  --grey-strong: #4a4a4a; /* body text of the four points */
+  --pink: #ff3d96; /* act, select, emphasise; never a text colour */
+  --pink-hover: #ff70b1;
+
+  --font: 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --gutter: clamp(20px, 2.8vw, 40px);
+  --section: clamp(80px, 10vw, 152px);
+  --block: clamp(32px, 3.4vw, 48px);
+}

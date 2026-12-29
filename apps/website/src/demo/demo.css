@@ -1,0 +1,116 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/*
+ * The demo page. It does not load style.css: that file's element rules are unlayered and would
+ * win over the editor's own.
+ */
+@import '../tokens.css';
+
+/* The editor in the look of the website. */
+:root {
+  --editor-accent: var(--pink);
+  --editor-active-fg: var(--ink);
+  --editor-active-bg: var(--mist);
+  --editor-active-soft: var(--mist);
+  --editor-secondary-fg: var(--ink);
+  --editor-icon-button-fg: var(--ink);
+  --editor-primary-preview: var(--ink);
+  --editor-green-deep: var(--ink);
+  --editor-stack-back: #bdbdbd;
+  --editor-stack-mid: #d9d9d9;
+  --editor-menubar-gradient: linear-gradient(var(--ink), var(--ink));
+  --editor-canvas-bg: #f0f0f0;
+  --primary-50: var(--mist);
+  --primary-100: #e5e5e5;
+  --primary-200: #d9d9d9;
+  --primary-300: #bdbdbd;
+  --primary-400: var(--grey);
+  --primary-500: var(--ink);
+  --primary-600: var(--ink);
+  --primary-700: var(--ink);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--font);
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 clamp(12px, 1.5vw, 24px);
+}
+.bar a {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.bar a:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.bar .wordmark {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.bar h1 {
+  margin: 0;
+  color: var(--grey);
+  font-size: 18px;
+  font-weight: 400;
+}
+.bar p {
+  margin: 0 0 0 auto;
+  color: var(--grey-strong);
+}
+.bar .go {
+  margin-left: 12px;
+  padding: 0 20px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 600;
+}
+.bar .go:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+main > p,
+noscript p {
+  position: absolute;
+  inset: 40% 24px auto;
+  margin: 0;
+  text-align: center;
+}
+#editor {
+  height: 100%;
+}
+
+@media (max-width: 760px) {
+  .bar {
+    min-height: 52px;
+  }
+  .bar p {
+    display: none;
+  }
+  .bar .go {
+    margin-left: auto;
+  }
+}
