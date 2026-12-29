@@ -68,6 +68,7 @@ describe('fontFamilies', () => {
     ],
     ['Times New Roman,serif', ['Times New Roman', 'serif']],
     ['"a,b", c', ['a,b', 'c']],
+    ["Bob's Font, 'x', y", ["Bob's Font", 'x', 'y']],
     ['', []],
   ])('%s', (list, expected) => {
     expect(fontFamilies(list)).toEqual(expected);
