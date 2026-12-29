@@ -1,5 +1,12 @@
 # @ggraphic/schema
 
+## 0.1.0-alpha.8
+
+### Patch Changes
+
+- 102c61c: A crafted SVG or font list can no longer freeze the export: the SVG type check, the CSS scoping of inlined SVGs and the font family parser now take linear time. `@ggraphic/schema` exports `startsWithSvgRoot`.
+- d94f8ed: The npm page of every package now has a description, keywords and links to the website and the issue tracker.
+
 ## 0.1.0-alpha.7
 
 ### Minor Changes

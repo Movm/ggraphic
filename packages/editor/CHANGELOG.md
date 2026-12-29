@@ -1,5 +1,23 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.42
+
+### Patch Changes
+
+- 7d77796: Three fixes that bring the editor in line with Konva 10.9 and later:
+
+  - Letter spacing is measured per grapheme, as Konva draws it. A flag, a joined emoji or a letter with a combining accent counted as several characters, so spaced text with them was measured too wide (or too narrow with negative spacing) and could wrap at the wrong place.
+  - Rotating with Shift uses Konva's own 15° steps. The rotation no longer snaps to a 15° step once more after Shift is released.
+  - Deleting an icon while it is being dragged no longer leaves its position behind in the document.
+
+- 102c61c: A crafted SVG or font list can no longer freeze the export: the SVG type check, the CSS scoping of inlined SVGs and the font family parser now take linear time. `@ggraphic/schema` exports `startsWithSvgRoot`.
+- d94f8ed: The npm page of every package now has a description, keywords and links to the website and the issue tracker.
+- Updated dependencies [102c61c]
+- Updated dependencies [d94f8ed]
+  - @ggraphic/schema@0.1.0-alpha.8
+  - @ggraphic/core@0.1.0-alpha.10
+  - @ggraphic/editor-chrome@0.1.0-alpha.2
+
 ## 0.1.0-alpha.41
 
 ### Minor Changes

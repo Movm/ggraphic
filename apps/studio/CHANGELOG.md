@@ -1,5 +1,22 @@
 # @ggraphic/studio
 
+## 0.1.0-alpha.42
+
+### Minor Changes
+
+- 6494b45: `ORG_STORAGE_MAX_BYTES` limits how much storage the uploads, logos and fonts of one organisation may take together. There is no limit unless you set it; Studio warns at start when registration is open without one.
+
+### Patch Changes
+
+- Updated dependencies [7d77796]
+- Updated dependencies [102c61c]
+- Updated dependencies [d94f8ed]
+  - @ggraphic/editor@0.1.0-alpha.42
+  - @ggraphic/schema@0.1.0-alpha.8
+  - @ggraphic/core@0.1.0-alpha.10
+  - @ggraphic/templates-open@0.1.0-alpha.2
+  - @ggraphic/ui@0.1.0-alpha.3
+
 ## 0.1.0-alpha.41
 
 ### Patch Changes
