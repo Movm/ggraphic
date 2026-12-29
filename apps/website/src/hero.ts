@@ -33,7 +33,7 @@ const CLAIM = `
         <div class="claim">
           <h1 lang="en">Good graphics<br />for good people.</h1>
           <div class="intro">
-            <p>Der offene Design&#8209;Editor für Vereine, Initiativen und Kampagnen. Wie Canva, nur auf deinem eigenen Server.</p>
+            <p>Der offene Design&#8209;Editor für Vereine, Initiativen und Kampagnen. Im Browser, auf deinem eigenen Server.</p>
             <a class="cta" href="#loslegen">Loslegen</a>
           </div>
         </div>`;
