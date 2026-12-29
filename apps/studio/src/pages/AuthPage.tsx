@@ -13,11 +13,12 @@ import {
   Wordmark,
 } from '@ggraphic/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 
-import { api, type Session } from '../api/client';
+import { api, ApiError, type Session } from '../api/client';
 import { authErrorText } from '../ui/errorText';
 import { SESSION_QUERY_KEY } from '../session/SessionContext';
+import { setupTokenIn } from '../session/setupLink';
 
 export type AuthMode = 'setup' | 'login' | 'register';
 
@@ -28,7 +29,7 @@ const TITLES: Record<AuthMode, string> = {
 };
 
 const SUBMIT: Record<AuthMode, string> = {
-  setup: 'Create the admin account',
+  setup: 'Create account',
   login: 'Log in',
   register: 'Create account',
 };
@@ -46,10 +47,13 @@ export interface Credentials {
 /** The email/name/password form. `onSubmit` throws to show an error. */
 export function CredentialsForm({
   mode,
+  linkToken = null,
   submitLabel,
   onSubmit,
 }: {
   mode: AuthMode;
+  /** The token of an opened setup link; without one, setup asks for the link. */
+  linkToken?: string | null;
   submitLabel?: string;
   onSubmit: (credentials: Credentials) => Promise<unknown>;
 }) {
@@ -67,7 +71,7 @@ export function CredentialsForm({
     setBusy(true);
     setError(null);
     try {
-      await onSubmit({ email, displayName, password, setupToken });
+      await onSubmit({ email, displayName, password, setupToken: linkToken ?? setupToken });
     } catch (err) {
       setError(authErrorText(err));
       setBusy(false);
@@ -76,16 +80,15 @@ export function CredentialsForm({
 
   return (
     <form className="studio-auth__form" onSubmit={(e) => void submit(e)} aria-busy={busy}>
-      {mode === 'setup' ? (
+      {mode === 'setup' && !linkToken ? (
         <TextField
-          label="Setup token"
+          label="Setup link"
           required
           autoComplete="off"
           spellCheck={false}
-          maxLength={200}
           value={setupToken}
-          hint="Printed in the server log at the first start (docker compose logs studio), or the SETUP_TOKEN you set."
-          onChange={(e) => setSetupToken(e.target.value.trim())}
+          hint="Run docker compose logs studio and paste the link it shows, or enter the SETUP_TOKEN you set."
+          onChange={(e) => setSetupToken(setupTokenIn(e.target.value) ?? e.target.value.trim())}
         />
       ) : null}
       <TextField
@@ -143,10 +146,35 @@ export function StudioAuthLayout({ children }: { children: ReactNode }) {
 export function AuthPage({ session }: { session: Session }) {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<AuthMode>(session.setupRequired ? 'setup' : 'login');
+  const [linkToken, setLinkToken] = useState(() => setupTokenIn(window.location.hash));
   const done = (next: Session) => queryClient.setQueryData(SESSION_QUERY_KEY, next);
 
+  useEffect(() => {
+    // Take the token out of the address bar and the history. The event covers a setup link
+    // opened in a tab that already shows this page: only the fragment changes, nothing reloads.
+    const readLink = () => {
+      const token = setupTokenIn(window.location.hash);
+      if (!token) return;
+      setLinkToken(token);
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    };
+    readLink();
+    window.addEventListener('hashchange', readLink);
+    return () => window.removeEventListener('hashchange', readLink);
+  }, []);
+
+  const setup = async (c: Credentials) => {
+    try {
+      done(await api.setup(c));
+    } catch (err) {
+      // An outdated link: ask for the current one.
+      if (err instanceof ApiError && err.code === 'setup_token_invalid') setLinkToken(null);
+      throw err;
+    }
+  };
+
   const submit = async (c: Credentials) => {
-    if (mode === 'setup') done(await api.setup(c));
+    if (mode === 'setup') await setup(c);
     // The token field is only filled in setup mode; register sends no token.
     else if (mode === 'register') {
       done(
@@ -160,11 +188,10 @@ export function AuthPage({ session }: { session: Session }) {
       <h1 className="studio-auth__title">{TITLES[mode]}</h1>
       {mode === 'setup' ? (
         <p className="studio-muted">
-          This instance has no accounts yet. The account you create now becomes the instance admin
-          and owns every existing project.
+          Create your account. It is the first one here, so it manages this Studio.
         </p>
       ) : null}
-      <CredentialsForm key={mode} mode={mode} onSubmit={submit} />
+      <CredentialsForm key={mode} mode={mode} linkToken={linkToken} onSubmit={submit} />
       {mode !== 'setup' && session.registrationOpen ? (
         <p className="studio-auth__switch">
           {mode === 'login' ? 'No account yet? ' : 'Already have an account? '}

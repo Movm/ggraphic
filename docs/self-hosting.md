@@ -2,7 +2,7 @@
 
 ggraphic Studio is the hostable design app: organisations with their own projects and brand pack, image uploads and optional AI text drafts. It runs on your own machine or server with Docker Compose. There is no hosted service and no billing; every instance brings its own AI key if it wants AI at all.
 
-> **First run needs the setup token.** On an empty instance Studio prints a one-time setup token to its log at start (`docker compose logs studio`); the admin account can only be created with it. Set `SETUP_TOKEN` in `.env` instead to choose it yourself. The compose file binds Studio to `127.0.0.1`; see [Security](#security) before exposing it.
+> **The first account needs the setup link.** On an empty instance Studio prints a link to its log at start (`docker compose logs studio`); only someone who has it can create the first account. The compose file binds Studio to `127.0.0.1`; see [Security](#security) before exposing it.
 
 ## Requirements
 
@@ -12,20 +12,31 @@ ggraphic Studio is the hostable design app: organisations with their own project
 
 ## Install and start
 
-Studio is published as a container image, `ghcr.io/movm/ggraphic-studio`, for linux/amd64 and linux/arm64. You need two files from this repository, not a clone:
+Studio is published as a container image, `ghcr.io/movm/ggraphic-studio`, for linux/amd64 and linux/arm64. You need one file from this repository, not a clone:
 
 ```bash
 mkdir ggraphic-studio && cd ggraphic-studio
 curl -fsSLO https://raw.githubusercontent.com/Movm/ggraphic/main/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/Movm/ggraphic/main/.env.example -o .env
-# Set at least POSTGRES_PASSWORD (URL-safe), e.g.:
-sed -i.bak "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env && rm .env.bak
-docker compose up -d
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+docker compose up -d --wait
+docker compose logs studio
 ```
+
+The last command shows a link such as `http://localhost:8080/#setup=…`. Open it and create your account; it becomes the instance admin.
+
+### Without a login, on your own computer
+
+Add `LOGIN_REQUIRED=false` to `.env`, run `docker compose up -d --wait` and open <http://localhost:8080>: no link, no account, no password. Studio then answers only requests addressed to `localhost` and refuses those that came through a proxy.
+
+- Anyone who can use this computer can open your projects. Never use this setting on a server, and keep the `127.0.0.1` binding of the compose file: a client that reaches the port directly can claim to be `localhost`.
+- To add a login later, remove the line, run `docker compose up -d` and open the setup link in the log. Your projects stay and belong to the account you create.
+- It cannot be combined with `ALLOW_REGISTRATION=true` or `TRUST_PROXY`.
+
+### Version and data
 
 Compose pulls `latest` by default. To stay on one version, set `STUDIO_VERSION` in `.env` (e.g. `0.1.0-alpha.1`); the published versions are listed on the [package page](https://github.com/Movm/ggraphic/pkgs/container/ggraphic-studio).
 
-Read the setup token with `docker compose logs studio`, open <http://localhost:8080> and create the admin account with it. The token works once and is not printed again; if you lose it before setup, restart Studio for a new one. Check the state with `docker compose ps` and `curl http://localhost:8080/healthz` (answers `{"status":"ok"}` when the database is reachable). Logs: `docker compose logs -f studio`.
+The setup link works once. A restart before setup prints a new one, and only the newest works. If Studio has its own address, put that in place of `http://localhost:8080`. To choose the token yourself, set `SETUP_TOKEN` in `.env`; Studio then prints no link and the setup page asks for the token. Check the state with `docker compose ps` and `curl http://localhost:8080/healthz` (answers `{"status":"ok"}` when the database is reachable). Logs: `docker compose logs -f studio`.
 
 The database schema is created and upgraded automatically when Studio starts.
 
@@ -52,7 +63,7 @@ The build is tagged `ggraphic-studio:local`, not with the published name, so a l
 
 ## Configuration
 
-All settings are environment variables in `.env`; `.env.example` documents each one. After changing `.env`, apply it with `docker compose up -d`.
+All settings are environment variables in `.env`; [`.env.example`](../.env.example) documents each one. Add the lines you need. After changing `.env`, apply it with `docker compose up -d`.
 
 ### Accounts and organisations
 
@@ -187,7 +198,8 @@ Postgres major versions (e.g. 17 to 18) are not upgraded in place: dump, switch 
 
 ## Security
 
-- **First-run setup is gated by a token** printed once at start (or `SETUP_TOKEN`). It is compared in constant time and becomes invalid with the first account.
+- **First-run setup is gated by a token** in the setup link printed at start (or `SETUP_TOKEN`). It sits in the URL fragment, which browsers do not send, so it stays out of proxy logs. It is compared in constant time and becomes invalid with the first account.
+- **No login** (`LOGIN_REQUIRED=false`) is only for one person on their own computer, see [above](#without-a-login-on-your-own-computer).
 - **TLS in front.** To share an instance, keep the `127.0.0.1` binding and put a TLS-terminating reverse proxy (Caddy, nginx, Traefik) in front. Set `TRUST_PROXY` to the proxy's hop count or addresses (e.g. `1`, or `loopback,172.16.0.0/12`) so login rate limits see client addresses, not the proxy's; `true` is refused, and Studio logs a warning once when it sees `X-Forwarded-For` while `TRUST_PROXY` is off.
 - **Sessions** are server-side rows in Postgres; the browser holds a random token in an `HttpOnly`, `SameSite=Lax`, `Secure` cookie (`__Host-studio_session`) and the database only its SHA-256. Passwords are hashed with argon2id. `COOKIE_SECURE=false` is refused on a non-loopback `HOST` (as in the container) unless `ALLOW_INSECURE_COOKIE=1` is set, and Studio then prints a warning at every start.
 - **CSRF:** every state-changing request needs the session's CSRF token in `X-CSRF-Token`; requests a browser marks as cross-site are refused; the login endpoints accept JSON only.

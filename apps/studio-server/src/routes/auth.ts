@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { count, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { type Request, type Response, Router } from 'express';
 import { clientKey } from '../auth/clientKey.ts';
 import type { SessionCookie } from '../auth/cookies.ts';
+import { ensureLocalAccount, passwordlessAccount, setupPending } from '../auth/localUser.ts';
 import { requireSession, sessionOf } from '../auth/middleware.ts';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../auth/passwords.ts';
 import { FixedWindowLimiter } from '../auth/rateLimit.ts';
@@ -88,15 +89,11 @@ export function authRouter(
   let setupToken = config.setupToken;
   const maxAge = (expiresAt: Date) => Math.floor((expiresAt.getTime() - Date.now()) / 1000);
 
-  async function instanceIsEmpty(tx: Tx = db): Promise<boolean> {
-    const [row] = await tx.select({ n: count() }).from(accounts);
-    return (row?.n ?? 0) === 0;
-  }
-
   async function state(session: LoadedSession | null): Promise<SessionState> {
     return {
-      setupRequired: session ? false : await instanceIsEmpty(),
+      setupRequired: session ? false : await setupPending(db),
       registrationOpen: config.allowRegistration,
+      loginRequired: config.loginRequired,
       account: session?.account ?? null,
       csrfToken: session?.csrfToken ?? null,
       organisations: session ? await organisationsOf(db, session.account.id) : [],
@@ -122,6 +119,16 @@ export function authRouter(
 
   router.get('/session', async (_req, res) => {
     const session = sessionOf(res);
+    if (!session && !config.loginRequired) {
+      await deleteExpiredSessions(db);
+      const account = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(${SETUP_LOCK_KEY})`);
+        return ensureLocalAccount(tx);
+      });
+      await ensurePersonalOrganisation(db, account);
+      res.set('Cache-Control', 'no-store').json(await stateFor(res, account.id));
+      return;
+    }
     // An account that lost its last membership gets an organisation back.
     if (session) await ensurePersonalOrganisation(db, session.account);
     res.set('Cache-Control', 'no-store').json(await state(session));
@@ -131,17 +138,27 @@ export function authRouter(
     limitIp(req, res);
     const { setupToken: sent, ...body } = parseOr400(setupBody, req.body);
     // Cheap checks first: nothing is hashed for a request that cannot succeed.
-    if (!(await instanceIsEmpty())) throw alreadySetUp();
+    if (!(await setupPending(db))) throw alreadySetUp();
     if (!setupToken || !safeEqual(sent, setupToken)) {
       throw new HttpError(403, {
         error: 'setup_token_invalid',
-        message: 'Enter the setup token from the server log (or SETUP_TOKEN).',
+        message: 'Open the setup link from the server log (or enter your SETUP_TOKEN).',
       });
     }
     const passwordHash = await hashPassword(body.password);
     const accountId = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(${SETUP_LOCK_KEY})`);
-      if (!(await instanceIsEmpty(tx)) || !setupToken) return null;
+      if (!(await setupPending(tx)) || !setupToken) return null;
+      // Used without a login so far: that account, with all its projects, gets the password.
+      const local = await passwordlessAccount(tx);
+      if (local) {
+        await tx
+          .update(accounts)
+          .set({ ...body, passwordHash })
+          .where(eq(accounts.id, local));
+        setupToken = null;
+        return local;
+      }
       const [account] = await tx
         .insert(accounts)
         .values({ ...body, passwordHash, isInstanceAdmin: true })

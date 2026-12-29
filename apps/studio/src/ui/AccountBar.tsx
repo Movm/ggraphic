@@ -41,7 +41,9 @@ export function AccountBar() {
       ? [{ label: 'Brand', onSelect: () => navigate(BRAND_PATH) }]
       : []),
     { label: 'Licences', onSelect: () => navigate(LICENSES_PATH) },
-    { label: 'Log out', onSelect: () => void logout() },
+    ...(session.loginRequired === false
+      ? []
+      : [{ label: 'Log out', onSelect: () => void logout() }]),
   ];
 
   return (

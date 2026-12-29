@@ -56,6 +56,7 @@ const anonymous = (over: Partial<Session> = {}): Session => ({
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  window.history.replaceState(null, '', '/');
 });
 
 // jsdom has no layout or colours: contrast is measured by the kit's token review instead.
@@ -75,7 +76,52 @@ describe('AuthPage', () => {
     expect(await axe(container, axeOptions)).toHaveNoViolations();
   });
 
-  it('sets up the first account on an empty instance', async () => {
+  it('needs only email, name and password after a setup link', async () => {
+    window.history.replaceState(null, '', '/#setup=link-token');
+    const calls = stubServer((method, url) =>
+      method === 'POST' && url === '/api/auth/setup' ? json(201, anonymous()) : undefined
+    );
+    const user = userEvent.setup();
+    renderWith(<AuthPage session={anonymous({ setupRequired: true })} />);
+    expect(screen.queryByLabelText('Setup link')).toBeNull();
+    expect(window.location.href).not.toContain('link-token');
+    await user.type(screen.getByLabelText('Email'), 'admin@example.org');
+    await user.type(screen.getByLabelText('Name'), 'Admin');
+    await user.type(screen.getByLabelText('Password'), 'long enough password');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.url === '/api/auth/setup')?.body).toMatchObject({
+        setupToken: 'link-token',
+      })
+    );
+  });
+
+  it('takes a setup link opened in a tab that already shows the page', async () => {
+    renderWith(<AuthPage session={anonymous({ setupRequired: true })} />);
+    expect(screen.getByLabelText('Setup link')).toBeInTheDocument();
+    window.location.hash = '#setup=link-token';
+    await waitFor(() => expect(screen.queryByLabelText('Setup link')).toBeNull());
+    expect(window.location.hash).toBe('');
+  });
+
+  it('asks for the current link when the opened one is outdated, and keeps the entries', async () => {
+    window.history.replaceState(null, '', '/#setup=old-token');
+    stubServer(() => json(403, { error: 'setup_token_invalid', message: 'raw' }));
+    const user = userEvent.setup();
+    renderWith(<AuthPage session={anonymous({ setupRequired: true })} />);
+    await user.type(screen.getByLabelText('Email'), 'admin@example.org');
+    await user.type(screen.getByLabelText('Name'), 'Admin');
+    await user.type(screen.getByLabelText('Password'), 'long enough password');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not valid/i);
+    expect(screen.getByLabelText('Setup link')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveValue('admin@example.org');
+  });
+
+  it.each([
+    ['the whole link', 'http://localhost:8080/#setup=printed-token'],
+    ['the bare token', 'printed-token'],
+  ])('sets up the first account with %s pasted into the form', async (_name, pasted) => {
     const calls = stubServer((method, url) =>
       method === 'POST' && url === '/api/auth/setup'
         ? json(201, { ...anonymous(), csrfToken: 't', account: null })
@@ -84,11 +130,12 @@ describe('AuthPage', () => {
     const user = userEvent.setup();
     renderWith(<AuthPage session={anonymous({ setupRequired: true })} />);
     expect(screen.getByRole('heading', { name: 'Set up ggraphic Studio' })).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Setup token'), 'printed-token');
+    await user.click(screen.getByLabelText('Setup link'));
+    await user.paste(pasted);
     await user.type(screen.getByLabelText('Email'), 'admin@example.org');
     await user.type(screen.getByLabelText('Name'), 'Admin');
     await user.type(screen.getByLabelText('Password'), 'long enough password');
-    await user.click(screen.getByRole('button', { name: 'Create the admin account' }));
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() => expect(calls.some((c) => c.url === '/api/auth/setup')).toBe(true));
     expect(calls.find((c) => c.url === '/api/auth/setup')!.body).toEqual({
       email: 'admin@example.org',

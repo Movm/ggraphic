@@ -181,6 +181,8 @@ export const sessionStateSchema = z.object({
   /** True while the instance has no account: the next visitor sets it up. */
   setupRequired: z.boolean(),
   registrationOpen: z.boolean(),
+  /** False: Studio runs without a login, so there is nothing to log out of. */
+  loginRequired: z.boolean(),
   account: accountSchema.nullable(),
   /** Send as X-CSRF-Token on every non-GET request. */
   csrfToken: z.string().nullable(),

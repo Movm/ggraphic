@@ -34,10 +34,15 @@ and pages, not a migration.
 
 - **First run:** while `accounts` is empty, `POST /api/auth/setup` creates the first account,
   marks it instance admin and makes it owner of the default organisation. It requires the
-  setup token: `SETUP_TOKEN`, or a random token the server prints once at start when the
-  instance has no account. The route checks for an existing account and the token
+  setup token: `SETUP_TOKEN`, or a random token the server prints at start, as a link
+  (`/#setup=<token>`), when the instance has no account. The route checks for an existing account and the token
   (constant time) before hashing anything; the insert runs under an advisory lock and
   re-checks the table, and the token is cleared in that transaction.
+- **Without a login** (`LOGIN_REQUIRED=false`, one person on their own computer):
+  `GET /api/auth/session` starts a session for the oldest instance admin, or creates a local
+  account with no password. Requests not addressed to localhost, or carrying proxy headers,
+  get `403 local_only`. While no account has a password, setup stays open; it then gives the
+  local account its email and password instead of creating another one.
 - **Afterwards:** `POST /api/auth/register` works only with `ALLOW_REGISTRATION=true`
   (default `false`) and gives the new account its own organisation. Otherwise there is
   no way to create a second account: set `ALLOW_REGISTRATION=true` for as long as it takes.

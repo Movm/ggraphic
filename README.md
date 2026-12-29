@@ -76,13 +76,11 @@ ggraphic Studio is the complete, self-hosted app built on these packages: projec
 ```bash
 mkdir ggraphic-studio && cd ggraphic-studio
 curl -fsSLO https://raw.githubusercontent.com/Movm/ggraphic/main/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/Movm/ggraphic/main/.env.example -o .env
-sed -i.bak "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env && rm .env.bak
-docker compose up -d
-docker compose logs studio   # the one-time setup token for the admin account
+printf "POSTGRES_PASSWORD=$(openssl rand -hex 24)\nLOGIN_REQUIRED=false\n" > .env
+docker compose up -d --wait
 ```
 
-Then open <http://localhost:8080>. Configuration, backups and upgrades are in [docs/self-hosting.md](./docs/self-hosting.md).
+Then open <http://localhost:8080>. This is Studio for you alone on your own computer, without a login. For a server, leave out `LOGIN_REQUIRED=false` and follow [docs/self-hosting.md](./docs/self-hosting.md), which also covers configuration, backups and upgrades.
 
 ## Packages
 

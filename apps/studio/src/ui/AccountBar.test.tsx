@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { type Role } from '../api/client';
-import { WithSession } from '../testing/session';
+import { LoggedInContext } from '../session/SessionContext';
+import { testSession, WithSession } from '../testing/session';
 import { AccountBar } from './AccountBar';
 
 function renderBar(role?: Role) {
@@ -50,6 +51,22 @@ describe('AccountBar', () => {
       'Licences',
       'Log out',
     ]);
+  });
+
+  it('has no Log out when Studio runs without a login', async () => {
+    const user = userEvent.setup();
+    const value = testSession();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <LoggedInContext.Provider
+          value={{ ...value, session: { ...value.session, loginRequired: false } }}
+        >
+          <AccountBar />
+        </LoggedInContext.Provider>
+      </QueryClientProvider>
+    );
+    await user.click(screen.getByRole('button', { name: /Account/ }));
+    expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull();
   });
 
   it('logs out through the API', async () => {

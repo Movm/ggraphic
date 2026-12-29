@@ -38,7 +38,7 @@ env:
 
 jobs:
   # The image as a self-hoster runs it: the compose file of this commit, a fresh database, the
-  # setup token from the log, then the first steps in a browser.
+  # setup link from the log, then the first steps in a browser.
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 40
