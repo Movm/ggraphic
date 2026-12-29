@@ -66,6 +66,10 @@ own `THIRD_PARTY_NOTICES`.
 - Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
 - Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont)
 
+The website (`apps/website`, not part of Studio) bundles Schibsted Grotesk from Fontsource under the same licence.
+
+- Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
+
 ## Licence texts
 
 ### Apache License 2.0 (Noto Emoji, Remix Icon)
