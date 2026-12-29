@@ -23,7 +23,7 @@ export const posterIn = (locale: keyof typeof TEXTS): GgraphicDocument => ({
     {
       configId: BLANK_PAGE_ID,
       state: {
-        backgroundColor: '#0a0a0a',
+        backgroundColor: '#0d1f12',
         userImageInstances: [
           {
             id: 'photo',
@@ -46,7 +46,7 @@ export const posterIn = (locale: keyof typeof TEXTS): GgraphicDocument => ({
             y: 980,
             width: 1080,
             height: 740,
-            fill: '#0a0a0a',
+            fill: '#0d1f12',
             rotation: 0,
             scaleX: 1,
             scaleY: 1,

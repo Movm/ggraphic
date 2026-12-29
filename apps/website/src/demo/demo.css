@@ -5,28 +5,45 @@
  */
 @import '../tokens.css';
 
-/* The editor in the look of the website. */
+/* The editor in the colours of the Studio (packages/ui/src/styles, editor-bridge.css). */
 :root {
-  --editor-accent: var(--pink);
-  --editor-active-fg: var(--ink);
-  --editor-active-bg: var(--mist);
-  --editor-active-soft: var(--mist);
-  --editor-secondary-fg: var(--ink);
-  --editor-icon-button-fg: var(--ink);
-  --editor-primary-preview: var(--ink);
-  --editor-green-deep: var(--ink);
-  --editor-stack-back: #bdbdbd;
-  --editor-stack-mid: #d9d9d9;
-  --editor-menubar-gradient: linear-gradient(var(--ink), var(--ink));
-  --editor-canvas-bg: #f0f0f0;
-  --primary-50: var(--mist);
-  --primary-100: #e5e5e5;
-  --primary-200: #d9d9d9;
-  --primary-300: #bdbdbd;
-  --primary-400: var(--grey);
-  --primary-500: var(--ink);
-  --primary-600: var(--ink);
-  --primary-700: var(--ink);
+  --wine: #3a0b1c;
+  --wine-soft: #6b1535;
+  --magenta: #d6146f;
+  --blush: #fbeaf1;
+
+  --editor-bg: #f8f1f4;
+  --editor-canvas-bg: #f8f1f4;
+  --editor-canvas-hover: #f3dce6;
+  --editor-surface-hover: var(--blush);
+  --editor-inset: #fdf1f6;
+  --editor-tile: var(--blush);
+  --editor-border: #f3dce6;
+  --editor-border-soft: #f3dce6;
+  --editor-border-strong: #9a6a7c;
+  --editor-text: var(--wine);
+  --editor-text-secondary: var(--wine-soft);
+  --editor-text-muted: #7f5366;
+  --editor-placeholder: #7f5366;
+  --editor-accent: var(--magenta);
+  --editor-active-fg: var(--magenta);
+  --editor-active-bg: var(--blush);
+  --editor-active-soft: #fdf1f6;
+  --editor-secondary-fg: var(--wine-soft);
+  --editor-icon-button-fg: var(--magenta);
+  --editor-primary-preview: var(--magenta);
+  --editor-green-deep: var(--magenta);
+  --editor-stack-back: #ff8fc3;
+  --editor-stack-mid: #f3dce6;
+  --editor-menubar-gradient: linear-gradient(90deg, var(--wine), #4a0f24 55%, var(--magenta));
+  --primary-50: #fbf1f4;
+  --primary-100: #f5dde5;
+  --primary-200: #ebbacb;
+  --primary-300: #db8ca6;
+  --primary-400: #c25a7e;
+  --primary-500: #9e3358;
+  --primary-600: #6b1632;
+  --primary-700: #5a122a;
 }
 
 body {
