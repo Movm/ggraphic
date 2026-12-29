@@ -318,14 +318,17 @@ export function createPageActions(
         };
       });
     },
-    updateIcon: (id: string, partial: Partial<IconState>) =>
+    updateIcon: (id: string, partial: Partial<IconState>) => {
+      // A drag that a delete interrupts still reports its end; the icon must stay deleted.
+      if (!getState().selectedIcons.includes(id)) return;
       commit(
         (prev) => ({
           ...prev,
           iconStates: { ...prev.iconStates, [id]: { ...prev.iconStates[id]!, ...partial } },
         }),
         true
-      ),
+      );
+    },
 
     // ── Emoji and other catalogue graphics ───────────────────────────────────
     addAsset: (assetId: string, options?: ElementPlacement) => {

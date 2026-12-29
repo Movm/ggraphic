@@ -22,10 +22,17 @@ function harness(initial: IconTestState) {
     state = typeof partial === 'function' ? partial(state) : { ...state, ...partial };
   };
   const saveToHistory = vi.fn();
-  const actions = createIconActions(() => state, setState, saveToHistory, vi.fn(), 1080, 1080, {
-    defaultColor: '#123456',
-  });
-  return { actions, current: () => state, saveToHistory };
+  const debouncedSaveToHistory = vi.fn();
+  const actions = createIconActions(
+    () => state,
+    setState,
+    saveToHistory,
+    debouncedSaveToHistory,
+    1080,
+    1080,
+    { defaultColor: '#123456' }
+  );
+  return { actions, current: () => state, saveToHistory, debouncedSaveToHistory };
 }
 
 const at = (x: number, extra: Partial<IconState> = {}): IconState => ({
@@ -131,5 +138,33 @@ describe('toggleIcon for an icon already on the page', () => {
     expect(new Set(ids).size).toBe(2);
     expect(h.current().iconStates['tabler-sun']?.x).toBe(10);
     expect(h.current().iconStates[ids[1]!]?.iconId).toBe('tabler-sun');
+  });
+});
+
+describe('moving an icon that is no longer on the page', () => {
+  // Konva ends a running drag when the node is destroyed, so a delete during a drag is
+  // followed by the position update of the deleted icon.
+  it.each([
+    ['updateIcon', (a: ReturnType<typeof harness>['actions']) => a.updateIcon('icon-1', { x: 7 })],
+    [
+      'handleIconDragEnd',
+      (a: ReturnType<typeof harness>['actions']) => a.handleIconDragEnd('icon-1', 7, 7),
+    ],
+  ])('%s does not bring its state back', (_name, move) => {
+    const h = harness(threeSuns());
+    h.actions.toggleIcon('icon-1', false);
+    const deleted = h.current();
+    h.saveToHistory.mockClear();
+    move(h.actions);
+
+    expect(h.current()).toEqual(deleted);
+    expect(h.saveToHistory).not.toHaveBeenCalled();
+    expect(h.debouncedSaveToHistory).not.toHaveBeenCalled();
+  });
+
+  it('still places an icon on the page that has no stored state yet', () => {
+    const h = harness({ selectedIcons: ['tabler-sun'], iconStates: {} });
+    h.actions.updateIcon('tabler-sun', { x: 7, y: 8 });
+    expect(h.current().iconStates['tabler-sun']).toEqual({ x: 7, y: 8 });
   });
 });

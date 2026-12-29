@@ -156,3 +156,22 @@ describe('updateAdditionalText with a size set by hand', () => {
     expect(state().additionalTexts[0]).toHaveProperty('maxFontSize', 120);
   });
 });
+
+describe('updateIcon', () => {
+  const page = () =>
+    setup({ selectedIcons: ['sun'], iconStates: { sun: { x: 1, y: 1, scale: 1 } } } as never);
+
+  it('moves an icon on the page', () => {
+    const { actions, state } = page();
+    actions.updateIcon('sun', { x: 7 });
+    expect(state().iconStates).toEqual({ sun: { x: 7, y: 1, scale: 1 } });
+  });
+
+  it('does not bring back an icon deleted during a drag', () => {
+    const { actions, state } = page();
+    actions.toggleIcon('sun', false);
+    const deleted = state();
+    actions.updateIcon('sun', { x: 7, y: 7 });
+    expect(state()).toEqual(deleted);
+  });
+});

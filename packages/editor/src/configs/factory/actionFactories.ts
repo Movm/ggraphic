@@ -206,6 +206,8 @@ export function createIconActions<
       saveToHistory(getState());
     },
     updateIcon: (id: string, partial: Partial<IconState>) => {
+      // A drag that a delete interrupts still reports its end; the icon must stay deleted.
+      if (!getState().selectedIcons.includes(id)) return;
       setState((prev) => ({
         ...prev,
         iconStates: {
@@ -216,6 +218,7 @@ export function createIconActions<
       debouncedSaveToHistory(getState());
     },
     handleIconDragEnd: (id: string, x: number, y: number) => {
+      if (!getState().selectedIcons.includes(id)) return;
       setState((prev) => ({
         ...prev,
         iconStates: {
