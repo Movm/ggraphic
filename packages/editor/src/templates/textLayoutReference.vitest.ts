@@ -17,6 +17,7 @@ import type * as NapiCanvas from '@napi-rs/canvas';
 import { layoutRichTextBlock, type MeasureRun } from '@ggraphic/schema';
 import { describe, expect, it } from 'vitest';
 
+import { splitGraphemes } from '../utils/plainTextLayout.js';
 import { usesRichText } from '../utils/textRouting.js';
 import { konvaFontStyle, runFont } from '../utils/textUtils.js';
 import { TEMPLATE_GATE_ADAPTER as adapter } from './templateGeometry.js';
@@ -77,10 +78,10 @@ interface Sample {
 function referenceLines(s: Sample): number {
   const measure: MeasureRun = (text, style) => {
     const run = runFont(s.family, s.fontStyle, style, null, s.fontWeight);
-    // Konva adds the spacing after every code point; so does the rich layout's measure.
+    // Konva adds the spacing after every grapheme; so does the rich layout's measure.
     return (
       realWidth(text, run.fontFamily, run.fontStyle, s.size) +
-      s.letterSpacing * s.size * [...text].length
+      s.letterSpacing * s.size * splitGraphemes(text).length
     );
   };
   if (usesRichText({ text: s.text, width: s.width }, measure)) {
