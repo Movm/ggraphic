@@ -170,22 +170,48 @@ a {
   bottom: -8px;
 }
 
-/* Dark hero: the photo fills it, the claim sits at the bottom */
+/*
+ * Dark hero: as high as the window, so the claim and the button are visible without scrolling.
+ * The stage takes the room between header and claim. The photo hangs in it by its frame: the
+ * frame's lower edge (68.2% of the photo) always sits just above the claim.
+ */
 .hero--dark {
+  --gap: 20px;
+  --header: 84px;
   display: flex;
   flex-direction: column;
-  min-height: max(880px, 62.3vw);
+  min-height: min(100svh, max(880px, 62.3vw));
   padding: 0 var(--gutter) var(--gutter);
   background: var(--ink);
   color: #fff;
 }
-.hero--dark .claim {
-  margin-top: auto;
+.hero--dark .top {
+  z-index: 1;
+}
+/* Bright walls and windows can be behind the header: darken the top so it stays readable. */
+.hero--dark .top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--gutter)) -40px;
+  background: linear-gradient(rgb(10 10 10 / 60%) 45%, transparent);
 }
 .hero--dark .top a:hover {
   color: #d9d9d9;
 }
+.hero--dark .stage {
+  position: relative;
+  flex: 1;
+  /* The frame is 23.8% as high as a photo that just fills the width. */
+  min-height: max(140px, calc(23.8vw + var(--gap)));
+  margin: 0 calc(-1 * var(--gutter));
+}
 .hero--dark .photo {
+  /* Wide enough for the window, high enough to reach its top edge. 100% is the stage's height. */
+  --height: max(62.24vw, (100% + var(--header) - var(--gap)) / 0.682);
+  top: auto;
+  bottom: calc(var(--gap) - 0.318 * var(--height));
+  height: var(--height);
   aspect-ratio: 1904 / 1185;
 }
 .hero--dark .frame {
@@ -194,30 +220,32 @@ a {
   width: 25%;
   height: 38.2%;
 }
-
-/* Below 1180px the intro wraps under the claim: move the photo up so the frame stays clear. */
-@media (max-width: 1180px) {
-  .hero--dark .photo {
-    transform: translate(-50%, -150px);
-  }
-  /* The windows of the building are behind the wordmark here: darken the top so it stays readable. */
-  .hero--dark .photo::after {
-    content: '';
-    position: absolute;
-    top: 150px;
-    left: 0;
-    right: 0;
-    height: 110px;
-    background: linear-gradient(var(--ink) 45%, transparent);
-  }
+.hero--dark .claim h1 {
+  font-size: clamp(2.75rem, min(8vw, 14svh), 8.5rem);
 }
-@media (max-width: 700px) {
-  .hero--dark .photo {
-    transform: translate(-50%, -116px);
+
+/* Low windows, such as a phone on its side: claim and button next to each other. */
+@media (orientation: landscape) and (max-height: 760px) {
+  .hero--dark {
+    --gap: 12px;
+    --header: 60px;
   }
-  .hero--dark .photo::after {
-    top: 116px;
-    background: linear-gradient(rgb(10 10 10 / 50%) 45%, transparent);
+  .hero--dark .top {
+    padding: 8px 0;
+  }
+  .hero--dark .stage {
+    min-height: 120px;
+  }
+  .hero--dark .claim {
+    flex-wrap: nowrap;
+    gap: 32px;
+  }
+  .hero--dark .claim h1 {
+    flex-shrink: 0;
+  }
+  .hero--dark .intro {
+    flex-basis: 360px;
+    gap: 16px;
   }
 }
 

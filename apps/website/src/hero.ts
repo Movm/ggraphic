@@ -41,7 +41,9 @@ const CLAIM = `
 export function heroHtml(variant: HeroVariant): string {
   const photo = photoHtml(variant);
   if (variant === 'dark') {
-    return `<section class="hero hero--dark">${photo}${TOP}${CLAIM}
+    return `<section class="hero hero--dark">${TOP}
+        <div class="stage">${photo}
+        </div>${CLAIM}
       </section>`;
   }
   return `<section class="hero hero--light">
