@@ -16,3 +16,4 @@ export * from './document/migrations.js';
 export * from './document/verifyMigrations.js';
 export * from './template/templateFile.js';
 export * from './svg/sanitizeSvg.js';
+export * from './svg/svgRoot.js';

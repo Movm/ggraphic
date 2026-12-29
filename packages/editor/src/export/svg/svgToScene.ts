@@ -31,6 +31,7 @@
 import { IDENTITY, apply, invert, multiply } from '../scene/matrix.js';
 import { fontFamilies } from '../scene/recordingContext.js';
 import { BLANK } from '../scene/textLines.js';
+import { stripCssComments } from './scopeCss.js';
 import { parseSvgColor } from './svgColor.js';
 import {
   commandBounds,
@@ -244,7 +245,7 @@ function closingBrace(text: string, open: number): number {
  * business); any other at-rule is unsupported by name, and its rules are not applied.
  */
 function parseStyleSheet(css: string, unsupported: Set<string>, firstOrder: number): Rule[] {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const text = stripCssComments(css);
   const rules: Rule[] = [];
   let i = 0;
   while (i < text.length) {

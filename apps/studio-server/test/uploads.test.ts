@@ -32,6 +32,14 @@ describe('detectImageType', () => {
   });
 });
 
+describe('detectImageType on a crafted SVG head', () => {
+  it('gives up quickly on many comments without an <svg> root', () => {
+    const start = performance.now();
+    expect(detectImageType(text('<!---->'.repeat(22)))).toBeNull();
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+});
+
 describe('stored file names', () => {
   it('generates names that parse back', () => {
     const name = randomFileName('webp');

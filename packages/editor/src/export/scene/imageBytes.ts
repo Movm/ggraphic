@@ -16,7 +16,7 @@
  *
  * Every function answers a failure rather than throwing; the caller decides what that costs.
  */
-import { sanitizeSvg } from '@ggraphic/schema';
+import { sanitizeSvg, startsWithSvgRoot } from '@ggraphic/schema';
 
 import { svgText } from '../svg/svgImageScene.js';
 
@@ -344,9 +344,7 @@ function foreignSvg(markup: string, size: ImageSize): SourceOutcome {
 /** Whether fetched bytes are SVG text: by what the server said, or by how the text starts. */
 function isSvgText(bytes: Uint8Array, mime: string): boolean {
   if (mime.toLowerCase().includes('svg')) return true;
-  return /^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(
-    decodeText(bytes.subarray(0, 512))
-  );
+  return startsWithSvgRoot(decodeText(bytes.subarray(0, 512)));
 }
 
 async function reencoded(

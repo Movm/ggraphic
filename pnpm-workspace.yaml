@@ -6,3 +6,8 @@ packages:
 # install script only compiles when none matches, so it never needs to run here.
 allowBuilds:
   argon2: false
+
+# pptxgenjs 4.0.1 (the latest) asks for image-size ^1.2.1, whose parsers can loop forever
+# (fixed in 2.0.3). Its code never imports the package. Drop this once pptxgenjs moves on.
+overrides:
+  'pptxgenjs>image-size': ^2.0.3

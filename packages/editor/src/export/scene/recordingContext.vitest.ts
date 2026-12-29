@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { IDENTITY } from './matrix.js';
-import { RecordingContext } from './recordingContext.js';
+import { fontFamilies, RecordingContext } from './recordingContext.js';
 
 import type { PathCommand, SceneOp } from './types.js';
 
@@ -59,6 +59,27 @@ function sampleCurves(commands: PathCommand[], steps = 20): { x: number; y: numb
   }
   return points;
 }
+
+describe('fontFamilies', () => {
+  it.each([
+    [
+      `"PT Sans", 'Open Sans' , Arial , sans-serif`,
+      ['PT Sans', 'Open Sans', 'Arial', 'sans-serif'],
+    ],
+    ['Times New Roman,serif', ['Times New Roman', 'serif']],
+    ['"a,b", c', ['a,b', 'c']],
+    ["Bob's Font, 'x', y", ["Bob's Font", 'x', 'y']],
+    ['', []],
+  ])('%s', (list, expected) => {
+    expect(fontFamilies(list)).toEqual(expected);
+  });
+
+  it('stays fast on a long run of spaces inside a name', () => {
+    const start = performance.now();
+    fontFamilies(`a${' '.repeat(50_000)}b`);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
 
 describe('RecordingContext paths and paint', () => {
   it('records a filled rect with the current matrix and alpha', () => {
