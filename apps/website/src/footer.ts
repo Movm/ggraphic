@@ -12,6 +12,7 @@ export function footerHtml(page: 'start' | 'datenschutz'): string {
         <div class="foot-links">
           <nav aria-label="ggraphic">
             <a href="/#loslegen">Loslegen</a>
+            <a href="/demo/">Demo</a>
             <a href="https://github.com/Movm/ggraphic/blob/main/docs/self-hosting.md">Anleitung</a>
             <a href="https://github.com/Movm/ggraphic">GitHub</a>
           </nav>

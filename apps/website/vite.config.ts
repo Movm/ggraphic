@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import path from 'node:path';
+
+import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
 // The pack's source: its dist is not built in the workspace, and the count belongs in the HTML,
@@ -22,6 +25,8 @@ function page(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler(html, { path }) {
+        // The demo is the editor and a bar, without the footer.
+        if (path === '/demo/index.html') return html;
         if (path !== '/index.html') {
           return fill(html, '<!--footer-->', footerHtml('datenschutz'));
         }
@@ -36,8 +41,25 @@ function page(): Plugin {
   };
 }
 
+const packages = path.resolve(import.meta.dirname, '../../packages');
+
 export default defineConfig({
-  plugins: [page()],
-  build: { rollupOptions: { input: ['index.html', 'datenschutz/index.html'] } },
+  plugins: [react(), page()],
+  resolve: {
+    // These packages point `import` at a dist nobody builds in the workspace: read their source.
+    alias: [
+      { find: /^@ggraphic\/core$/, replacement: `${packages}/core/src/index.ts` },
+      { find: /^@ggraphic\/core\/ydoc$/, replacement: `${packages}/core/src/ydoc/index.ts` },
+      { find: /^@ggraphic\/core\/internal\/(.*)$/, replacement: `${packages}/core/src/$1.ts` },
+      { find: /^@ggraphic\/schema(\/.*)?$/, replacement: `${packages}/schema/src$1` },
+      { find: /^@ggraphic\/editor-chrome$/, replacement: `${packages}/editor-chrome/src/index.ts` },
+    ],
+    dedupe: ['react', 'react-dom'],
+  },
+  build: {
+    rollupOptions: { input: ['index.html', 'demo/index.html', 'datenschutz/index.html'] },
+    // The editor is one large chunk by design; only the demo loads it.
+    chunkSizeWarningLimit: 6000,
+  },
   server: { port: 5174 },
 });

@@ -26,7 +26,7 @@ const photoHtml = (variant: HeroVariant) => `
 const TOP = `
         <header class="top">
           <a class="wordmark" href="#start">ggraphic</a>
-          <nav aria-label="Hauptmenü"><a href="https://github.com/Movm/ggraphic">GitHub</a></nav>
+          <nav aria-label="Hauptmenü"><a href="/demo/">Demo</a><a href="https://github.com/Movm/ggraphic">GitHub</a></nav>
         </header>`;
 
 const CLAIM = `

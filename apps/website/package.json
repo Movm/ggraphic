@@ -2,21 +2,32 @@
   "name": "@ggraphic/website",
   "version": "0.0.0",
   "private": true,
-  "description": "The public start page of ggraphic: one static page, no framework",
+  "description": "The public website of ggraphic: static pages, and a demo with the real editor",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "editor:css": "pnpm --filter @ggraphic/editor build:css",
+    "dev": "pnpm editor:css && vite",
+    "build": "pnpm editor:css && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },
   "dependencies": {
-    "@fontsource-variable/schibsted-grotesk": "^6.0.1"
+    "@fontsource-variable/schibsted-grotesk": "^6.0.1",
+    "@fontsource/schibsted-grotesk": "^6.0.1",
+    "@ggraphic/core": "workspace:*",
+    "@ggraphic/editor": "workspace:*",
+    "konva": "^10.14.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-konva": "^19.3.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^6.0.3",
     "vite": "^8.4.4"
   }

@@ -19,6 +19,7 @@ import { blockElementIds, type LiftedBlock } from '../blocks/liftedBlock.js';
 import { type IconState } from '../configs/factory/baseTypes.js';
 import { type AdditionalText } from '../configs/types.js';
 import { type TextPreview } from '../hooks/useCanvasElementHandlers.js';
+import { messages } from '../i18n/catalogue.js';
 import { type AssetInstance, createAssetInstance } from '../utils/canvasAssets.js';
 import { type ExternalIconPayload } from '../utils/externalIcons.js';
 import { createInstanceId } from '../utils/duplicateElement.js';
@@ -69,21 +70,21 @@ function inkFor(background: string): string {
 /** `role` is the brand font the preset's family stands for: a new text follows it from the start. */
 const TEXT_PRESETS = {
   header: {
-    text: 'Headline',
+    text: () => messages().sidebar.text.defaultHeader,
     size: 88,
     font: headlineFont,
     role: 'headline' as const,
     style: 'bold' as const,
   },
   subheader: {
-    text: 'Subheading',
+    text: () => messages().sidebar.text.defaultSubheader,
     size: 52,
     font: headlineFont,
     role: 'headline' as const,
     style: 'normal' as const,
   },
   body: {
-    text: 'Your text here',
+    text: () => messages().sidebar.text.defaultBody,
     size: 36,
     font: bodyFont,
     role: 'body' as const,
@@ -117,7 +118,7 @@ export function createPageActions(
     const textWidth = Math.round(width * 0.7);
     const text: AdditionalText = {
       id: newId('text'),
-      text: content ?? preset.text,
+      text: content ?? preset.text(),
       type,
       x: Math.round((width - textWidth) / 2),
       y: Math.round(height * (type === 'header' ? 0.3 : type === 'subheader' ? 0.42 : 0.52)),

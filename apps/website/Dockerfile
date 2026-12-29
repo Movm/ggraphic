@@ -5,7 +5,7 @@ FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 RUN corepack enable
 WORKDIR /repo
 COPY . .
-RUN pnpm install --frozen-lockfile --filter @ggraphic/website
+RUN pnpm install --frozen-lockfile --filter "@ggraphic/website..."
 RUN pnpm --filter @ggraphic/website build
 
 FROM nginx:1-alpine
