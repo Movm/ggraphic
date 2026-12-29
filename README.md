@@ -1,52 +1,77 @@
 # ggraphic
 
-ggraphic is a brand-neutral, template-based, AI-centred open-source design editor, built on [react-konva](https://konvajs.org/docs/react/). Think of a Canva-like editor you can embed in your own app or host yourself: documents are described by a typed schema, rendered and edited by a core and an editor UI, and can be created or modified by AI.
+[![CI](https://github.com/Movm/ggraphic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Movm/ggraphic/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@ggraphic/editor/alpha?label=%40ggraphic%2Feditor)](https://www.npmjs.com/package/@ggraphic/editor)
+[![Licence: AGPL-3.0-only](https://img.shields.io/badge/licence-AGPL--3.0--only-blue)](./LICENSE)
+
+**An open-source design editor you can put into your own React app.** Think of a Canva-like editor that takes your brand, your templates and your storage as props, and gives you a typed document back.
+
+[Website](https://ggraphic.de) · [Embedding guide](./packages/editor/skills/ggraphic-embed/SKILL.md) · [Examples](#examples) · [Self-hosting](#run-ggraphic-studio) · [Contributing](./CONTRIBUTING.md)
+
+![The ggraphic editor in a React app: a sidebar with text, elements, uploads and tools, and on the canvas a poster with a photo of seedlings and the headline “Saturday we plant.”](./docs/assets/editor.jpg)
 
 > [!WARNING]
-> **Alpha.** ggraphic is early work in progress. So far it runs in ggraphic Studio and in the Grünerator, the app it was extracted from.
->
-> - **No stability promise:** APIs, the document format and database migrations can change between alphas. Pin exact versions.
-> - **Testing:** CI runs typecheck, lint and the test suites on every pull request, and a browser render gate when a pull request touches the render path. There has been no security review.
-> - **Releases:** alpha versions are published to npm under the dist-tag `alpha` (`npm install @ggraphic/editor@alpha`), with provenance. `latest` still points at the empty `0.0.0` placeholder.
->
-> Try it, read it, open issues, but do not rely on it for anything you cannot afford to lose.
+> **ggraphic is alpha.** APIs, the document format and database migrations can change between versions, so pin exact ones. There has been no security review. Do not rely on it for anything you cannot afford to lose.
 
-## Packages
+## Quick start
 
-| Package                             | npm                        | Path                      | Licence       | Status      |
-| ----------------------------------- | -------------------------- | ------------------------- | ------------- | ----------- |
-| Document schema                     | `@ggraphic/schema`         | `packages/schema`         | AGPL-3.0-only | alpha       |
-| Core (state, operations, rendering) | `@ggraphic/core`           | `packages/core`           | AGPL-3.0-only | alpha       |
-| Editor UI                           | `@ggraphic/editor`         | `packages/editor`         | AGPL-3.0-only | alpha       |
-| Editor chrome (sidebar shell)       | `@ggraphic/editor-chrome`  | `packages/editor-chrome`  | AGPL-3.0-only | alpha       |
-| Real-time collaboration (Yjs)       | `@ggraphic/collab`         | `packages/collab`         | AGPL-3.0-only | alpha       |
-| UI kit (Studio components, tokens)  | `@ggraphic/ui`             | `packages/ui`             | AGPL-3.0-only | alpha       |
-| AI helpers                          | `@ggraphic/ai`             | `packages/ai`             | AGPL-3.0-only | alpha       |
-| Default brand                       | `@ggraphic/brand-default`  | `packages/brand-default`  | AGPL-3.0-only | not started |
-| Open template pack                  | `@ggraphic/templates-open` | `packages/templates-open` | CC0-1.0       | alpha       |
-| ggraphic Studio (hostable app)      | n/a                        | `apps/studio`             | AGPL-3.0-only | alpha       |
-| ggraphic Studio server              | n/a                        | `apps/studio-server`      | AGPL-3.0-only | alpha       |
+```bash
+npm install --save-exact @ggraphic/editor@alpha @ggraphic/brand-default@alpha @ggraphic/templates-open@alpha
+npm install react react-dom konva react-konva
+```
 
-## Licence model
+Keep the `@alpha` tag: npm's `latest` can lag behind. You need React 19.3 or later and a bundler that handles ESM and CSS imports, such as Vite or Next.js.
 
-- **Libraries (`packages/*`): AGPL-3.0-only.** If you embed the libraries in an application that you distribute or offer over a network, that application's source must be available under AGPL-compatible terms. There is no commercial licence for now. Versions published to npm before this change (up to and including the current alphas) stay available under MPL-2.0.
-- **Open template pack (`packages/templates-open`): CC0-1.0.** The template files are public domain, so anyone can copy and adapt them freely; the pack's few source files are CC0 too. `pnpm check:licences` verifies that every file's SPDX id matches its package's licence.
-- **Host examples (`examples/*`): MIT.** Copy the example code freely; the AGPL obligation comes from the libraries it embeds, not from the example.
-- **ggraphic Studio (`apps/studio`): AGPL-3.0-only.** The complete hostable application; if you run a modified Studio as a network service you must offer its source to your users.
-- Full texts: [LICENSE](./LICENSE) (AGPL-3.0), [LICENSES/AGPL-3.0.txt](./LICENSES/AGPL-3.0.txt), [LICENSES/CC0-1.0.txt](./LICENSES/CC0-1.0.txt), [LICENSES/MIT.txt](./LICENSES/MIT.txt), [LICENSES/MPL-2.0.txt](./LICENSES/MPL-2.0.txt) (earlier published versions and MPL-licensed dependencies). Each package and app carries its own `LICENSE` file.
-- Contributions are made under the [DCO](./DCO).
+```tsx
+import { defaultBrand } from '@ggraphic/brand-default';
+import '@ggraphic/brand-default/fonts';
+import '@ggraphic/editor/styles/compiled.css';
+import { GgraphicEditor, loadTemplatePack } from '@ggraphic/editor/embed';
+import { OPEN_TEMPLATES } from '@ggraphic/templates-open';
 
-## Provenance
+const templates = loadTemplatePack(OPEN_TEMPLATES); // once, at module level
 
-Originally developed as part of netzbegruenung/Gruenerator (AGPL-3.0); relicensed by the copyright holder, first under MPL-2.0 and since then under AGPL-3.0-only for the packages.
+export function DesignEditor() {
+  return (
+    <div style={{ height: '100dvh' }}>
+      <GgraphicEditor
+        brand={defaultBrand}
+        templates={templates}
+        onChange={(doc) => localStorage.setItem('design', JSON.stringify(doc))}
+      />
+    </div>
+  );
+}
+```
 
-## Embedding the editor
+The editor fills the box you render it in, so that box needs a height. To open a stored design, pass it as `document`.
 
-To put the editor into your own React app, follow [`packages/editor/skills/ggraphic-embed/SKILL.md`](./packages/editor/skills/ggraphic-embed/SKILL.md). It ships inside `@ggraphic/editor`, so coding agents find it in `node_modules` too.
+Next steps, all in the [embedding guide](./packages/editor/skills/ggraphic-embed/SKILL.md): your own brand with `defineBrand`, your own templates, uploads and AI through `services`, and export from your own buttons. The guide ships inside `@ggraphic/editor` as an agent skill, so coding agents find it in `node_modules` too.
 
-## Self-hosting
+## What you get
 
-Run ggraphic Studio on your own machine with Docker Compose and the published image `ghcr.io/movm/ggraphic-studio` (linux/amd64 and linux/arm64), without cloning this repository:
+- **Brands as data.** Colours, fonts and a logo go in; the remaining colour roles are derived with contrast checks.
+- **Templates as data.** Templates are JSON files in a versioned format. The open pack has 79 of them, in the public domain (CC0).
+- **Export.** PNG, SVG, PDF with selectable text, and editable PowerPoint files.
+- **Real-time collaboration.** Built on Yjs and Hocuspocus, through the [low-level setup](./packages/editor/skills/ggraphic-embed/SKILL.md#advanced-low-level-setup).
+- **Whiteboard.** An unbounded [board surface](./packages/editor/skills/ggraphic-embed/SKILL.md#board-surface) with sticky notes, pen and connectors.
+- **AI, if you want it.** Helpers that let a model pick a template and fill its text. You bring the model; without one, nothing is sent anywhere.
+- **Server rendering.** The embed entry can be imported on the server, no `ssr: false` needed.
+- **English and German** user interface.
+
+## Examples
+
+| Example                                | Shows                                                      |
+| -------------------------------------- | ---------------------------------------------------------- |
+| [Vite + React](./examples/vite-react/) | The smallest complete host, saving to `localStorage`       |
+| [Next.js](./examples/next/)            | App Router, a server-rendered start page, a client editor  |
+| [Expo](./examples/expo/)               | The editor in a React Native app, as an Expo DOM component |
+
+The example code is MIT-licensed. The libraries it uses are not, see [Licence](#licence).
+
+## Run ggraphic Studio
+
+ggraphic Studio is the complete, self-hosted app built on these packages: projects, a brand, uploads and optional AI text drafts. You need Docker with the Compose plugin, not a clone of this repository:
 
 ```bash
 mkdir ggraphic-studio && cd ggraphic-studio
@@ -57,27 +82,33 @@ docker compose up -d
 docker compose logs studio   # the one-time setup token for the admin account
 ```
 
-Then open <http://localhost:8080>. Configuration, background removal, backups and upgrades are in [docs/self-hosting.md](./docs/self-hosting.md). The image is built from this repository. Studio is AGPL-3.0: if you run a modified version as a service, offer your users its source.
+Then open <http://localhost:8080>. Configuration, backups and upgrades are in [docs/self-hosting.md](./docs/self-hosting.md).
 
-## Development
+## Packages
 
-Requires Node >= 22 and pnpm (see `packageManager` in `package.json`).
+| Package                                                 | What it is                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| [`@ggraphic/editor`](./packages/editor)                 | The editor UI. Start here                                  |
+| [`@ggraphic/brand-default`](./packages/brand-default)   | A neutral brand with open-licensed fonts                   |
+| [`@ggraphic/templates-open`](./packages/templates-open) | The open template pack (CC0-1.0)                           |
+| [`@ggraphic/core`](./packages/core)                     | Brand packs, element model and the Yjs document codec      |
+| [`@ggraphic/schema`](./packages/schema)                 | The document and template format                           |
+| [`@ggraphic/collab`](./packages/collab)                 | The real-time collaboration session                        |
+| [`@ggraphic/ai`](./packages/ai)                         | AI helpers without a network client of their own           |
+| [`@ggraphic/editor-chrome`](./packages/editor-chrome)   | The sidebar shell on its own, without the canvas           |
+| [`@ggraphic/ui`](./packages/ui)                         | Design tokens and React components used by Studio          |
+| [`@ggraphic/react-native`](./packages/react-native)     | Bridge for React Native and Expo, not published to npm yet |
 
-```bash
-pnpm install
-pnpm typecheck && pnpm lint && pnpm test
-```
+Studio lives in [`apps/studio`](./apps/studio) and [`apps/studio-server`](./apps/studio-server). More documentation is listed in [docs](./docs/README.md).
 
-### Adding a changeset
+## Licence
 
-Every change to a published package needs a changeset:
+The packages and Studio are [AGPL-3.0-only](./LICENSE). If you embed the packages in an application that you distribute or offer over a network, that application's source must be available under AGPL-compatible terms. There is no commercial licence for now.
 
-```bash
-pnpm changeset
-```
+Two parts are more permissive: the template pack is [CC0-1.0](./LICENSES/CC0-1.0.txt), and the code in `examples/` is [MIT](./LICENSES/MIT.txt). Package versions published under MPL-2.0 before the change to AGPL stay available under [MPL-2.0](./LICENSES/MPL-2.0.txt).
 
-Choose the affected packages and bump type, write a summary, and commit the generated `.changeset/*.md` file with your PR. On `main`, the release workflow opens a "Version Packages" PR and publishes to npm (with provenance) when it is merged.
+## Contributing
 
-Studio is not on npm, but it is published as an image. `@ggraphic/studio` and `@ggraphic/studio-server` share one version (a fixed group in `.changeset/config.json`). When the "Version Packages" PR raises it, `studio-image.yml` publishes the image under that version. A change that should reach the image therefore needs a changeset for one of the two.
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](./CONTRIBUTING.md) covers setup, checks and changesets; [SUPPORT.md](./SUPPORT.md) says where to ask questions. Please report vulnerabilities privately, as described in [SECURITY.md](./SECURITY.md).
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md).
+ggraphic was originally developed as part of the [Grünerator](https://github.com/netzbegruenung/Gruenerator) and relicensed by the copyright holder.

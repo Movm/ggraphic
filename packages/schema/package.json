@@ -1,6 +1,16 @@
 {
   "name": "@ggraphic/schema",
   "version": "0.1.0-alpha.7",
+  "description": "Document and template format of the ggraphic design editor",
+  "keywords": [
+    "ggraphic",
+    "design-editor",
+    "schema",
+    "document-format",
+    "templates"
+  ],
+  "homepage": "https://ggraphic.de",
+  "bugs": "https://github.com/Movm/ggraphic/issues",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
