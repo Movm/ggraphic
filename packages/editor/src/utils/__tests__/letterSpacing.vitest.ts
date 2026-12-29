@@ -39,8 +39,18 @@ describe('letter-spacing in the run measurer', () => {
     expect(measure(-0.05)('ABCD', PLAIN)).toBe(200 - 4 * 5);
   });
 
-  it('counts code points, as Konva does', () => {
-    expect(measure(0.1)('A😀', PLAIN)).toBe(100 + 2 * 10);
+  it.each([
+    ['an emoji', 'A😀', 2],
+    ['a flag', 'A🇩🇪', 2],
+    ['a joined family emoji', '👨‍👩‍👧', 1],
+    ['a combining accent', 'e\u0301a', 2],
+  ])('counts graphemes, as Konva does: %s', (_name, text, graphemes) => {
+    const konva = (letterSpacing: number) =>
+      new Konva.Text({ text, fontSize: 100, fontFamily: 'sans-serif', letterSpacing }).width();
+    // The advance of the spacing alone: Konva measures without kerning once there is spacing.
+    const perPx = konva(20) - konva(10);
+    expect(perPx).toBeCloseTo(graphemes * 10, 6);
+    expect(measure(0.2)(text, PLAIN) - measure(0.1)(text, PLAIN)).toBeCloseTo(perPx, 6);
   });
 
   it('is what Konva does: spacing after every glyph, the last one included', () => {

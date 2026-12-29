@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { plainTextLines } from './plainTextLayout.js';
 
@@ -18,5 +18,19 @@ describe('plainTextLines', () => {
       return 0;
     });
     expect(counts).toEqual([2]);
+  });
+});
+
+describe('without Intl.Segmenter (Firefox before 125)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('still loads and falls back to code points', async () => {
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined });
+    vi.resetModules();
+    const { splitGraphemes } = await import('./plainTextLayout.js');
+    expect(splitGraphemes('A😀b')).toEqual(['A', '😀', 'b']);
   });
 });

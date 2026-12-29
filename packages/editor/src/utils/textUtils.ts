@@ -21,6 +21,7 @@ import { notifyFontLoaded } from './fontGeneration.js';
 
 import { aliasFontFamily, resolveFontFamily } from './fontAliases.js';
 import { hasRealBoldItalic, primaryFontFamily } from './fontMarkSupport.js';
+import { splitGraphemes } from './plainTextLayout.js';
 
 export { type TextAccent, type TextMarker } from '@ggraphic/core';
 
@@ -306,12 +307,12 @@ export function createRunMeasurer(
   fontWeight: number | null = null,
   letterSpacing: number | null = null
 ): MeasureRun {
-  // Konva adds `letterSpacing` px after every code point, the last one included.
+  // Konva adds `letterSpacing` px after every grapheme, the last one included.
   const spacing = (letterSpacing ?? 0) * fontSize;
   return (text, style) => {
     const run = runFont(fontFamily, fontStyle, style, accent, fontWeight);
     const width = measureWidth(text, fontSize, run.fontFamily, run.fontStyle);
-    return spacing === 0 ? width : width + spacing * [...text].length;
+    return spacing === 0 ? width : width + spacing * splitGraphemes(text).length;
   };
 }
 

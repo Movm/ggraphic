@@ -11,9 +11,14 @@
 /** Width of `text` in px; `graphemes` is its length in grapheme clusters (letter spacing is per grapheme). */
 export type MeasureLine = (text: string, graphemes: number) => number;
 
-const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-const splitGraphemes = (line: string): string[] =>
-  Array.from(segmenter.segment(line), (part) => part.segment);
+// Missing in Firefox before 125; there a code point has to do.
+const segmenter =
+  typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+/** The grapheme clusters of `line`, split as Konva's `Text` splits them. */
+export const splitGraphemes = (line: string): string[] =>
+  segmenter ? Array.from(segmenter.segment(line), (part) => part.segment) : [...line];
 
 export function plainTextLines(
   text: string,

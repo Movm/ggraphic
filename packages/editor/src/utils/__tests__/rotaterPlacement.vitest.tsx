@@ -159,11 +159,11 @@ describe('rotaterRects', () => {
 
 describe('Griff-Optik (Canva-Muster)', () => {
   const anchor = (tr: Konva.Transformer, name: string) => tr.findOne<Konva.Rect>(`.${name}`)!;
-  const startRotate = (tr: Konva.Transformer, shiftKey = false) => {
+  const startRotate = (tr: Konva.Transformer) => {
     const t = tr as unknown as { _transforming: boolean; _movingAnchorName: string | null };
     t._transforming = true;
     t._movingAnchorName = 'rotater';
-    tr.fire('transformstart', { evt: { shiftKey } });
+    tr.fire('transformstart', {});
   };
 
   it('Ecken sind Kreise, Seiten Pillen, der Drehgriff ein größerer Kreis', () => {
@@ -191,16 +191,45 @@ describe('Griff-Optik (Canva-Muster)', () => {
     expect(anchor(tr, 'top-left').visible()).toBe(true);
   });
 
-  it('Shift rastet in 15°-Schritten, ohne Shift wieder 45°', () => {
-    const { tr } = setup({ x: 300, y: 300 });
-    startRotate(tr, true);
-    expect(tr.rotationSnaps()).toContain(15);
-    tr.fire('transform', { evt: { shiftKey: false } });
-    expect(tr.rotationSnaps()).not.toContain(15);
-    tr.fire('transform', { evt: { shiftKey: true } });
-    (tr as unknown as { _transforming: boolean })._transforming = false;
-    tr.fire('transformend', {});
-    expect(tr.rotationSnaps()).not.toContain(15);
+  describe('Shift beim Drehen', () => {
+    /** Packt den Drehgriff (unten) und zieht ihn auf `angle`; ein echter Zug durch Konva. */
+    function rotation() {
+      const { node, tr } = setup({ x: 300, y: 300 });
+      const s = tr.getStage()!;
+      const grip = rotater(tr);
+      const radius = grip.y - 300;
+      s.setPointersPositions({ clientX: grip.x, clientY: grip.y });
+      anchor(tr, 'rotater').fire('mousedown', { evt: { clientX: grip.x, clientY: grip.y } }, true);
+      const move = (angle: number, shiftKey: boolean) => {
+        const rad = ((angle + 90) * Math.PI) / 180;
+        window.dispatchEvent(
+          new MouseEvent('mousemove', {
+            clientX: 300 + radius * Math.cos(rad),
+            clientY: 300 + radius * Math.sin(rad),
+            shiftKey,
+          })
+        );
+        return node.rotation();
+      };
+      return { tr, move, end: () => window.dispatchEvent(new MouseEvent('mouseup')) };
+    }
+
+    it('rastet in 15°-Schritten, ohne Shift nur nahe 45°', () => {
+      const { move, end } = rotation();
+      expect(move(20, false)).toBeCloseTo(20);
+      expect(move(43, false)).toBeCloseTo(45);
+      expect(move(20, true)).toBeCloseTo(15);
+      expect(move(24, true)).toBeCloseTo(30);
+      expect(move(-20, true)).toBeCloseTo(-15);
+      end();
+    });
+
+    it('lässt beim ersten Zug nach dem Loslassen von Shift los', () => {
+      const { move, end } = rotation();
+      expect(move(20, true)).toBeCloseTo(15);
+      expect(move(21, false)).toBeCloseTo(21);
+      end();
+    });
   });
 });
 
