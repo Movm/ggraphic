@@ -1,0 +1,557 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+
+:root {
+  --ink: #0a0a0a;
+  --paper: #ffffff;
+  --mist: #f2f2f2;
+  --grey: #6b6b6b; /* second half of titles, captions */
+  --grey-strong: #4a4a4a; /* body text of the four points */
+  --pink: #ff3d96; /* act, select, emphasise; never a text colour */
+  --pink-hover: #ff70b1;
+
+  --font: 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --gutter: clamp(20px, 2.8vw, 40px);
+  --section: clamp(80px, 10vw, 152px);
+  --block: clamp(32px, 3.4vw, 48px);
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 18px/1.45 var(--font);
+}
+h1,
+h2,
+p,
+figure,
+ol {
+  margin: 0;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 3px;
+}
+[hidden] {
+  display: none !important;
+}
+
+.wrap {
+  padding: 0 var(--gutter);
+}
+
+/* Header */
+.top {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 32px;
+  padding: 20px 0;
+}
+.top a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.top a:hover {
+  color: var(--grey);
+}
+.wordmark {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* Button: round means clickable */
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pink);
+  color: var(--ink);
+  font: 600 18px/1.45 var(--font);
+  text-decoration: none;
+  cursor: pointer;
+}
+.cta:hover {
+  background: var(--pink-hover);
+}
+
+/* Hero, shared */
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+.claim {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px 48px;
+}
+.claim h1 {
+  font-size: clamp(2.75rem, 8vw, 8.5rem);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+.intro {
+  flex: 0 1 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+.intro p {
+  font-size: clamp(1.125rem, 1.55vw, 1.375rem);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+/* The photo sits in a box of fixed ratio. Only that keeps the frame, placed in %, on the fist. */
+.photo {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  transform: translateX(-50%);
+}
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.frame {
+  position: absolute;
+  border: 2px solid var(--pink);
+}
+.frame i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border: 2px solid var(--pink);
+}
+.frame i:nth-child(1) {
+  left: -8px;
+  top: -8px;
+}
+.frame i:nth-child(2) {
+  right: -8px;
+  top: -8px;
+}
+.frame i:nth-child(3) {
+  left: -8px;
+  bottom: -8px;
+}
+.frame i:nth-child(4) {
+  right: -8px;
+  bottom: -8px;
+}
+
+/*
+ * Dark hero: as high as the window, so the claim and the button are visible without scrolling.
+ * The stage takes the room between header and claim. The photo hangs in it by its frame: the
+ * frame's lower edge (68.2% of the photo) always sits just above the claim.
+ */
+.hero--dark {
+  --gap: 20px;
+  --header: 84px;
+  display: flex;
+  flex-direction: column;
+  min-height: min(100svh, max(880px, 62.3vw));
+  padding: 0 var(--gutter) var(--gutter);
+  background: var(--ink);
+  color: #fff;
+}
+.hero--dark .top {
+  z-index: 1;
+}
+/* Bright walls and windows can be behind the header: darken the top so it stays readable. */
+.hero--dark .top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--gutter)) -40px;
+  background: linear-gradient(rgb(10 10 10 / 60%) 45%, transparent);
+}
+.hero--dark .top a:hover {
+  color: #d9d9d9;
+}
+.hero--dark .stage {
+  position: relative;
+  flex: 1;
+  /* The frame is 23.8% as high as a photo that just fills the width. */
+  min-height: max(140px, calc(23.8vw + var(--gap)));
+  margin: 0 calc(-1 * var(--gutter));
+}
+.hero--dark .photo {
+  /* Wide enough for the window, high enough to reach its top edge. 100% is the stage's height. */
+  --height: max(62.24vw, (100% + var(--header) - var(--gap)) / 0.682);
+  top: auto;
+  bottom: calc(var(--gap) - 0.318 * var(--height));
+  height: var(--height);
+  aspect-ratio: 1904 / 1185;
+}
+.hero--dark .frame {
+  left: 38.1%;
+  top: 30%;
+  width: 25%;
+  height: 38.2%;
+}
+.hero--dark .claim h1 {
+  font-size: clamp(2.75rem, min(8vw, 14svh), 8.5rem);
+}
+
+/* Low windows, such as a phone on its side: claim and button next to each other. */
+@media (orientation: landscape) and (max-height: 760px) {
+  .hero--dark {
+    --gap: 12px;
+    --header: 60px;
+  }
+  .hero--dark .top {
+    padding: 8px 0;
+  }
+  .hero--dark .stage {
+    min-height: 120px;
+  }
+  .hero--dark .claim {
+    flex-wrap: nowrap;
+    gap: 32px;
+  }
+  .hero--dark .claim h1 {
+    flex-shrink: 0;
+  }
+  .hero--dark .intro {
+    flex-basis: 360px;
+    gap: 16px;
+  }
+}
+
+/* Light hero: the claim on white, the photo grows out of the white */
+.hero--light .text {
+  position: relative;
+  z-index: 1;
+  padding: 0 var(--gutter);
+}
+.hero--light .claim {
+  padding-top: clamp(40px, 4.4vw, 64px);
+}
+.hero--light .stage {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 480px;
+  aspect-ratio: 1904 / 972;
+  margin-top: clamp(-160px, -8vw, -100px);
+}
+.hero--light .photo {
+  aspect-ratio: 1904 / 972;
+}
+.hero--light .frame {
+  left: 38.1%;
+  top: 28.5%;
+  width: 25%;
+  height: 46.6%;
+}
+
+/* Four points */
+.points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 40px var(--gutter);
+  padding: var(--section) 0;
+}
+.points h2 {
+  margin-bottom: 8px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.points p {
+  color: var(--grey-strong);
+  text-wrap: pretty;
+}
+
+/* Get started */
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--block);
+  padding-bottom: var(--section);
+}
+.start > h2 {
+  max-width: 20em;
+  font-size: clamp(2.25rem, 4.7vw, 4.75rem);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: pretty;
+}
+.start > h2 span {
+  color: var(--grey);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gutter);
+  padding: clamp(24px, 2.8vw, 40px);
+  background: var(--ink);
+  color: #fff;
+}
+.switch {
+  align-self: flex-start;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #2b2b2b;
+}
+.switch button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: 600 17px/1.45 var(--font);
+  cursor: pointer;
+}
+.switch button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--ink);
+}
+.code {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+  counter-reset: line;
+  font: clamp(14px, 1.15vw, 17px)/1.55 var(--mono);
+}
+.code li {
+  display: flex;
+  gap: 24px;
+  counter-increment: line;
+}
+.code li::before {
+  content: counter(line);
+  flex: none;
+  color: #a3a3a3;
+}
+.code code {
+  min-width: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 40px;
+}
+.note > div {
+  flex: 1 1 320px;
+  max-width: 74ch;
+  color: #d9d9d9;
+}
+.note code {
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+.note a {
+  color: #fff;
+}
+.note a:hover {
+  color: #d9d9d9;
+}
+.alpha {
+  margin-top: 12px;
+  color: #fff;
+  font-weight: 600;
+}
+.copy {
+  min-width: 176px;
+}
+
+.shot {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.window {
+  border: 2px solid var(--ink);
+}
+.window img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  min-height: 440px;
+  object-fit: cover;
+  object-position: 54% 50%;
+}
+.appbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 32px;
+  padding: 0 clamp(16px, 1.7vw, 24px);
+}
+.appbar span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  color: var(--grey);
+}
+.appbar > span {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.appbar div {
+  display: flex;
+  gap: 28px;
+}
+.appbar .on {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -4px 0 var(--ink);
+}
+.shot figcaption {
+  color: var(--grey);
+}
+
+/* Legal page */
+.legal {
+  max-width: 68ch;
+  padding: var(--block) 0 var(--section);
+}
+.legal h1 {
+  margin-bottom: 24px;
+  font-size: clamp(2.25rem, 4.7vw, 4.75rem);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+.legal h2 {
+  margin: 40px 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.legal p + p {
+  margin-top: 16px;
+}
+
+/* Footer: the wordmark as wide as the page, its first letter selected like in the editor */
+.foot {
+  overflow: hidden;
+  padding: clamp(40px, 4.4vw, 64px) var(--gutter) var(--gutter);
+  background: var(--ink);
+  color: #fff;
+}
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 48px;
+  font-size: clamp(1.125rem, 1.55vw, 1.375rem);
+}
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+}
+.foot nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.foot a:hover {
+  color: #d9d9d9;
+}
+.foot-mark {
+  container-type: inline-size;
+  margin: clamp(56px, 7vw, 112px) 0 clamp(32px, 3.4vw, 48px);
+}
+.foot-mark p {
+  /* Cuts the empty line above the letters and makes room for the frame below them. */
+  margin-top: -0.12em;
+  padding: 0 0 0.11em 0.025em;
+  font-size: 23.9cqw;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.foot-mark p > span {
+  position: relative;
+  margin-right: 0.08em;
+}
+/* 0.05em of air around the drawn shape of the g, not around its box. */
+.foot-mark .frame {
+  left: -0.025em;
+  top: 0.3em;
+  width: 0.628em;
+  height: 0.93em;
+}
+
+/* On phones the letter is small: smaller handles, or they cover it. */
+@container (max-width: 600px) {
+  .foot-mark .frame {
+    border-width: 1px;
+  }
+  .foot-mark .frame i {
+    width: 7px;
+    height: 7px;
+    border-width: 1px;
+    margin: 4px;
+  }
+}
+
+.foot-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 48px;
+  color: #a3a3a3;
+  font-size: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
