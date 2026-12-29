@@ -88,6 +88,8 @@ const organisationSchema = z.object({ id: z.string(), name: z.string(), role: ro
 const sessionSchema = z.object({
   setupRequired: z.boolean(),
   registrationOpen: z.boolean(),
+  /** False: Studio runs without a login, so there is nothing to log out of. */
+  loginRequired: z.boolean().optional(),
   account: z
     .object({
       id: z.string(),

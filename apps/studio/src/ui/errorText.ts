@@ -49,7 +49,8 @@ const AUTH_BY_CODE: Readonly<Record<string, string>> = {
   email_taken: 'An account with this email exists. Log in to continue.',
   registration_closed: 'Registration is closed on this instance.',
   already_set_up: 'This instance is set up.',
-  setup_token_invalid: 'Enter the setup token from the server log (or SETUP_TOKEN).',
+  setup_token_invalid:
+    'That setup link or token is not valid. Use the newest link in the server log.',
   rate_limited: 'Too many attempts. Try again later.',
 };
 

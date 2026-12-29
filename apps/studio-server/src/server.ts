@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { count } from 'drizzle-orm';
 import { createApp } from './app.ts';
+import { endPasswordlessSessions, setupPending } from './auth/localUser.ts';
 import { randomToken } from './auth/tokens.ts';
 import { loadConfig } from './config.ts';
 import { createDb } from './db/client.ts';
-import { accounts } from './db/schema.ts';
 import { runMigrations } from './db/migrate.ts';
 import { adoptLegacyUploads } from './legacyUploads.ts';
+import { setupMessage } from './setupMessage.ts';
 import { startTrashPurge } from './trashPurge.ts';
 
 const config = loadConfig();
@@ -28,16 +28,21 @@ const adopted = await adoptLegacyUploads(db, config.uploadDir);
 if (adopted > 0) console.log(`Registered ${adopted} existing uploads to the default organisation`);
 
 // First run: whoever presents this token creates the admin account. Printed once, never again.
-const [existing] = await db.select({ n: count() }).from(accounts);
-if ((existing?.n ?? 0) > 0) {
+if (!config.loginRequired) {
+  config.setupToken = null;
+  console.log(
+    `\n  No login (LOGIN_REQUIRED=false). Open http://localhost:${config.setupLinkPort} on this computer.\n  Do not put Studio on a network or behind a proxy like this.\n`
+  );
+} else if (!(await setupPending(db))) {
   config.setupToken = null;
 } else {
+  await endPasswordlessSessions(db);
   const generated = config.setupToken === null;
   config.setupToken ??= randomToken();
   console.log(
     generated
-      ? `\n  First run: open Studio and enter this setup token to create the admin account:\n\n    ${config.setupToken}\n\n  It is shown only now and works once.\n`
-      : '\n  First run: open Studio and enter the SETUP_TOKEN from your environment to create the admin account.\n'
+      ? setupMessage(config.setupToken, config.setupLinkPort)
+      : '\n  First run: open Studio and enter the SETUP_TOKEN from your environment to create your account.\n'
   );
 }
 

@@ -12,6 +12,7 @@ import {
   requireSession,
   sessionMiddleware,
 } from './auth/middleware.ts';
+import { localOnlyGuard } from './auth/localUser.ts';
 import type { AiConfig, Config } from './config.ts';
 import { draftBody, pickBody, type StudioConfig } from './contract.ts';
 import type { Db } from './db/client.ts';
@@ -75,6 +76,9 @@ export function createApp({
       res.status(503).json({ status: 'unavailable' });
     }
   });
+
+  // After /healthz, which the container's own health check calls.
+  if (!config.loginRequired) app.use(localOnlyGuard);
 
   const api = express.Router();
   // Auth bodies are a few fields: a small limit keeps big bodies away from the hasher.

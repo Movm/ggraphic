@@ -8,28 +8,28 @@ import { expect, test } from '@playwright/test';
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
 
-/** The one-time token Studio prints at its first start, read the way docs/self-hosting.md says. */
-function setupTokenFromLog(): string {
+/** The setup link Studio prints at its first start, read the way docs/self-hosting.md says. */
+function setupLinkFromLog(): string {
   const log = execFileSync('docker', ['compose', 'logs', '--no-log-prefix', 'studio'], {
     cwd: repositoryRoot,
     encoding: 'utf8',
   });
-  const token = /setup token to create the admin account:\s+(\S+)/.exec(log)?.[1];
-  if (!token) throw new Error('The log of the studio service has no setup token');
-  return token;
+  const link = /http:\/\/\S+\/#setup=\S+/.exec(log)?.[0];
+  if (!link) throw new Error('The log of the studio service has no setup link');
+  return link;
 }
 
 test('first run: admin account, a project, a text and a PNG', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto(setupLinkFromLog());
   await expect(page.getByRole('heading', { name: 'Set up ggraphic Studio' })).toBeVisible();
-  await page.getByLabel('Setup token', { exact: true }).fill(setupTokenFromLog());
+  await expect(page.getByLabel('Setup link', { exact: true })).toHaveCount(0);
   await page.getByLabel('Email', { exact: true }).fill('admin@example.org');
   await page.getByLabel('Name', { exact: true }).fill('Admin');
   await page.getByLabel('Password', { exact: true }).fill('a long enough password');
-  await page.getByRole('button', { name: 'Create the admin account' }).click();
+  await page.getByRole('button', { name: 'Create account' }).click();
 
   // A blank project, created on the server, opens in the editor.
   await page

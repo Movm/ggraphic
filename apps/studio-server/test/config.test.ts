@@ -241,6 +241,22 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, SETUP_TOKEN: 'short' })).toThrow(/SETUP_TOKEN/);
   });
 
+  it('takes the port of the setup link from STUDIO_PORT, else from PORT', () => {
+    expect(loadConfig({ ...base, PORT: '8081' }).setupLinkPort).toBe(8081);
+    expect(loadConfig({ ...base, PORT: '8080', STUDIO_PORT: '9090' })).toMatchObject({
+      port: 8080,
+      setupLinkPort: 9090,
+    });
+  });
+
+  it('runs without a login only for one local person', () => {
+    expect(loadConfig(base)).toMatchObject({ loginRequired: true, cookieSecure: true });
+    const local = { ...base, LOGIN_REQUIRED: 'false', HOST: '0.0.0.0' };
+    expect(loadConfig(local)).toMatchObject({ loginRequired: false, cookieSecure: false });
+    expect(() => loadConfig({ ...local, ALLOW_REGISTRATION: 'true' })).toThrow(/LOGIN_REQUIRED/);
+    expect(() => loadConfig({ ...local, TRUST_PROXY: '1' })).toThrow(/LOGIN_REQUIRED/);
+  });
+
   it('names invalid fields without echoing values', () => {
     expect(() => loadConfig({ PORT: 'abc', OPENAI_API_KEY: 'sk-secret' })).toThrow(
       /DATABASE_URL, PORT$/
