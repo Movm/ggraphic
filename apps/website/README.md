@@ -14,6 +14,8 @@ pnpm --filter @ggraphic/website build    # static files in dist/
 - **Domain:** `ggraphic.de`. `nginx.conf` sends `www.` and `ggraphic.eu` there.
 - **Legal:** the privacy page is `datenschutz/index.html`, the imprint is linked on moritz-waechter.de. The privacy page says there are no cookies, no tracking and no foreign servers: change it before adding any of those.
 
+- **Icons and share image** are in `public/`: `favicon.svg` (with `favicon.png` as fallback), `apple-touch-icon.png` with the full selection frame, and `share.jpg` (1200×630, contains the hero photo). `index.html` names `share.jpg` by its full address, because link previews need one.
+
 ## Hero photo
 
 An edit of a [photo by Daimian Lewis](https://unsplash.com/photos/mytR3RPU9OI) under the [Unsplash licence](https://unsplash.com/license), not under the AGPL. The original shows part of a face at the left edge. The crop leaves it out on purpose, so keep it out.
