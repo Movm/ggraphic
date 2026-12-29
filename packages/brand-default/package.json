@@ -2,6 +2,15 @@
   "name": "@ggraphic/brand-default",
   "version": "0.1.0-alpha.11",
   "description": "The neutral ggraphic brand pack with its open-licensed (OFL) fonts",
+  "keywords": [
+    "ggraphic",
+    "design-editor",
+    "brand",
+    "fonts",
+    "design-tokens"
+  ],
+  "homepage": "https://ggraphic.de",
+  "bugs": "https://github.com/Movm/ggraphic/issues",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",

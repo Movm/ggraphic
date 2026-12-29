@@ -1,7 +1,16 @@
 {
   "name": "@ggraphic/templates-open",
   "version": "0.1.0-alpha.1",
-  "description": "The open template pack: the Studio's starter designs as template files",
+  "description": "79 public-domain (CC0) design templates as JSON for the ggraphic design editor",
+  "keywords": [
+    "ggraphic",
+    "design-editor",
+    "templates",
+    "cc0",
+    "graphic-design"
+  ],
+  "homepage": "https://ggraphic.de",
+  "bugs": "https://github.com/Movm/ggraphic/issues",
   "license": "CC0-1.0",
   "repository": {
     "type": "git",

@@ -1,6 +1,17 @@
 {
   "name": "@ggraphic/collab",
   "version": "0.1.0-alpha.2",
+  "description": "Real-time collaboration session for the ggraphic design editor, built on Yjs and Hocuspocus",
+  "keywords": [
+    "ggraphic",
+    "design-editor",
+    "yjs",
+    "hocuspocus",
+    "collaboration",
+    "react"
+  ],
+  "homepage": "https://ggraphic.de",
+  "bugs": "https://github.com/Movm/ggraphic/issues",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
