@@ -1,6 +1,6 @@
 {
   "name": "@ggraphic/ai",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "AI helpers for the ggraphic design editor: prompts, schemas and validation, without a network client",
   "keywords": [
     "ggraphic",

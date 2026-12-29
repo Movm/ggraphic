@@ -1,6 +1,6 @@
 {
   "name": "@ggraphic/website",
-  "version": "0.0.0",
+  "version": "0.0.1-alpha.0",
   "private": true,
   "description": "The public website of ggraphic: static pages, and a demo with the real editor",
   "license": "AGPL-3.0-only",

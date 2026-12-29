@@ -1,5 +1,18 @@
 # @ggraphic/studio-server
 
+## 0.1.0-alpha.43
+
+### Minor Changes
+
+- 8f54aa9: `LOGIN_REQUIRED=false` runs Studio without an account for one person on their own computer; it then answers only on localhost. With a login, the first start prints a setup link instead of a bare token. Opening it leaves only email, name and password to fill in; the link or a token can still be pasted into the setup page.
+
+### Patch Changes
+
+- Updated dependencies [a53754b]
+  - @ggraphic/ai@0.1.0-alpha.3
+  - @ggraphic/core@0.1.0-alpha.11
+  - @ggraphic/schema@0.1.0-alpha.9
+
 ## 0.1.0-alpha.42
 
 ### Minor Changes
