@@ -216,11 +216,13 @@ function parseFont(value: string): FontSpec | null {
 /** The families of a CSS `font-family` list, in order, unquoted. */
 export function fontFamilies(list: string): string[] {
   const names: string[] = [];
-  const family = /\s*(?:"([^"]*)"|'([^']*)'|([^,]+?))\s*(?:,|$)/y;
+  // The last branch takes everything up to the comma and is trimmed below: a lazy one that looks
+  // for the end of the name at every space takes quadratic time on a long run of them.
+  const family = /\s*(?:"([^"]*)"\s*(?:,|$)|'([^']*)'\s*(?:,|$)|([^,]+)(?:,|$))/y;
   while (family.lastIndex < list.length) {
     const match = family.exec(list);
     if (!match) break;
-    const name = match[1] ?? match[2] ?? match[3];
+    const name = match[1] ?? match[2] ?? match[3]?.trim();
     if (name) names.push(name);
   }
   return names;

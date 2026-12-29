@@ -43,8 +43,11 @@ export interface CssScope {
 /** `url(#a)`, `url('#a')` and `url("#a")` in a property value or a `style` attribute. */
 export function rewriteUrls(value: string, prefix: string): string {
   return value.replace(
-    /url\(\s*(['"]?)#([^)'"\s]*)\1\s*\)/g,
-    (_match, quote: string, id: string) => `url(${quote}#${prefix}${id}${quote})`
+    // Unquoted, a `(` ends the id: CSS does not allow it there, and it keeps a run of `url(#`
+    // from being read to its end once per start.
+    /url\(\s*(?:(['"])#([^)'"\s]*)\1|#([^()'"\s]*))\s*\)/g,
+    (_match, quote = '', quoted: string | undefined, bare: string | undefined) =>
+      `url(${quote}#${prefix}${quoted ?? bare}${quote})`
   );
 }
 
@@ -72,8 +75,21 @@ export function scopeDeclarations(declarations: string, scope: CssScope): string
   );
 }
 
+/** The style sheet without its comments. One that is never closed stays. */
+export function stripCssComments(css: string): string {
+  let text = '';
+  let at = 0;
+  for (;;) {
+    const open = css.indexOf('/*', at);
+    const close = open < 0 ? -1 : css.indexOf('*/', open + 2);
+    if (close < 0) return text + css.slice(at);
+    text += css.slice(at, open);
+    at = close + 2;
+  }
+}
+
 export function scopeStylesheet(css: string, scope: CssScope): string {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const text = stripCssComments(css);
   const rules: string[] = [];
   let at = 0;
   while (at < text.length) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Upload type detection by content (never by client-supplied name or MIME type).
 import { randomBytes } from 'node:crypto';
+import { startsWithSvgRoot } from '@ggraphic/schema';
 
 export const IMAGE_TYPES = {
   png: 'image/png',
@@ -18,10 +19,6 @@ const startsWith = (buf: Buffer, bytes: number[], offset = 0) =>
 
 const ascii = (buf: Buffer, start: number, end: number) =>
   buf.subarray(start, end).toString('latin1');
-
-// An SVG document: optional BOM, XML declaration, comments and doctype, then the <svg> root.
-const SVG_PROLOGUE =
-  /^\uFEFF?\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE[^>[]*(?:\[[\s\S]*?\])?\s*>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>/]/i;
 
 export function isPng(buf: Buffer): boolean {
   return startsWith(buf, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -41,7 +38,7 @@ export function detectImageType(buf: Buffer): ImageExt | null {
   )
     return 'avif';
   // Text sniffing only on the head; a real SVG names its root element early.
-  if (SVG_PROLOGUE.test(buf.subarray(0, 4096).toString('utf8'))) return 'svg';
+  if (startsWithSvgRoot(buf.subarray(0, 4096).toString('utf8'))) return 'svg';
   return null;
 }
 
