@@ -1,5 +1,11 @@
 # @ggraphic/core
 
+## 0.1.0-alpha.11
+
+### Patch Changes
+
+- a53754b: The homepage of the packages is https://ggraphic.eu.
+
 ## 0.1.0-alpha.10
 
 ### Patch Changes

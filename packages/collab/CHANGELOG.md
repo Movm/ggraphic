@@ -1,5 +1,11 @@
 # @ggraphic/collab
 
+## 0.1.0-alpha.4
+
+### Patch Changes
+
+- a53754b: The homepage of the packages is https://ggraphic.eu.
+
 ## 0.1.0-alpha.3
 
 ### Patch Changes

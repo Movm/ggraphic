@@ -1,5 +1,13 @@
 # @ggraphic/brand-default
 
+## 0.1.0-alpha.13
+
+### Patch Changes
+
+- a53754b: The homepage of the packages is https://ggraphic.eu.
+- Updated dependencies [a53754b]
+  - @ggraphic/core@0.1.0-alpha.11
+
 ## 0.1.0-alpha.12
 
 ### Patch Changes

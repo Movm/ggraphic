@@ -1,6 +1,6 @@
 {
   "name": "@ggraphic/editor",
-  "version": "0.1.0-alpha.42",
+  "version": "0.1.0-alpha.43",
   "description": "Embeddable, brand-neutral design editor for React with templates and PNG, SVG, PDF and PPTX export",
   "keywords": [
     "ggraphic",

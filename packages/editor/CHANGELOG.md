@@ -1,5 +1,16 @@
 # @ggraphic/editor
 
+## 0.1.0-alpha.43
+
+### Patch Changes
+
+- a53754b: The homepage of the packages is https://ggraphic.eu.
+- 7ebdb73: A new text on a page starts in the language of the editor ("Überschrift", "Untertitel", "Text hier eingeben" with `locale="de"`). It was always English.
+- Updated dependencies [a53754b]
+  - @ggraphic/core@0.1.0-alpha.11
+  - @ggraphic/editor-chrome@0.1.0-alpha.3
+  - @ggraphic/schema@0.1.0-alpha.9
+
 ## 0.1.0-alpha.42
 
 ### Patch Changes
