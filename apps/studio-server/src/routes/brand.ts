@@ -30,6 +30,7 @@ import {
 import type { Db } from '../db/client.ts';
 import { type BrandAssetRow, brandAssets, brandPacks, memberships } from '../db/schema.ts';
 import { HttpError, parseOr400 } from '../http.ts';
+import { storeWithinLimit } from '../storage.ts';
 import { orgParam } from './projects.ts';
 
 const notFound = () => new HttpError(404, { error: 'not_found' });
@@ -245,19 +246,22 @@ export function organisationBrandRouter(db: Db, config: Config): Router {
   ): Promise<BrandAsset> {
     const fileName = randomAssetName(ext);
     await mkdir(dir, { recursive: true });
-    await writeFile(`${dir}/${fileName}`, buffer, { flag: 'wx' });
-    const [row] = await db
-      .insert(brandAssets)
-      .values({
-        organisationId: orgId,
-        kind: ext === 'png' || ext === 'webp' ? 'logo' : 'font',
-        fileName,
-        contentType: BRAND_ASSET_TYPES[ext],
-        size: buffer.length,
-        ...extra,
-      })
-      .returning();
-    return toAsset(row!);
+    const limit = { orgId, size: buffer.length, maxBytes: config.orgStorageMaxBytes };
+    return storeWithinLimit(db, limit, async (tx) => {
+      const [row] = await tx
+        .insert(brandAssets)
+        .values({
+          organisationId: orgId,
+          kind: ext === 'png' || ext === 'webp' ? 'logo' : 'font',
+          fileName,
+          contentType: BRAND_ASSET_TYPES[ext],
+          size: buffer.length,
+          ...extra,
+        })
+        .returning();
+      await writeFile(`${dir}/${fileName}`, buffer, { flag: 'wx' });
+      return toAsset(row!);
+    });
   }
 
   const missingFile = () =>

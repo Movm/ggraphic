@@ -64,6 +64,13 @@ Studio is a single-user tool for now: one person, one organisation.
 - Every account owns an organisation to work in. An account that owns none (a new one, or one that only has editor memberships left over from earlier invitations) gets a personal one, named after the person, at its next login or session check, and works there; its other memberships stay and are listed after it.
 - There is no password reset yet. If someone forgets their password, the admin can set a new hash in the database: `docker compose exec studio node -e "import('argon2').then(a=>a.hash(process.argv[1],{type:a.argon2id})).then(console.log)" 'new password'`, then `UPDATE accounts SET password_hash = '<hash>' WHERE email = '...'; DELETE FROM sessions WHERE account_id = (SELECT id FROM accounts WHERE email = '...');`.
 
+### Storage limit
+
+`ORG_STORAGE_MAX_BYTES` caps the files of one organisation: uploaded images, logos and fonts together. An upload that would go over it is refused with `507` and a message; designs that exist keep working. There is no limit by default, and Studio logs a warning at start when registration is open without one.
+
+- Uploaded images cannot be deleted in Studio, not even with their project. Only deleting a logo or font frees space; otherwise raise the limit. If an organisation is already over a limit you set, it keeps its files and cannot add any.
+- Every new account gets its own organisation, so with open registration the total still grows with the number of accounts. Projects and their thumbnails live in the database and do not count.
+
 ### Trash
 
 Deleting a project moves it to the trash (`/trash` in the app); from there it can be restored or deleted for good. A project is removed for good 30 days after it was deleted, by a job inside the server process that checks every six hours (the first time ten minutes after start; with several instances on one database only one runs it at a time). Each run logs `Trash purge: removed N projects` and nothing else. `TRASH_PURGE_ENABLED=false` switches the job off: deleted projects then stay in the trash until they are deleted by hand. Uploaded images are shared by an organisation's projects and are not removed with a project.

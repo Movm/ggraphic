@@ -83,6 +83,9 @@ const envSchema = z.object({
     .int()
     .positive()
     .default(5 * 1024 * 1024),
+  // All files of one organisation together. No default: uploads cannot be deleted in the app, so
+  // a limit nobody chose would lock a running instance for good.
+  ORG_STORAGE_MAX_BYTES: z.coerce.number().int().positive().optional(),
   COOKIE_SECURE: flag(true),
   ALLOW_REGISTRATION: flag(false),
   // The 30-day purge of the trash runs in the server process; `false` switches it off.
@@ -165,6 +168,8 @@ export interface Config {
   thumbnailMaxBytes: number;
   documentMaxBytes: number;
   fontMaxBytes: number;
+  /** Uploads, logos and fonts of one organisation together; null without a limit. */
+  orgStorageMaxBytes: number | null;
   /** Data directory: uploads and brand assets live below it. */
   dataDir: string;
   /** false only for plain-HTTP setups whose browser drops Secure cookies (Safari on localhost). */
@@ -279,6 +284,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     thumbnailMaxBytes: e.THUMBNAIL_MAX_BYTES,
     documentMaxBytes: e.DOCUMENT_MAX_BYTES,
     fontMaxBytes: e.FONT_MAX_BYTES,
+    orgStorageMaxBytes: e.ORG_STORAGE_MAX_BYTES ?? null,
     cookieSecure: e.COOKIE_SECURE,
     allowRegistration: e.ALLOW_REGISTRATION,
     trashPurgeEnabled: e.TRASH_PURGE_ENABLED,

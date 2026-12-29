@@ -10,6 +10,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   not_found: 'That could not be found. It may have been deleted.',
   trashed: 'That is in the trash. Restore it first.',
   too_large: 'That is too large to save.',
+  storage_full: 'Your storage is full. Ask whoever runs this server for more space.',
   unsupported_media_type: 'That file type is not supported.',
   invalid_upload: 'That file could not be read as an image.',
   version_conflict: 'This changed in the meantime. Reload and try again.',
