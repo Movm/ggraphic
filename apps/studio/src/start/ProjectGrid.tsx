@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 
 import { api, ApiError, type ProjectSummary } from '../api/client';
 import { PROJECTS_QUERY_KEY, projectsKey } from '../projects/projectsKey';
+import { IS_DEMO } from '../demo/mode';
 import { editorPath, navigate, TRASH_PATH } from '../router';
 import { useLoggedIn } from '../session/SessionContext';
 import { apiErrorText } from '../ui/errorText';
@@ -48,17 +49,19 @@ export function ProjectGrid() {
               onChange={(e) => setSearch(e.target.value)}
             />
           ) : null}
-          <a
-            className="ui-link studio-link"
-            href={TRASH_PATH}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              navigate(TRASH_PATH);
-            }}
-          >
-            Trash
-          </a>
+          {IS_DEMO ? null : (
+            <a
+              className="ui-link studio-link"
+              href={TRASH_PATH}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+                navigate(TRASH_PATH);
+              }}
+            >
+              Trash
+            </a>
+          )}
         </div>
       </div>
       {projects.isPending ? <p className="studio-muted">Loading projects…</p> : null}

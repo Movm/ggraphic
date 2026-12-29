@@ -22,7 +22,7 @@ export function studioAssetCatalog(): CanvasAssetCatalog {
     assets: [],
     isInstanceSrc: () => false,
     elementPanel: STUDIO_ELEMENT_PANEL,
-    emojiSrc: (code) => `/emoji/emoji_u${code}.svg`,
+    emojiSrc: (code) => `${import.meta.env.BASE_URL}emoji/emoji_u${code}.svg`,
     emojiOffered: (code, group) => group !== 'flags' && !SKIN_TONE.test(code),
     illustrations: {
       loadKawaii: () => Promise.resolve(KAWAII_ILLUSTRATIONS),
@@ -33,7 +33,7 @@ export function studioAssetCatalog(): CanvasAssetCatalog {
         ]);
         return [...OPENDOODLES, ...OPENPEEPS];
       },
-      basePath: '/illustrations',
+      basePath: `${import.meta.env.BASE_URL}illustrations`,
     },
   };
 }

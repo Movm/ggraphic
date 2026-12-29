@@ -12,6 +12,9 @@ export const PATHS = {
 } as const;
 export type PageId = keyof typeof PATHS;
 
+/** The Studio demo, in English only; built from apps/studio, not by this app. */
+export const STUDIO_DEMO = '/demo/studio/';
+
 /** The section on the start page that shows the five lines. */
 export const START_ANCHOR = { en: 'get-started', de: 'loslegen' } as const;
 

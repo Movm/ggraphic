@@ -9,7 +9,7 @@ import { BrandPage } from './pages/BrandPage';
 import { LicensesPage } from './pages/LicensesPage';
 import { TrashPage } from './pages/TrashPage';
 import { StartPage } from './start/StartPage';
-import { parseRoute, redirect, usePathname, type Route } from './router';
+import { parseRoute, redirect, START_PATH, usePathname, type Route } from './router';
 import { SESSION_QUERY_KEY, SessionProvider, type LoggedIn } from './session/SessionContext';
 import { Toaster } from './ui/toast';
 
@@ -39,7 +39,7 @@ function unreachable(retry: () => void) {
 
 /** `/projects` was the project list; the projects now live on the start page. */
 function RedirectToStart() {
-  useEffect(() => redirect('/'), []);
+  useEffect(() => redirect(START_PATH), []);
   return null;
 }
 

@@ -15,14 +15,15 @@ import { PiArrowLeft } from 'react-icons/pi';
 
 import { api, ApiError, type Project, type StudioConfig } from '../api/client';
 import { applyBrandPack } from '../brandLoader';
+import { IS_DEMO } from '../demo/mode';
 import { parseDocument, type StudioDocument } from '../editor/document';
 import { rebindStudioDocument } from '../editor/rebind';
 import { createStudioServices } from '../editor/services';
 import { useAutosave, type SaveStatus } from '../editor/useAutosave';
-import { navigate, TRASH_PATH } from '../router';
+import { navigate, START_PATH, TRASH_PATH } from '../router';
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
-  saved: 'All changes saved',
+  saved: IS_DEMO ? 'Demo: no download' : 'All changes saved',
   pending: 'Unsaved changes',
   saving: 'Saving…',
   error: 'Not saved',
@@ -115,7 +116,7 @@ export function EditorPage({ projectId, config }: { projectId: string; config: S
               ? 'This project does not exist.'
               : 'The project could not be opened.'}
           </p>
-          <Button variant="outline" size="sm" onClick={() => navigate('/')}>
+          <Button variant="outline" size="sm" onClick={() => navigate(START_PATH)}>
             Back to projects
           </Button>
         </Alert>
@@ -150,7 +151,7 @@ function ProjectEditor(props: {
       <main className="ui-root studio-standalone">
         <Alert tone="danger" role="alert">
           <p className="studio-alert-text">{messages().shell.schemaRefusal[parsed.reason]}</p>
-          <Button variant="outline" size="sm" onClick={() => navigate('/')}>
+          <Button variant="outline" size="sm" onClick={() => navigate(START_PATH)}>
             Back to projects
           </Button>
         </Alert>
@@ -219,7 +220,7 @@ function OpenProject({
     ) {
       return;
     }
-    navigate('/');
+    navigate(START_PATH);
   };
 
   return (
@@ -292,6 +293,7 @@ function OpenProject({
           galleryAutoSave={false}
           readOnly={autosave.status === 'refused'}
           exportApiRef={exportApi}
+          showShare={!IS_DEMO}
           chromeLeft={
             <button
               type="button"

@@ -11,13 +11,20 @@ import '@ggraphic/editor/styles';
 import '@ggraphic/ui/editor-bridge.css';
 import './fonts';
 import './styles.css';
+import { setTransport } from './api/client';
 import { App } from './App';
+import { IS_DEMO } from './demo/mode';
 import { registerEditor } from './registerEditor';
 import { trackFocusModality } from './ui/focusModality';
 
 // Before anything renders: configs, commands and offscreen renders read these registers.
 registerEditor();
 trackFocusModality();
+
+if (IS_DEMO) {
+  const { createDemoServer } = await import('./demo/server');
+  setTransport(createDemoServer());
+}
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },

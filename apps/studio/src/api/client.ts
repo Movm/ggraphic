@@ -262,6 +262,13 @@ export class ApiError extends Error {
 
 // The session's CSRF token, kept in memory only (never in storage a script could read later).
 let csrfToken: string | null = null;
+
+/** Sends a call. The public demo replaces it with a server of its own in the visitor's tab. */
+type Transport = (path: string, init: RequestInit) => Promise<Response>;
+let transport: Transport = (path, init) => fetch(path, init);
+export function setTransport(next: Transport): void {
+  transport = next;
+}
 const unauthenticatedListeners = new Set<() => void>();
 
 /** Called when any call answers 401: the session ended, the app shows the login. */
@@ -282,7 +289,7 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   if (method !== 'GET' && csrfToken) headers.set('X-CSRF-Token', csrfToken);
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, { ...init, headers, credentials: 'same-origin' });
+    response = await transport(`/api${path}`, { ...init, headers, credentials: 'same-origin' });
   } catch {
     throw new ApiError(0, 'network_error', 'The server is not reachable.');
   }

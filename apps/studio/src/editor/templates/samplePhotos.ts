@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Sample photos for previews and render-gate goldens. `withSamplePhotos` is called in exactly two
- * places: `PreviewJobView` and the gate page. Its output is drawn and thrown away; it must never
- * reach the editor's document store, an export or a saved document.
+ * Sample photos for previews and render-gate goldens. `withSamplePhotos` is called in exactly three
+ * places: the preview job, the gate page and the public demo's server. The first two draw its
+ * output and throw it away; it must never reach a document that is saved. The demo's documents
+ * exist only in the visitor's tab.
  */
 import { type SamplePhoto, type SamplePhotoRole } from '@ggraphic/templates-open/photos';
 

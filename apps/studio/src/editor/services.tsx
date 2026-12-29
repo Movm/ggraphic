@@ -25,6 +25,7 @@ import { slotBudgetFor } from '@ggraphic/editor/page';
 import { useState, useSyncExternalStore } from 'react';
 
 import { api, type Draft } from '../api/client';
+import { IS_DEMO } from '../demo/mode';
 import { apiErrorText } from '../ui/errorText';
 
 import { templateFileOf } from './templates/catalog';
@@ -152,6 +153,12 @@ const ICON_SEARCH_LIMIT = 60;
 const iconPreviewUrl = (prefix: string, name: string) =>
   `/api/assets/icons/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg`;
 
+const NO_DELIVERY = {
+  downloadDataUrl: () => {},
+  downloadBlob: () => Promise.resolve(),
+  pickShareRoute: () => null,
+};
+
 // ── The services object ────────────────────────────────────────────────────
 
 let uploadsOrganisation: string | null = null;
@@ -199,7 +206,13 @@ export function createStudioServices({
       MediaThumb: UploadThumb,
     },
     imageUrls: studioImageUrls,
-    fileDelivery: { ...browserFileDelivery, filenamePrefix: 'ggraphic', shareTitle: 'ggraphic' },
+    fileDelivery: {
+      ...browserFileDelivery,
+      // The demo hides the Share menu; should an export start another way, no file leaves it.
+      ...(IS_DEMO ? NO_DELIVERY : {}),
+      filenamePrefix: 'ggraphic',
+      shareTitle: 'ggraphic',
+    },
     slotBudgets: { budgetFor: (page, id) => slotBudgetFor(page, id, templateFileOf) },
     unsplashUtmSource: 'ggraphic',
     qrPreviewUrl: 'https://example.org',

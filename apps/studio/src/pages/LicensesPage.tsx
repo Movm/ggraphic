@@ -2,17 +2,19 @@
 /** The third-party notices of what the Studio bundles: THIRD_PARTY_NOTICES.md, as it ships. */
 import { Wordmark } from '@ggraphic/ui';
 
+import { START_PATH } from '../router';
+
 import notices from '../../../../THIRD_PARTY_NOTICES.md?raw';
 
 export function LicensesPage() {
   return (
     <main className="ui-root studio-notices">
-      <Wordmark href="/" size="sm">
+      <Wordmark href={START_PATH} size="sm">
         ggraphic Studio
       </Wordmark>
       <h1 className="studio-title">Licences</h1>
       <p>
-        <a href="/">Back to the Studio</a>
+        <a href={START_PATH}>Back to the Studio</a>
       </p>
       <pre className="studio-notices__text">{notices}</pre>
     </main>

@@ -3,6 +3,7 @@
  * Routes on the History API: `/` (the start page: the prompt and the projects), `/projects`
  * (kept for old links; redirects to `/`), `/trash`, `/p/:id` (the editor), `/brand` (the
  * current organisation's brand) and `/licenses` (open to everyone). The server answers every other path with index.html.
+ * All of them sit below the build's base path, which is `/` except in the public demo.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -14,6 +15,9 @@ export type Route =
   | { name: 'licenses' }
   | { name: 'editor'; projectId: string };
 
+/** Without the slash at the end: '' or, in the demo, '/demo/studio'. */
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 const decode = (part: string) => {
   try {
     return decodeURIComponent(part);
@@ -22,21 +26,23 @@ const decode = (part: string) => {
   }
 };
 
-export function parseRoute(pathname: string): Route {
-  const editor = /^\/p\/([^/]+)\/?$/.exec(pathname);
+/** `path` is below the base path, as `usePathname` returns it. */
+export function parseRoute(path: string): Route {
+  const editor = /^\/p\/([^/]+)\/?$/.exec(path);
   if (editor) return { name: 'editor', projectId: decode(editor[1]) };
-  if (/^\/projects\/?$/.test(pathname)) return { name: 'projects' };
-  if (/^\/trash\/?$/.test(pathname)) return { name: 'trash' };
-  if (/^\/brand\/?$/.test(pathname)) return { name: 'brand' };
-  if (/^\/licenses\/?$/.test(pathname)) return { name: 'licenses' };
+  if (/^\/projects\/?$/.test(path)) return { name: 'projects' };
+  if (/^\/trash\/?$/.test(path)) return { name: 'trash' };
+  if (/^\/brand\/?$/.test(path)) return { name: 'brand' };
+  if (/^\/licenses\/?$/.test(path)) return { name: 'licenses' };
   return { name: 'start' };
 }
 
-export const TRASH_PATH = '/trash';
-export const BRAND_PATH = '/brand';
-export const LICENSES_PATH = '/licenses';
+export const START_PATH = `${BASE}/`;
+export const TRASH_PATH = `${BASE}/trash`;
+export const BRAND_PATH = `${BASE}/brand`;
+export const LICENSES_PATH = `${BASE}/licenses`;
 
-export const editorPath = (projectId: string) => `/p/${encodeURIComponent(projectId)}`;
+export const editorPath = (projectId: string) => `${BASE}/p/${encodeURIComponent(projectId)}`;
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
@@ -64,5 +70,5 @@ function subscribe(listener: () => void) {
 }
 
 export function usePathname(): string {
-  return useSyncExternalStore(subscribe, () => window.location.pathname);
+  return useSyncExternalStore(subscribe, () => window.location.pathname).slice(BASE.length);
 }
