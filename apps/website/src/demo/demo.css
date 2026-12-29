@@ -75,9 +75,13 @@ body {
   margin: 0 0 0 auto;
   color: var(--grey-strong);
 }
-.bar .go {
+.bar [hreflang] {
   margin-left: 12px;
+}
+.bar .go {
+  margin-left: 4px;
   padding: 0 20px;
+  white-space: nowrap;
   border: 2px solid var(--ink);
   border-radius: 999px;
   font-weight: 600;
@@ -111,6 +115,23 @@ noscript p {
     display: none;
   }
   .bar .go {
+    padding: 0 16px;
+  }
+  .bar [hreflang] {
     margin-left: auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .bar {
+    gap: 6px;
+  }
+  /* The title stays for screen readers; the bar has no room for it. */
+  .bar h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

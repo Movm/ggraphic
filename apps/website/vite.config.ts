@@ -9,7 +9,11 @@ import { defineConfig, type Plugin } from 'vite';
 // not in a script that would ship 79 templates to the visitor.
 import { OPEN_TEMPLATES } from '../../packages/templates-open/src/index.ts';
 import { footerHtml } from './src/footer.ts';
+import { headHtml } from './src/head.ts';
+import { headerHtml } from './src/header.ts';
 import { heroHtml, type HeroVariant } from './src/hero.ts';
+import { PAGES, languageLink } from './src/locale.ts';
+import { startHtml } from './src/start.ts';
 
 /** The one setting that switches the hero: `dark` (photo fills it) or `light` (claim on white). */
 const HERO: HeroVariant = 'dark';
@@ -25,17 +29,16 @@ function page(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler(html, { path }) {
+        const known = PAGES.find(({ file }) => file === path);
+        if (!known) throw new Error(`No page at ${path}`);
+        const { page, locale } = known;
+        const headed = fill(html, '<!--head-->', headHtml(page, locale));
         // The demo is the editor and a bar, without the footer.
-        if (path === '/demo/index.html') return html;
-        if (path !== '/index.html') {
-          return fill(html, '<!--footer-->', footerHtml('datenschutz'));
-        }
-        const framed = fill(html, '<!--footer-->', footerHtml('start'));
-        return fill(
-          fill(framed, '<!--hero-->', heroHtml(HERO)),
-          '<!--template-count-->',
-          String(OPEN_TEMPLATES.length)
-        );
+        if (page === 'demo') return fill(headed, '<!--language-->', languageLink(page, locale));
+        const framed = fill(headed, '<!--footer-->', footerHtml(page, locale));
+        if (page === 'privacy') return fill(framed, '<!--header-->', headerHtml(page, locale));
+        const start = startHtml(locale, heroHtml(HERO, locale), OPEN_TEMPLATES.length);
+        return fill(framed, '<!--page-->', start);
       },
     },
   };
@@ -57,7 +60,7 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   build: {
-    rollupOptions: { input: ['index.html', 'demo/index.html', 'datenschutz/index.html'] },
+    rollupOptions: { input: PAGES.map(({ file }) => file.slice(1)) },
     // The editor is one large chunk by design; only the demo loads it.
     chunkSizeWarningLimit: 6000,
   },

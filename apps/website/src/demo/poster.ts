@@ -12,7 +12,12 @@ export const FONT = 'Schibsted Grotesk';
 
 const text = { x: 97, align: 'left', fontFamily: FONT, letterSpacing: -0.03 };
 
-export const poster: GgraphicDocument = {
+const TEXTS = {
+  en: { headline: 'This\nSaturday\n++we plant.++', subline: '10 am, community garden' },
+  de: { headline: 'Samstag\nwird\n++gepflanzt.++', subline: '10 Uhr, Gemeinschaftsgarten' },
+};
+
+export const posterIn = (locale: keyof typeof TEXTS): GgraphicDocument => ({
   formatId: 'post-portrait',
   pages: [
     {
@@ -54,7 +59,7 @@ export const poster: GgraphicDocument = {
             ...text,
             id: 'headline',
             type: 'header',
-            text: 'Samstag\nwird\n++gepflanzt.++',
+            text: TEXTS[locale].headline,
             y: 735,
             width: 886,
             fontSize: 140,
@@ -68,7 +73,7 @@ export const poster: GgraphicDocument = {
             ...text,
             id: 'subline',
             type: 'body',
-            text: '10 Uhr, Gemeinschaftsgarten',
+            text: TEXTS[locale].subline,
             y: 1172,
             width: 886,
             fontSize: 48,
@@ -82,4 +87,4 @@ export const poster: GgraphicDocument = {
       },
     },
   ],
-};
+});

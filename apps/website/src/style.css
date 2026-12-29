@@ -542,3 +542,13 @@ a {
     scroll-behavior: auto;
   }
 }
+
+/* Three links and the wordmark fit one line on most phones. */
+@media (max-width: 480px) {
+  .top {
+    column-gap: 12px;
+  }
+  .top nav {
+    gap: 14px;
+  }
+}
