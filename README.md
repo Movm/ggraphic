@@ -6,7 +6,7 @@
 
 **An open-source design editor you can put into your own React app.** Think of a Canva-like editor that takes your brand, your templates and your storage as props, and gives you a typed document back.
 
-[Website](https://ggraphic.de) · [Embedding guide](./packages/editor/skills/ggraphic-embed/SKILL.md) · [Examples](#examples) · [Self-hosting](#run-ggraphic-studio) · [Contributing](./CONTRIBUTING.md)
+[Website](https://ggraphic.eu) · [Embedding guide](./packages/editor/skills/ggraphic-embed/SKILL.md) · [Examples](#examples) · [Self-hosting](#run-ggraphic-studio) · [Contributing](./CONTRIBUTING.md)
 
 ![The ggraphic editor in a React app: a sidebar with text, elements, uploads and tools, and on the canvas a poster with a photo of seedlings and the headline “Saturday we plant.”](./docs/assets/editor.jpg)
 
