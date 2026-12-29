@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { registerMessages } from '../i18n/messages.js';
 
 import { createPageActions } from './actions.js';
 import { type PageState } from './pageState.js';
@@ -25,6 +27,24 @@ function setup(initial: Partial<PageState>) {
   );
   return { actions, state: () => state };
 }
+
+describe('addText', () => {
+  afterEach(() => registerMessages('de'));
+
+  it('starts a new text in the language of the editor', () => {
+    for (const [locale, wording] of [
+      ['de', ['Überschrift', 'Untertitel', 'Text hier eingeben']],
+      ['en', ['Headline', 'Subtitle', 'Enter text here']],
+    ] as const) {
+      registerMessages(locale);
+      const { actions, state } = setup({});
+      actions.addHeader();
+      actions.addSubheader();
+      actions.addText();
+      expect(state().additionalTexts.map((text) => text.text)).toEqual(wording);
+    }
+  });
+});
 
 describe('setBackgroundColor', () => {
   it('binds the background to the ref it was picked with', () => {
