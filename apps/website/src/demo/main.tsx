@@ -9,8 +9,10 @@ import { GgraphicEditor, loadTemplatePack } from '@ggraphic/editor/embed';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { FONT, poster } from './poster';
+import { FONT, posterIn } from './poster';
 import { mediaLibrary } from './uploads';
+
+const locale = document.documentElement.lang === 'de' ? 'de' : 'en';
 
 const brand = defineBrand({
   id: 'ggraphic-website',
@@ -27,6 +29,7 @@ const brand = defineBrand({
 const templates = loadTemplatePack([]);
 
 const services = { mediaLibrary };
+const poster = posterIn(locale);
 
 const status = document.querySelector<HTMLElement>('#status')!;
 
@@ -34,12 +37,15 @@ createRoot(document.querySelector('#editor')!, {
   onUncaughtError(error) {
     console.error(error);
     status.hidden = false;
-    status.textContent = 'Der Editor konnte nicht starten. Lade die Seite bitte neu.';
+    status.textContent =
+      locale === 'de'
+        ? 'Der Editor konnte nicht starten. Lade die Seite bitte neu.'
+        : 'The editor could not start. Please reload the page.';
   },
 }).render(
   <StrictMode>
     <GgraphicEditor
-      locale="de"
+      locale={locale}
       title="ggraphic-demo"
       brand={brand}
       templates={templates}

@@ -1,42 +1,24 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The editor follows the system's dark mode unless the theme is named. -->
-<html lang="de" data-theme="light">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Demo: ggraphic</title>
-    <meta
-      name="description"
-      content="Probier den offenen Design-Editor ggraphic direkt im Browser aus. Ohne Konto, dein Entwurf bleibt auf deinem Gerät."
-    />
-    <link rel="canonical" href="https://ggraphic.de/demo/" />
-    <link rel="icon" href="/favicon.png" sizes="48x48" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://ggraphic.de/demo/" />
-    <meta property="og:title" content="ggraphic ausprobieren" />
-    <meta
-      property="og:description"
-      content="Der offene Design-Editor, direkt im Browser. Ohne Konto, dein Entwurf bleibt auf deinem Gerät."
-    />
-    <meta property="og:image" content="https://ggraphic.de/share.jpg" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <!--head-->
     <link rel="stylesheet" href="/src/demo/demo.css" />
   </head>
   <body>
     <header class="bar">
       <a class="wordmark" href="/">ggraphic</a>
       <h1>Demo</h1>
-      <p>Dein Entwurf bleibt in diesem Tab. Lade ihn herunter, bevor du gehst.</p>
-      <a class="go" href="/#loslegen">Loslegen</a>
+      <p>Your design stays in this tab. Download it before you go.</p>
+      <!--language-->
+      <a class="go" href="/#get-started">Get started</a>
     </header>
     <main>
-      <p id="status" role="status">Der Editor lädt …</p>
-      <noscript><p>Die Demo braucht JavaScript.</p></noscript>
+      <p id="status" role="status">The editor is loading …</p>
+      <noscript><p>The demo needs JavaScript.</p></noscript>
       <div id="editor"></div>
     </main>
     <script type="module" src="/src/demo/main.tsx"></script>
