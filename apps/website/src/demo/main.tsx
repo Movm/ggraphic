@@ -17,7 +17,7 @@ const locale = document.documentElement.lang === 'de' ? 'de' : 'en';
 const brand = defineBrand({
   id: 'ggraphic-website',
   name: 'ggraphic',
-  colors: { primary: '#0a0a0a', secondary: '#4a4a4a', accent: '#ff3d96' },
+  colors: { primary: '#3a0b1c', secondary: '#2f7d4f', accent: '#ff3d96' },
   fonts: {
     headline: FONT,
     body: FONT,
