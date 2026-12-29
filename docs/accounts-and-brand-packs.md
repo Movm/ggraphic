@@ -228,7 +228,9 @@ Uploads and brand assets are stored under `DATA_DIR` with names the server gener
 (128 random bits, extension from the detected type) and served only after the name matches
 a strict pattern and a row in the database grants access. Request paths are never joined
 into a file path. Size limits: `UPLOAD_MAX_BYTES` for uploads and logos, `FONT_MAX_BYTES`
-(default 5 MiB) for fonts.
+(default 5 MiB) for fonts. `ORG_STORAGE_MAX_BYTES` (no default) caps all files of an
+organisation together: `storeWithinLimit` in `src/storage.ts` sums the `size` columns under a
+row lock on the organisation, and is the only way a file gets stored.
 
 ## Out of scope
 

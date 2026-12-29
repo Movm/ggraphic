@@ -8,12 +8,14 @@ import type { Upload } from '../contract.ts';
 import type { Db } from '../db/client.ts';
 import { memberships, uploads } from '../db/schema.ts';
 import { HttpError } from '../http.ts';
+import { storeWithinLimit } from '../storage.ts';
 import { orgParam } from './projects.ts';
 import { detectImageType, IMAGE_TYPES, parseStoredName, randomFileName } from '../uploads.ts';
 
 interface UploadOptions {
   uploadDir: string;
   uploadMaxBytes: number;
+  orgStorageMaxBytes: number | null;
 }
 
 /** `POST /api/orgs/:orgId/uploads`: an image for one organisation's projects. */
@@ -48,12 +50,16 @@ export function organisationUploadsRouter(db: Db, opts: UploadOptions): Router {
     }
     const name = randomFileName(ext);
     await mkdir(opts.uploadDir, { recursive: true });
-    await writeFile(`${opts.uploadDir}/${name}`, file.buffer, { flag: 'wx' });
-    await db.insert(uploads).values({
-      fileName: name,
-      organisationId: orgParam(req.params),
-      contentType: IMAGE_TYPES[ext],
-      size: file.size,
+    const orgId = orgParam(req.params);
+    const limit = { orgId, size: file.size, maxBytes: opts.orgStorageMaxBytes };
+    await storeWithinLimit(db, limit, async (tx) => {
+      await tx.insert(uploads).values({
+        fileName: name,
+        organisationId: orgId,
+        contentType: IMAGE_TYPES[ext],
+        size: file.size,
+      });
+      await writeFile(`${opts.uploadDir}/${name}`, file.buffer, { flag: 'wx' });
     });
     const body: Upload = {
       url: `/api/uploads/${name}`,

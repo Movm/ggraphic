@@ -15,6 +15,11 @@ if (config.allowInsecureCookie) {
     '\n  WARNING: COOKIE_SECURE=false on a non-loopback HOST (ALLOW_INSECURE_COOKIE=1).\n  Session cookies travel over plain HTTP and can be stolen on the network.\n  Use HTTPS and COOKIE_SECURE=true for anything but a closed test setup.\n'
   );
 }
+if (config.allowRegistration && config.orgStorageMaxBytes === null) {
+  console.warn(
+    'Registration is open and ORG_STORAGE_MAX_BYTES is not set: an account can fill the disk with uploads.'
+  );
+}
 const { pool, db } = createDb(config.databaseUrl);
 
 const applied = await runMigrations(pool);

@@ -271,6 +271,7 @@ describe('StartPage', () => {
     ],
     [403, 'forbidden', 'role viewer may not insert into projects', /not allowed/i],
     [413, 'too_large', 'body exceeds 5242880 bytes', /too large/i],
+    [507, 'storage_full', "The organisation's storage is full.", /ask whoever runs this server/i],
     [429, 'rate_limited', 'rate limit exceeded: 30/min', /too many/i],
   ])(
     'tells %s from createProject in plain words, not the server text',

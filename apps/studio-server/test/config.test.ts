@@ -13,6 +13,19 @@ describe('loadConfig', () => {
     expect(config.ai).toBeNull();
   });
 
+  it('has no storage limit unless ORG_STORAGE_MAX_BYTES is a positive number', () => {
+    expect(loadConfig(base).orgStorageMaxBytes).toBeNull();
+    expect(loadConfig({ ...base, ORG_STORAGE_MAX_BYTES: '' }).orgStorageMaxBytes).toBeNull();
+    expect(loadConfig({ ...base, ORG_STORAGE_MAX_BYTES: '1073741824' }).orgStorageMaxBytes).toBe(
+      1024 ** 3
+    );
+    for (const value of ['0', '-1', '1GB']) {
+      expect(() => loadConfig({ ...base, ORG_STORAGE_MAX_BYTES: value })).toThrow(
+        /ORG_STORAGE_MAX_BYTES/
+      );
+    }
+  });
+
   it('turns AI on only with base URL, key and model', () => {
     const ai = {
       OPENAI_BASE_URL: 'https://api.mistral.ai/v1/',
