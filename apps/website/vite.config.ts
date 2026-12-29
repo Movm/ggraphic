@@ -20,7 +20,8 @@ function page(): Plugin {
     name: 'ggraphic-website-page',
     transformIndexHtml: {
       order: 'pre',
-      handler(html) {
+      handler(html, { path }) {
+        if (path !== '/index.html') return html;
         return fill(
           fill(html, '<!--hero-->', heroHtml(HERO)),
           '<!--template-count-->',
@@ -33,5 +34,6 @@ function page(): Plugin {
 
 export default defineConfig({
   plugins: [page()],
+  build: { rollupOptions: { input: ['index.html', 'datenschutz/index.html'] } },
   server: { port: 5174 },
 });

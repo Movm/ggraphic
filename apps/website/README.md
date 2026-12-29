@@ -11,6 +11,9 @@ pnpm --filter @ggraphic/website build    # static files in dist/
 - **Template count:** taken from `@ggraphic/templates-open` at build time.
 - **Studio commands** in `index.html` are the ones in the root `README.md`. If those change, change them here too.
 
+- **Domain:** `ggraphic.de`. `nginx.conf` sends `www.` and `ggraphic.eu` there.
+- **Legal:** the privacy page is `datenschutz/index.html`, the imprint is linked on moritz-waechter.de. The privacy page says there are no cookies, no tracking and no foreign servers: change it before adding any of those.
+
 ## Hero photo
 
 An edit of a [photo by Daimian Lewis](https://unsplash.com/photos/mytR3RPU9OI) under the [Unsplash licence](https://unsplash.com/license), not under the AGPL. The original shows part of a face at the left edge. The crop leaves it out on purpose, so keep it out.

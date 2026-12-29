@@ -423,6 +423,29 @@ a {
   color: var(--grey);
 }
 
+/* Legal page */
+.legal {
+  max-width: 68ch;
+  padding: var(--block) 0 var(--section);
+}
+.legal h1 {
+  margin-bottom: 24px;
+  font-size: clamp(2.25rem, 4.7vw, 4.75rem);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+.legal h2 {
+  margin: 40px 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.legal p + p {
+  margin-top: 16px;
+}
+
 /* Footer */
 .foot {
   display: flex;
