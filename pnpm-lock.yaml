@@ -209,8 +209,8 @@ importers:
   apps/studio:
     dependencies:
       '@fontsource/anton':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/bricolage-grotesque':
         specifier: ^5.3.2
         version: 5.3.2
@@ -429,8 +429,8 @@ importers:
   packages/brand-default:
     dependencies:
       '@fontsource/anton':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/bricolage-grotesque':
         specifier: ^5.3.2
         version: 5.3.2
@@ -1178,8 +1178,8 @@ packages:
   '@fontsource-variable/schibsted-grotesk@6.0.1':
     resolution: {integrity: sha512-zFRV+tYg8CNX9I22UvAG/RGOj+oeobfH2DeyVcyoDWvsiXXjpPx/hs0glx5LDWc3kAB99RvncrB5gG2yJfv+pw==}
 
-  '@fontsource/anton@5.3.1':
-    resolution: {integrity: sha512-pwBxmiujC534yqy9tn2AXtBTavn9tXFADurVOSJmcu6W3QFTNr4A9r+u/BP50dJBDljkByH+neXr7ISteKt0Fg==}
+  '@fontsource/anton@6.0.1':
+    resolution: {integrity: sha512-Q4ARCWar+8SAZU9pR9jDArUT/jvcDAvuZdZc9BcHxGLscmwXAFpMdpivMuQ9eA/sFTdXKPLs6mbZA3HGMhDrcA==}
 
   '@fontsource/bricolage-grotesque@5.3.2':
     resolution: {integrity: sha512-ia4eZsujU4HLVZ757OHCnggKmPxS2w1HBOqhen3EmSD32nzj7Wowteexg3yH4WJboK2pJhjDq8YXwVma5ao4iQ==}
@@ -5448,7 +5448,7 @@ snapshots:
 
   '@fontsource-variable/schibsted-grotesk@6.0.1': {}
 
-  '@fontsource/anton@5.3.1': {}
+  '@fontsource/anton@6.0.1': {}
 
   '@fontsource/bricolage-grotesque@5.3.2': {}
 
