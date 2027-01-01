@@ -17,7 +17,7 @@
     "gate:render:update": "playwright test --update-snapshots"
   },
   "dependencies": {
-    "@fontsource/anton": "^5.3.1",
+    "@fontsource/anton": "^6.0.1",
     "@fontsource/bricolage-grotesque": "^5.3.2",
     "@fontsource/fraunces": "^5.3.2",
     "@fontsource/instrument-sans": "^5.3.1",
